@@ -1,0 +1,16 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Flash</RootNamespace>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Godot's generated code trips a few nullable checks; keep the rest strict. -->
+    <NoWarn>$(NoWarn);CS8618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The world itself (sim/): plain .NET, tested headless with `dotnet test`. -->
+    <ProjectReference Include="../sim/Flash.Sim/Flash.Sim.csproj" />
+  </ItemGroup>
+</Project>

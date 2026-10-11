@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The world: clock, schedules, moments, photo scoring, economy. Plain .NET, no Godot. -->
+  <PropertyGroup>
+    <AssemblyName>Flash.Sim</AssemblyName>
+  </PropertyGroup>
+</Project>

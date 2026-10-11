@@ -1,0 +1,65 @@
+# Flash! Plan
+
+Milestones, gates and open decisions. Design is in `docs/DESIGN.md`.
+
+## Milestone 1: the photo toy [D] (target: 1 to 2 weeks from 2026-10-11)
+
+*If this is fun, everything else is fun.*
+
+Scope:
+- One test street: a 3-tile Boulevard block from the Blender kit (road, sidewalks, 4 to 6 shops,
+  palms, lamps, cafe tables, parked cars), midday sun, Forward+ lighting.
+- Top-down camera rig: follows Lou, orbit (Q/E, right stick), zoom (wheel, d-pad), pitch ~55°.
+- Lou on foot and on the BMX (toggle), simple arcade movement, animations from the glb.
+- Three celebs with simple routines on the block (Aria, Dirk, Kiki): walk between points, pause
+  at a cafe or boutique, and roll through moment states (walking, phone, phone_argument, kiss
+  with a companion, stumble) on timers, with a bodyguard for Aria who reacts to cameras.
+- One rival paparazzo who also shoots when he sees a moment (feeds exclusivity).
+- Raise camera: viewfinder mode with lens zoom, autofocus plus manual nudge, shutter speed, flash;
+  handheld shake; depth of field and motion blur in the viewfinder.
+- Shutter: freezes the frame to a texture, builds the shot description, scores it in the sim.
+- Review screen: film strip, four-bar breakdown, dollar estimate for two outlets, caption.
+- Capture harness for development (`--shot`, `--frames`, `--tour`).
+
+## Milestone 2: the core loop slice
+
+The whole loop, rough: the Boulevard district (one street grid), the day clock and schedules for
+six celebs, Benny's pawn shop (buy gear, sell photos) and two outlets, money, a bed, the feed with
+leads, heat level 1 (security pushes you away, confiscation), save/load. Gate: a 30-minute
+session with upgrades felt.
+
+## Milestone 3: wheels and heat
+
+Scooter and hatchback, driving model, top-down chases with security cars, police at high heat,
+fines and jail. Gate: a chase is exciting and readable.
+
+## Milestone 4: the first heist
+
+The Hills: a mansion, a pool party, guards with routes, disguise as a waiter, drone. Lead to
+escape. Gate: two different successful approaches exist.
+
+## Milestone 5: the agency
+
+Office, first hired photographer on a beat, informants, the sales editor, retainers, Vic's arc
+beat. Gate: passive income changes how a day is planned.
+
+## Later
+
+Beach/Marina and boats; Downtown and the courthouse; helicopter; eras and aging; the full cast
+and arcs; Dutch; Steam page and Early Access.
+
+## Open decisions
+
+- City name ("Sunset Bay" is a placeholder).
+- Difficulty options and death: none planned; the only "death" is a night in jail.
+- How celebrities react to a respected Lou (posing) in detail.
+- Whether the drone is a separate control mode or a camera-only tool.
+
+## Risks
+
+- **No GPU on the dev machine.** Forward+ is only visible on lavapipe here (slow). Mitigation:
+  frame-time work waits for a GPU machine; captures are the review tool.
+- **Scope.** Four districts, nine vehicle types, crew systems. Mitigation: gates per milestone;
+  nothing beyond M2 is built until M1 is fun.
+- **Readability of a top-down stylized city.** Mitigation: palette rules and silhouette tests in
+  the art direction; test street first.

@@ -1,0 +1,16 @@
+# .NET
+bin/
+obj/
+*.user
+# Godot
+godot/.godot/
+godot/.mono/
+*.translation
+# Blender scratch
+blender/*.blend1
+blender/__pycache__/
+# builds and scratch
+build/
+dist/
+.DS_Store
+*.uid

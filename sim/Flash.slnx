@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Flash.Cli/Flash.Cli.csproj" />
+  <Project Path="Flash.Sim.Tests/Flash.Sim.Tests.csproj" />
+  <Project Path="Flash.Sim/Flash.Sim.csproj" />
+</Solution>
