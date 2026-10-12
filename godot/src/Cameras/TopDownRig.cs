@@ -22,6 +22,7 @@ public partial class TopDownRig : Node3D
     public Node3D? Target { get; set; }
     public Camera3D Camera { get; private set; } = null!;
     public float Yaw { get; private set; }
+    public void SetYaw(float yaw) => Yaw = yaw;
     private Node3D _tilt = null!;
 
     public override void _Ready()

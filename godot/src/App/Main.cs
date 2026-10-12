@@ -15,6 +15,7 @@ namespace Flash.App;
 ///   --snap            take a photo first (prints its score) and save the photo as path.photo.png
 ///   --lens mm         focal length for --aim
 ///   --time HH:MM      start the clock there
+///   --yaw deg  roaming camera yaw;  --at x,z  Lou's start position
 ///   --flash           flash on for --snap;  --mount  Lou starts on the bike;  --zoom 0..1  roaming camera zoom;  --review  open the album before the capture
 /// </summary>
 public partial class Main : Node3D
@@ -26,6 +27,8 @@ public partial class Main : Node3D
     private bool _flash;
     private bool _mount;
     private bool _review;
+    private float? _yaw;
+    private Vector3? _at;
     private ReviewScreen _reviewScreen = null!;
     private float _zoom = -1;
     private float _lens = 0;
@@ -53,6 +56,11 @@ public partial class Main : Node3D
                 case "--flash": _flash = true; break;
                 case "--mount": _mount = true; break;
                 case "--review": _review = true; break;
+                case "--yaw" when i + 1 < args.Length: _yaw = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--at" when i + 1 < args.Length:
+                    var xz = args[++i].Split(',');
+                    _at = new Vector3(float.Parse(xz[0], System.Globalization.CultureInfo.InvariantCulture), 0.15f, float.Parse(xz[1], System.Globalization.CultureInfo.InvariantCulture));
+                    break;
                 case "--zoom" when i + 1 < args.Length: _zoom = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--lens" when i + 1 < args.Length: _lens = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--time" when i + 1 < args.Length:
@@ -102,6 +110,8 @@ public partial class Main : Node3D
 
         if (_mount) _player.SetMounted(true);
         if (_zoom >= 0) _rig.Zoom = _zoom;
+        if (_yaw is { } yaw) _rig.SetYaw(Mathf.DegToRad(yaw));
+        if (_at is { } at) { _player.Position = at; _rig.Position = at; }
         AddChild(new Hud { Name = "Hud", Viewfinder = _viewfinder });
         _reviewScreen = new ReviewScreen { Name = "Review" };
         AddChild(_reviewScreen);
