@@ -260,10 +260,13 @@ remembers. English first, Dutch second, every string in tables.
 
 ## 11. Art and audio [D]
 
-See `docs/art/ART_DIRECTION.md`. In one line: *It Takes Two* / *Fortnite*: chunky stylized
-proportions, saturated sunny palette, soft beveled edges, realistic high-end lighting, built to
-read from a tilted top-down camera. Music: jazzy caper, Ocean's Eleven meets lounge; brushed
-drums and brass escalate with heat.
+See `docs/art/ART_DIRECTION.md` (v2, 2026-10-12). In one line: Pixar-like, after the concept
+`docs/art/concept/01_boulevard_golden_hour.png`: warm golden-hour light, long soft shadows, rich
+lived-in materials, appealing expressive characters at the concept's proportions, seen from the
+high top-down camera. Every time of day art-directed; neon nights. A grand boulevard with a palm
+median, moving traffic, moderate crowds of tourists, vendors and locals. Diegetic UI (phone,
+camera dials, tabloid front page) and a tabloid photo look. Music: jazzy caper, Ocean's Eleven
+meets lounge; brushed drums and brass escalate with heat.
 
 ## 12. Technology [D]
 

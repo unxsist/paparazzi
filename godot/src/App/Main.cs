@@ -67,6 +67,8 @@ public partial class Main : Node3D
         _env = GetNodeOrNull<WorldEnvironment>("WorldEnvironment")?.Environment;
         _street = new TestStreet { Name = "Street" };
         AddChild(_street);
+        if (_sun is not null && _env is not null)
+            AddChild(new Flash.Look.TimeOfDay { Name = "TimeOfDay", Sun = _sun, Env = _env, Lamps = _street.Lamps });
 
         _player = new Flash.Player.Player { Name = "Lou", Position = _street.PlayerStart };
         AddChild(_player);
@@ -100,33 +102,8 @@ public partial class Main : Node3D
         AddChild(_reviewScreen);
     }
 
-    /// <summary>Sun, sky and lamps follow the clock: 6:00 sunrise in the east, noon high, 20:00 sunset, lamps at dusk.</summary>
-    private void UpdateDaylight()
-    {
-        var clock = Game.Instance.Clock;
-        var h = clock.Now.SecondsOfDay / 3600.0;
-        var t = Mathf.Clamp((float)((h - 6) / 14.0), 0, 1);
-        var day = (float)clock.Daylight;
-        if (_sun is not null)
-        {
-            var elevation = -6f + 68f * Mathf.Pow(day, 0.7f);
-            var yaw = 38f + Mathf.Lerp(-55f, 55f, t);
-            _sun.RotationDegrees = new Vector3(-elevation, yaw, 0);
-            _sun.LightEnergy = Mathf.Lerp(0.03f, 1.5f, Mathf.Clamp(day * 1.4f, 0, 1));
-            _sun.LightColor = new Color(1f, 0.95f, 0.85f).Lerp(new Color(1f, 0.62f, 0.35f), Mathf.Clamp(1 - day * 2.2f, 0, 1));
-        }
-        if (_env is not null)
-        {
-            _env.AmbientLightEnergy = Mathf.Lerp(0.12f, 0.9f, day);
-            _env.AmbientLightColor = new Color(0.82f, 0.85f, 0.92f).Lerp(new Color(0.35f, 0.4f, 0.6f), 1 - day);
-        }
-        var lamp = Mathf.Clamp(1 - day * 2.5f, 0, 1);
-        foreach (var l in _street.Lamps) l.LightEnergy = 4f * lamp;
-    }
-
     public override void _Process(double delta)
     {
-        UpdateDaylight();
         if (_viewfinder.Active) ShotBuilder.Track(_viewfinder.Camera, Celeb.All);
         if (_shotPath is null || _done) return;
         _frame++;

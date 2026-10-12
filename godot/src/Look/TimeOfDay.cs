@@ -1,0 +1,128 @@
+using Flash.App;
+using Godot;
+
+namespace Flash.Look;
+
+/// <summary>One art-directed moment of the day. Values between keys are blended.</summary>
+public sealed record LookKey(
+    float Hour,
+    float SunElevation, float SunAzimuth, Color SunColour, float SunEnergy,
+    Color SkyTop, Color SkyHorizon, Color Ambient, float AmbientEnergy,
+    Color Fog, float FogDensity, float FogSunScatter,
+    float Glow, float Exposure, float Saturation, float Contrast,
+    Color Shadows, Color Highlights, float Lamps);
+
+/// <summary>
+/// Drives sun, sky, ambient, fog, glow and the colour grade from the game clock through a table of
+/// art-directed keys. Golden hour is the hero look (from docs/art/concept/01_boulevard_golden_hour.png:
+/// warm brown shadows, cream highlights); noon is bright but never flat, blue hour and night are
+/// cool with warm lamps.
+/// </summary>
+public partial class TimeOfDay : Node
+{
+    public DirectionalLight3D Sun { get; set; } = null!;
+    public Godot.Environment Env { get; set; } = null!;
+    public IReadOnlyList<OmniLight3D> Lamps { get; set; } = Array.Empty<OmniLight3D>();
+
+    public static readonly LookKey[] Keys =
+    {
+        //        hour  elev  az    sun colour                       energy sky top                    horizon                      ambient                      amb   fog                          dens    scat  glow  exp   sat   con   shadows                      highlights                   lamps
+        new(0.0f,   38, 200, new Color(0.55f, 0.65f, 1.00f), 0.18f, new Color(0.03f, 0.05f, 0.14f), new Color(0.10f, 0.13f, 0.28f), new Color(0.28f, 0.33f, 0.60f), 0.35f, new Color(0.08f, 0.10f, 0.22f), 0.010f, 0.0f, 0.9f, 1.00f, 1.10f, 1.05f, new Color(0.05f, 0.06f, 0.16f), new Color(1.00f, 0.90f, 0.78f), 1),
+        new(5.2f,    2,  70, new Color(0.70f, 0.60f, 0.90f), 0.10f, new Color(0.10f, 0.14f, 0.32f), new Color(0.75f, 0.55f, 0.60f), new Color(0.45f, 0.45f, 0.70f), 0.40f, new Color(0.55f, 0.48f, 0.62f), 0.012f, 0.2f, 0.7f, 1.00f, 1.05f, 1.00f, new Color(0.10f, 0.09f, 0.20f), new Color(1.00f, 0.88f, 0.80f), 0.8f),
+        new(6.5f,   10,  80, new Color(1.00f, 0.68f, 0.42f), 1.60f, new Color(0.35f, 0.50f, 0.80f), new Color(1.00f, 0.74f, 0.55f), new Color(0.85f, 0.70f, 0.65f), 0.55f, new Color(1.00f, 0.80f, 0.62f), 0.009f, 0.6f, 0.6f, 1.05f, 1.15f, 1.05f, new Color(0.25f, 0.15f, 0.12f), new Color(1.00f, 0.86f, 0.66f), 0),
+        new(9.0f,   38, 100, new Color(1.00f, 0.90f, 0.75f), 1.70f, new Color(0.30f, 0.55f, 0.95f), new Color(0.85f, 0.88f, 0.95f), new Color(0.78f, 0.80f, 0.90f), 0.75f, new Color(0.85f, 0.88f, 0.95f), 0.004f, 0.3f, 0.45f, 1.05f, 1.12f, 1.05f, new Color(0.17f, 0.15f, 0.22f), new Color(1.00f, 0.95f, 0.86f), 0),
+        new(13.0f,  66, 160, new Color(1.00f, 0.96f, 0.88f), 1.75f, new Color(0.26f, 0.52f, 0.95f), new Color(0.80f, 0.88f, 0.98f), new Color(0.74f, 0.80f, 0.95f), 0.80f, new Color(0.82f, 0.88f, 0.98f), 0.003f, 0.2f, 0.40f, 1.00f, 1.12f, 1.08f, new Color(0.14f, 0.15f, 0.26f), new Color(1.00f, 0.97f, 0.90f), 0),
+        new(16.5f,  36, 230, new Color(1.00f, 0.86f, 0.66f), 1.80f, new Color(0.30f, 0.52f, 0.90f), new Color(0.95f, 0.85f, 0.75f), new Color(0.85f, 0.78f, 0.75f), 0.70f, new Color(0.95f, 0.85f, 0.72f), 0.005f, 0.4f, 0.50f, 1.05f, 1.15f, 1.06f, new Color(0.22f, 0.15f, 0.15f), new Color(1.00f, 0.90f, 0.74f), 0),
+        // The hero: golden hour. Warmth comes from the light, not a wash: thin haze, local colours kept,
+        // deep warm-brown shadows against cream highlights (the concept's value range).
+        new(18.8f,  14, 250, new Color(1.00f, 0.70f, 0.42f), 2.40f, new Color(0.40f, 0.50f, 0.80f), new Color(1.00f, 0.74f, 0.52f), new Color(0.62f, 0.55f, 0.68f), 0.50f, new Color(1.00f, 0.78f, 0.58f), 0.0025f, 0.7f, 0.70f, 1.05f, 1.12f, 1.14f, new Color(0.20f, 0.14f, 0.12f), new Color(0.97f, 0.86f, 0.68f), 0.15f),
+        new(19.9f,   4, 262, new Color(1.00f, 0.52f, 0.34f), 1.30f, new Color(0.25f, 0.28f, 0.58f), new Color(1.00f, 0.55f, 0.45f), new Color(0.55f, 0.48f, 0.68f), 0.45f, new Color(0.90f, 0.58f, 0.52f), 0.004f, 0.7f, 0.85f, 1.05f, 1.12f, 1.10f, new Color(0.17f, 0.11f, 0.16f), new Color(1.00f, 0.82f, 0.68f), 0.6f),
+        // Blue hour: cool sky, warm windows and lamps.
+        new(20.8f,  20, 300, new Color(0.55f, 0.62f, 1.00f), 0.25f, new Color(0.10f, 0.16f, 0.42f), new Color(0.42f, 0.38f, 0.72f), new Color(0.40f, 0.45f, 0.80f), 0.50f, new Color(0.30f, 0.32f, 0.62f), 0.010f, 0.2f, 0.95f, 1.05f, 1.18f, 1.05f, new Color(0.08f, 0.08f, 0.24f), new Color(1.00f, 0.86f, 0.70f), 1),
+        new(24.0f,  38, 360 + 200, new Color(0.55f, 0.65f, 1.00f), 0.18f, new Color(0.03f, 0.05f, 0.14f), new Color(0.10f, 0.13f, 0.28f), new Color(0.28f, 0.33f, 0.60f), 0.35f, new Color(0.08f, 0.10f, 0.22f), 0.010f, 0.0f, 0.9f, 1.00f, 1.10f, 1.05f, new Color(0.05f, 0.06f, 0.16f), new Color(1.00f, 0.90f, 0.78f), 1),
+    };
+
+    private GradientTexture1D _grade = null!;
+    private Gradient _gradient = null!;
+    private ProceduralSkyMaterial? _sky;
+    private double _lastGradeHour = -1;
+
+    public override void _Ready()
+    {
+        _gradient = new Gradient();
+        _grade = new GradientTexture1D { Gradient = _gradient, Width = 256 };
+        Env.TonemapMode = Godot.Environment.ToneMapper.Agx;
+        Env.AdjustmentEnabled = true;
+        Env.AdjustmentColorCorrection = _grade;
+        Env.FogEnabled = true;
+        Env.FogMode = Godot.Environment.FogModeEnum.Exponential;
+        Env.FogAerialPerspective = 0.35f;
+        Env.FogSkyAffect = 0.6f;
+        Env.SsaoEnabled = true; Env.SsaoRadius = 1.6f; Env.SsaoIntensity = 2.2f; Env.SsaoDetail = 0.6f;
+        Env.SsilEnabled = true; Env.SsilRadius = 6f; Env.SsilIntensity = 1.2f;
+        Env.GlowEnabled = true; Env.GlowBloom = 0.08f; Env.GlowHdrThreshold = 1.0f;
+        Env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
+        _sky = Env.Sky?.SkyMaterial as ProceduralSkyMaterial;
+        // Soft, long shadows: a sun with an angular size gives penumbras that widen with distance.
+        Sun.ShadowEnabled = true;
+        Sun.LightAngularDistance = 1.2f;
+        Sun.ShadowBlur = 1.5f;
+        Sun.DirectionalShadowMaxDistance = 140;
+        Apply(true);
+    }
+
+    public override void _Process(double delta) => Apply(false);
+
+    public static LookKey Sample(float hour)
+    {
+        hour = ((hour % 24) + 24) % 24;
+        for (var i = 0; i < Keys.Length - 1; i++)
+        {
+            var a = Keys[i]; var b = Keys[i + 1];
+            if (hour < a.Hour || hour > b.Hour) continue;
+            var t = (hour - a.Hour) / Mathf.Max(0.001f, b.Hour - a.Hour);
+            t = t * t * (3 - 2 * t); // ease between keys
+            return Lerp(a, b, t);
+        }
+        return Keys[0];
+    }
+
+    private static LookKey Lerp(LookKey a, LookKey b, float t) => new(
+        Mathf.Lerp(a.Hour, b.Hour, t),
+        Mathf.Lerp(a.SunElevation, b.SunElevation, t), Mathf.Lerp(a.SunAzimuth, b.SunAzimuth, t), a.SunColour.Lerp(b.SunColour, t), Mathf.Lerp(a.SunEnergy, b.SunEnergy, t),
+        a.SkyTop.Lerp(b.SkyTop, t), a.SkyHorizon.Lerp(b.SkyHorizon, t), a.Ambient.Lerp(b.Ambient, t), Mathf.Lerp(a.AmbientEnergy, b.AmbientEnergy, t),
+        a.Fog.Lerp(b.Fog, t), Mathf.Lerp(a.FogDensity, b.FogDensity, t), Mathf.Lerp(a.FogSunScatter, b.FogSunScatter, t),
+        Mathf.Lerp(a.Glow, b.Glow, t), Mathf.Lerp(a.Exposure, b.Exposure, t), Mathf.Lerp(a.Saturation, b.Saturation, t), Mathf.Lerp(a.Contrast, b.Contrast, t),
+        a.Shadows.Lerp(b.Shadows, t), a.Highlights.Lerp(b.Highlights, t), Mathf.Lerp(a.Lamps, b.Lamps, t));
+
+    private void Apply(bool force)
+    {
+        var hour = (float)(Game.Instance.Clock.Now.SecondsOfDay / 3600.0);
+        var k = Sample(hour);
+        Sun.RotationDegrees = new Vector3(-Mathf.Max(2f, k.SunElevation), k.SunAzimuth, 0);
+        Sun.LightColor = k.SunColour;
+        Sun.LightEnergy = k.SunEnergy;
+        if (_sky is not null)
+        {
+            _sky.SkyTopColor = k.SkyTop; _sky.SkyHorizonColor = k.SkyHorizon;
+            _sky.GroundHorizonColor = k.SkyHorizon; _sky.GroundBottomColor = k.SkyHorizon.Darkened(0.5f);
+        }
+        Env.AmbientLightColor = k.Ambient; Env.AmbientLightEnergy = k.AmbientEnergy;
+        Env.FogLightColor = k.Fog; Env.FogDensity = k.FogDensity; Env.FogSunScatter = k.FogSunScatter;
+        Env.GlowIntensity = k.Glow;
+        Env.TonemapExposure = k.Exposure;
+        Env.AdjustmentSaturation = k.Saturation; Env.AdjustmentContrast = k.Contrast;
+        foreach (var l in Lamps) l.LightEnergy = 4.5f * k.Lamps;
+        // The grade: shadows pushed toward the key's shadow colour, highlights toward its cream.
+        // A 1D gradient is applied per channel, so each stop's channels are a tone curve.
+        if (force || Mathf.Abs(hour - (float)_lastGradeHour) > 0.1f)
+        {
+            _lastGradeHour = hour;
+            var sh = k.Shadows.Lerp(new Color(0.18f, 0.18f, 0.18f), 0.5f);
+            var hi = k.Highlights.Lerp(new Color(0.85f, 0.85f, 0.85f), 0.4f);
+            var mid = sh.Lerp(hi, 0.5f).Lerp(new Color(0.5f, 0.5f, 0.5f), 0.6f);
+            _gradient.Offsets = new[] { 0f, 0.18f, 0.5f, 0.85f, 1f };
+            _gradient.Colors = new[] { new Color(0, 0, 0), sh, mid, hi, new Color(1, 1, 1) };
+        }
+    }
+}

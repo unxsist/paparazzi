@@ -25,6 +25,20 @@ Status 2026-10-12: built and in the repo. Everything above exists in a first ver
 Blender kit, the rigged cast and the BMX generated. Not yet done: a navmesh for the celebs (they walk
 straight lines), the bodyguard blocking tuned, Dutch strings reviewed, a real font and UI theme.
 
+## The look rebuild (from 2026-10-12, interleaved with gameplay)
+
+The first look was replaced by a warmer, film-like concept (see `docs/art/ART_DIRECTION.md`).
+Look and gameplay passes alternate; each pass ends with captures next to the concept.
+
+1. **Look pass 1:** time-of-day light and grade, the surface shader (palette, vertex AO/wear/grime,
+   triplanar detail, see-through hole), tilt-shift, neon nights, tabloid photo look, UI font and
+   theme. The grand boulevard kit and rich rooftops from Blender.
+2. **Gameplay pass 1: street life.** Moving traffic with lights and a crosswalk, 10 to 20
+   pedestrians (tourists and fans who flock to celebrities and shoot phone photos, vendors, locals),
+   crowds as cover and obstacles.
+3. **Look pass 2:** the Pixar cast and crowd archetypes from Blender, faces with expressions.
+4. **Gameplay pass 2:** the core loop (milestone 2 below).
+
 ## Milestone 2: the core loop slice
 
 The whole loop, rough: the Boulevard district (one street grid), the day clock and schedules for

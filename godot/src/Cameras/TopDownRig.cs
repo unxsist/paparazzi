@@ -11,11 +11,11 @@ public partial class TopDownRig : Node3D
 {
     [Export] public float Pitch = 65f;
     /// <summary>Boom length. Kept long enough that the camera stays above the 14 m rooflines; zoom is by field of view.</summary>
-    [Export] public float Distance = 19f;
-    [Export] public float MinFov = 22f;
-    [Export] public float MaxFov = 46f;
+    [Export] public float Distance = 34f;
+    [Export] public float MinFov = 18f;
+    [Export] public float MaxFov = 42f;
     /// <summary>0 wide, 1 tight.</summary>
-    [Export] public float Zoom = 0.35f;
+    [Export] public float Zoom = 0.3f;
     [Export] public float OrbitSpeed = 2.0f;
     [Export] public float Follow = 8f;
 
@@ -29,7 +29,7 @@ public partial class TopDownRig : Node3D
         _tilt = new Node3D { Name = "Tilt" };
         AddChild(_tilt);
         // No spring arm: the boom keeps the camera above every roofline on purpose, so nothing is in the way.
-        Camera = new Camera3D { Name = "RoamCamera", Fov = 38, Near = 0.3f, Far = 400 };
+        Camera = new Camera3D { Name = "RoamCamera", Fov = 38, Near = 1f, Far = 600 };
         _tilt.AddChild(Camera);
         Apply();
     }

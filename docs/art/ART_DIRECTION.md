@@ -1,72 +1,79 @@
-# Flash! Art direction
+# Flash! Art direction (v2, 2026-10-12)
 
-**In one line:** *It Takes Two* meets *Fortnite*: chunky stylized proportions, a saturated sunny
-palette, soft beveled edges that catch light, and realistic high-end lighting, built to read from
-a tilted top-down camera.
+**Target:** `docs/art/concept/01_boulevard_golden_hour.png`. Pixar-like: warm golden-hour light,
+long soft shadows, rich lived-in materials, appealing expressive characters. The first look (flat
+pastel primitives) was rejected; this replaces it.
 
-## The camera is the brief
+**The concept is key art, not framing.** The game camera stays the high tilted top-down view
+(pitch about 65 degrees, boom about 34 m, FOV zoom). The concept guides colour, light, materials,
+character design and density. Anything the camera sees most (roofs, the road, sidewalks from above)
+must be as rich as what the concept shows on facades.
 
-- Roaming camera: pitch 50 to 60°, 15 to 30 m from Lou, orbits freely, zooms. Everything must
-  read from above at that range: silhouettes, colour blocks, big shapes.
-- Viewfinder camera: first-person at Lou's eye, 24 to 400 mm equivalent lenses. The same assets
-  are seen up close, so edges are beveled and shading is smooth; no texture work hides nothing
-  because there are no textures (yet).
+## Priorities
 
-## Shapes
+1. **Light and colour.** Every time of day is art-directed; golden hour is the hero.
+2. **Material richness.** Cracked asphalt with patches and oil stains, faded lane paint, tiled
+   sidewalks with joints and brass walk-of-fame stars, red-painted kerbs, stucco with grime at the
+   base, gold doors, chrome, glass, car paint with clearcoat.
+3. **The characters' Pixar appeal.** Concept proportions (head about 1/5 of height), sculpted-looking
+   faces, hair, outfits with folds, five fingers, expressive poses. Pixar-level detail on everyone.
 
-- Chunky and soft. Primitives with 2 to 3 segment bevels (3 to 6 cm) or one subdivision level.
-  No knife-sharp edges anywhere; light should wrap around corners.
-- Characters: heads about 1/5 of height, thick limbs, big hands and feet, small simple faces
-  (two dark eyes, no mouth or a tiny one). Different body types per role so a bodyguard, a pop
-  star and a kid are distinct from above.
-- Buildings: 4 m grid, big ground-floor windows, awnings, parapets, roof clutter. Each facade one
-  dominant colour so blocks read as a pattern from above.
+Greenery (palms, bougainvillea, topiary) supports but is not the lead.
 
-## Colour
+## Light (src/Look/TimeOfDay.cs)
 
-Flat base colours, no textures; lighting carries the rest. One shared palette in
-`blender/flashkit/common.py` (materials named `pal_<key>`), sunny and saturated, pastel-leaning
-for facades:
+- Golden hour: sun about 14 degrees up, warm (#ffb36b), long soft shadows (sun angular size 1.2
+  degrees). Warmth comes from the light and a gentle grade, not a wash: local colours survive.
+  Value range from the concept: shadows warm brown around #41271a, highlights cream around #f6d09c.
+- Noon: bright, slightly cool blue-violet shadows, never flat or harsh.
+- Blue hour: cool sky, warm windows and lamps.
+- Night: neon-soaked. Cinema marquees, club signs and shop neon in pink, teal and gold glow on the
+  pavement; lamp pools; flash photography rules.
+- Post: AgX tonemap, SSAO, SSIL, thin warm haze, glow, a per-time colour grade, subtle tilt-shift
+  blur in the roaming view. Weather comes later (sunny now).
 
-| Key | Role | Hex |
-|---|---|---|
-| asphalt | roads, warm mid grey | #6d6a66 |
-| sidewalk | cream concrete | #e9dfc8 |
-| curb | pale grey | #cfc8b8 |
-| star_brass | walk-of-fame stars | #d9a441 |
-| coral | boutique facade | #ff7a6b |
-| mint | cafe facade | #7fd1b9 |
-| mustard | record store | #f2c14e |
-| sky | corner building | #7cc4f0 |
-| lilac | apartments | #c3a6e8 |
-| cream | cinema | #f6efe0 |
-| palm_leaf / palm_trunk | palms | #4fae5a / #a9825a |
-| glass | windows | #a7d8f0 (roughness 0.1) |
-| dark_metal / chrome | lamps, car trim | #3b3b42 / #d8dde3 (metallic) |
+## Street
 
-Skin tones light/tan/dark, hair black/blonde/pink/grey, clothes red/white/denim/black suit/
-leather/pink dress/khaki vest/blue cap. Lou is red shirt, denim, blue cap: the most saturated
-character on screen, always findable.
+A grand boulevard with a palm median: three lanes each way, kerbside parking, 6-metre sidewalks,
+a planted 4-metre median with palms. Exact cross-section in `docs/art/ASSET_SPEC.md`. Moderate
+crowds (10 to 20 people in view): tourists and fans, vendors and hustlers, locals. Moving traffic.
 
-## Lighting (Godot)
+## Rooftops
 
-Forward+. One warm directional sun (energy ~1.4, soft shadows, 4096 shadow map), procedural sky,
-ambient from sky, ACES-ish tonemap (Filmic) with white 6, mild glow (intensity 0.4), SSAO on,
-SSIL on when affordable, SDFGI off until a GPU machine can judge it. Dusk and night use the same
-assets with a cooler sky, warm lamp pools and club neon, where flash photography becomes the game.
+From the high camera roofs fill a big part of the frame, so they are a feature: tar membrane
+patches, gravel, parapets with copings, AC units and ducts, water tanks, skylights, stair
+housings, satellite dishes, rooftop pools and gardens with string lights, billboards. Later they
+are heist routes.
 
-## Blender conventions (the game code depends on these)
+## Occlusion
 
-- Metres. Blender Z-up; glTF export with +Y up. One `.glb` per asset in `godot/assets/models/`,
-  root object named like the file.
-- **+Y in Blender is the front** of everything (facade, car nose, a character's face). That is -Z
-  in Godot, Godot's forward.
-- Origin at the ground centre of the footprint; characters between the feet at the sole.
-- Street kit on a 4 m grid; buildings 8 m deep, widths in multiples of 4 m.
-- Materials: flat Principled BSDF, named `pal_<key>`, shared across assets.
-- Characters share one skeleton (bone names in `blender/flashchars/rig.py`) and one animation
-  set: idle, walk, run, phone, wave, stumble, aim_camera, ride. Camera prop attaches to the
-  `camera_hold` bone.
-- Bike: wheels, crank and handlebar are separate named children; `seat_anchor`, `grip_l/r`,
-  `pedal_l/r` empties for placement.
-- Never hand-edit a `.glb`; change the generator and re-run `scripts/gen-*.sh`.
+A soft see-through hole: only the part of a building between the camera and Lou dissolves (screen
+space, soft dithered edge). The rest of the city stays solid.
+
+## Characters
+
+Concept looks are canon: Lou (15, brown hair under a blue cap, red t-shirt, jeans, camera strap,
+teal BMX), Aria Vale (blonde, pink dress, oversized sunglasses), Dirk Steelman, Kiki Belmont, the
+bodyguard (huge, bald, beard, black suit, sunglasses), Vic the rival (khaki vest, cap, telephoto).
+Heroes get animated faces (blink, smile, shock, anger, sad, talk, kiss); crowds get a few simpler
+expressions.
+
+## UI
+
+Diegetic mix: Lou's phone holds the feed, messages and map; the viewfinder shows the camera's own
+dials and readouts; selling lays the photo out as a tabloid front page.
+
+## Photos
+
+The tabloid photo look: slight film grain, vignette, punchy print grade; flash shots get the
+harsh flash look (bright faces, dark backgrounds).
+
+## Platforms
+
+High-end PC first at full look; quality presets and Steam Deck later.
+
+## Production
+
+All assets are procedural Blender Python, built from many smaller parts (`blender/`). Conventions
+and the asset list are in `docs/art/ASSET_SPEC.md`. Every visual change is judged as a capture
+from the gameplay camera next to the concept.
