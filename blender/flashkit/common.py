@@ -309,6 +309,7 @@ class AssetBuilder:
         bm = self.bm
         pts = [Vector(p) for p in points]
         rings = []
+        u = None
         for i, p in enumerate(pts):
             if i == 0:
                 t = (pts[1] - pts[0]).normalized()
@@ -316,9 +317,13 @@ class AssetBuilder:
                 t = (pts[-1] - pts[-2]).normalized()
             else:
                 t = ((pts[i + 1] - pts[i]).normalized() + (pts[i] - pts[i - 1]).normalized()).normalized()
-            up = Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0))
-            u = t.cross(up).normalized()
-            v = u.cross(t).normalized()
+            if u is None:
+                up = Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0))
+                u = t.cross(up).normalized()
+            else:
+                # parallel transport: keep u perpendicular to t without twisting
+                u = (u - t * u.dot(t)).normalized()
+            v = t.cross(u).normalized()
             r = radius * (taper(i / (len(pts) - 1)) if taper else 1.0)
             ring = []
             for k in range(sides):
@@ -599,20 +604,27 @@ def setup_preview_lighting(scene, ground=True, ground_size=200.0):
     return col, cam
 
 
-def frame_camera(cam, lo, hi, pitch_deg=55.0, yaw_deg=32.0, fill=0.78, min_dist=2.0):
-    """Place the camera on a tilted top-down ray so the bounds fill the frame."""
+def frame_camera(cam, lo, hi, pitch_deg=55.0, yaw_deg=32.0, fill=0.92, min_dist=2.0):
+    """Place the camera on a tilted top-down ray so the bounding box fills the frame."""
     scene = bpy.context.scene
     centre = (lo + hi) / 2
-    radius = max((hi - lo).length / 2, 0.3)
     pitch = math.radians(pitch_deg)
     yaw = math.radians(yaw_deg)
     # direction from target to camera; camera sits on the +Y (front) side
     d = Vector((math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch), math.sin(pitch)))
+    right = d.cross(Vector((0, 0, 1))).normalized()
+    up = right.cross(d).normalized()
     aspect = scene.render.resolution_x / scene.render.resolution_y
     fov_h = 2 * math.atan(cam.data.sensor_width / (2 * cam.data.lens))
     fov_v = 2 * math.atan(math.tan(fov_h / 2) / aspect)
-    fov = min(fov_h, fov_v)
-    dist = max(radius / math.sin(fov / 2) / fill, min_dist)
+    th, tv = math.tan(fov_h / 2) * fill, math.tan(fov_v / 2) * fill
+    dist = min_dist
+    for cx in (lo.x, hi.x):
+        for cy in (lo.y, hi.y):
+            for cz in (lo.z, hi.z):
+                rel = Vector((cx, cy, cz)) - centre
+                depth = rel.dot(d)
+                dist = max(dist, depth + abs(rel.dot(right)) / th, depth + abs(rel.dot(up)) / tv)
     cam.location = centre + d * dist
     cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
     cam.data.clip_end = max(1000.0, dist * 4)

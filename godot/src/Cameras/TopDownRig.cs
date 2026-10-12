@@ -83,10 +83,13 @@ public partial class TopDownRig : Node3D
         foreach (var v in now) { SetFade(v, 0.92f); _faded.Add(v); }
     }
 
+    /// <summary>Cutaway: the blocker stops drawing but keeps casting its shadow, in every renderer.</summary>
     private static void SetFade(Node3D visual, float transparency)
     {
-        if (visual is GeometryInstance3D g) g.Transparency = transparency;
-        foreach (var child in visual.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>()) child.Transparency = transparency;
+        var meshes = visual.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().ToList();
+        if (visual is GeometryInstance3D self) meshes.Add(self);
+        foreach (var g in meshes)
+            g.CastShadow = transparency > 0 ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.On;
     }
 
     private void Apply()

@@ -212,11 +212,11 @@ def build_body(p, L, arm_obj):
                           bevel=0.05 * hr, material="eye_dark", bone="head"))
     if "sunglasses_big" in acc:
         for sx in (-1, 1):
-            add(C.sphere("shade_lens", 0.38 * hr, (sx * 0.42 * hr, 0.88 * hr, L["z_eye"] - 0.02 * hr),
-                         scale=(1.0, 0.32, 0.85), segments=14, rings=8, material="eye_dark",
+            add(C.sphere("shade_lens", 0.42 * hr, (sx * 0.46 * hr, 0.92 * hr, L["z_eye"] - 0.03 * hr),
+                         scale=(1.0, 0.45, 0.9), segments=14, rings=8, material="eye_dark",
                          bone="head"))
-        add(C.rounded_box("shade_arms", (2.08 * hr, 0.9 * hr, 0.09 * hr),
-                          (0, 0.45 * hr, L["z_eye"] + 0.05 * hr), bevel=0.03 * hr,
+        add(C.rounded_box("shade_arms", (2.10 * hr, 0.9 * hr, 0.10 * hr),
+                          (0, 0.45 * hr, L["z_eye"] + 0.08 * hr), bevel=0.03 * hr,
                           material="eye_dark", bone="head"))
     if "earpiece" in acc:
         ear = Vector((1.02 * hr, -0.02 * hr, zc - 0.05 * hr))
@@ -246,13 +246,15 @@ def build_body(p, L, arm_obj):
                       (0, 0, (zsp + 0.025 * H + zh - 0.05 * H) * 0.5), bevel=0.035 * H,
                       taper_top=(0.92, 0.95), material=pelvis_col, bone="hips"))
     if jacket or "shirt_v" in acc:
-        add(C.rounded_box("shirt_v", (0.075 * H, 0.035 * H, 0.115 * H),
-                          (0, (L["chest_d"] + pad) * 0.5 - 0.012 * H, zch + 0.055 * H),
-                          bevel=0.012 * H, taper_top=(1.0, 1.0), material="shirt_white",
-                          bone="chest"))
+        front = (L["chest_d"] + pad) * 0.5
+        tri = [(-0.055 * H, 0.0), (0.055 * H, 0.0), (0.0, 0.12 * H)]   # apex ends up pointing down
+        m = (Matrix.Translation((0, front - 0.006 * H, zn - 0.005 * H))
+             @ Matrix.Rotation(math.radians(-90), 4, "X"))
+        add(C.prism("shirt_v", tri, 0.03 * H, m, material="shirt_white", bone="chest",
+                    bevel=0.006 * H, segments=2))
     if "tie" in acc:
-        add(C.rounded_box("tie", (0.028 * H, 0.014 * H, 0.10 * H),
-                          (0, (L["chest_d"] + pad) * 0.5 + 0.008 * H, zch + 0.045 * H),
+        add(C.rounded_box("tie", (0.026 * H, 0.014 * H, 0.15 * H),
+                          (0, (L["chest_d"] + pad) * 0.5 + 0.012 * H, zn - 0.085 * H),
                           bevel=0.005 * H, taper_top=(0.6, 1.0), material=p.top, bone="chest"))
     if jacket:
         for sx in (-1, 1):

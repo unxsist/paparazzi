@@ -152,16 +152,16 @@ def planter_box(b):
 
 
 def fire_hydrant(b):
-    b.cylinder(0.18, 0.07, (0, 0, 0.035), "dark_metal", segments=12, bevel=0.015)
-    b.cylinder(0.145, 0.56, (0, 0, 0.07 + 0.28), "red", segments=12, bevel=0.02)
-    b.cylinder(0.175, 0.10, (0, 0, 0.63 + 0.05), "red", segments=12, radius2=0.13, bevel=0.015)
-    b.cylinder(0.13, 0.17, (0, 0, 0.73 + 0.085), "red", segments=12, radius2=0.05, bevel=0.015)
-    b.cylinder(0.155, 0.05, (0, 0, 0.36), "chrome", segments=12, bevel=0.01)
+    b.cylinder(0.18, 0.07, (0, 0, 0.035), "dark_metal", segments=10, bevel=0.015, bevel_segments=1)
+    b.cylinder(0.145, 0.56, (0, 0, 0.07 + 0.28), "red", segments=10, bevel=0.02, bevel_segments=1)
+    b.cylinder(0.175, 0.10, (0, 0, 0.63 + 0.05), "red", segments=10, radius2=0.13, bevel=0.015, bevel_segments=1)
+    b.cylinder(0.13, 0.17, (0, 0, 0.73 + 0.085), "red", segments=10, radius2=0.05, bevel=0.015, bevel_segments=1)
+    b.cylinder(0.155, 0.05, (0, 0, 0.36), "chrome", segments=10, bevel=0)
     for sx in (-1, 1):
-        b.cylinder(0.06, 0.16, (sx * 0.19, 0, 0.42), "red", segments=8, axis="X", bevel=0.012)
-        b.cylinder(0.068, 0.045, (sx * 0.28, 0, 0.42), "chrome", segments=8, axis="X", bevel=0.01)
-    b.cylinder(0.08, 0.17, (0, 0.20, 0.40), "red", segments=8, axis="Y", bevel=0.012)
-    b.cylinder(0.088, 0.05, (0, 0.30, 0.40), "chrome", segments=8, axis="Y", bevel=0.012)
+        b.cylinder(0.06, 0.16, (sx * 0.19, 0, 0.42), "red", segments=8, axis="X", bevel=0)
+        b.cylinder(0.068, 0.045, (sx * 0.28, 0, 0.42), "chrome", segments=8, axis="X", bevel=0.01, bevel_segments=1)
+    b.cylinder(0.08, 0.17, (0, 0.20, 0.40), "red", segments=8, axis="Y", bevel=0)
+    b.cylinder(0.088, 0.05, (0, 0.30, 0.40), "chrome", segments=8, axis="Y", bevel=0.012, bevel_segments=1)
 
 
 def newspaper_box(b):
@@ -178,26 +178,20 @@ def newspaper_box(b):
 
 def velvet_rope_stanchion(b):
     """Two chrome posts 1.5 m apart along X with a sagging red rope."""
-    tops = []
     for sx in (-1, 1):
         x = sx * 0.75
-        b.cylinder(0.19, 0.03, (x, 0, 0.015), "chrome", segments=14, bevel=0.008)
-        b.cylinder(0.12, 0.07, (x, 0, 0.03 + 0.035), "chrome", segments=14, radius2=0.045, bevel=0.01)
-        b.cylinder(0.028, 0.86, (x, 0, 0.10 + 0.43), "chrome", segments=10, bevel=0)
-        b.cylinder(0.05, 0.04, (x, 0, 0.96 + 0.02), "chrome", segments=10, bevel=0.01)
-        b.sphere(0.055, (x, 0, 1.03), "chrome", segments=10, rings=6)
-        tops.append(Vector((x, 0, 0.98)))
+        b.cylinder(0.19, 0.03, (x, 0, 0.015), "chrome", segments=12, bevel=0.008, bevel_segments=1)
+        b.cylinder(0.12, 0.07, (x, 0, 0.03 + 0.035), "chrome", segments=12, radius2=0.045, bevel=0)
+        b.cylinder(0.028, 0.86, (x, 0, 0.10 + 0.43), "chrome", segments=8, bevel=0)
+        b.cylinder(0.05, 0.04, (x, 0, 0.96 + 0.02), "chrome", segments=8, bevel=0)
+        b.sphere(0.055, (x, 0, 1.03), "chrome", segments=8, rings=5)
     pts = []
-    for k in range(13):
-        t = k / 12
-        x = tops[0].x + (tops[1].x - tops[0].x) * t
-        z = 0.98 - 0.26 * math.sin(math.pi * t) + 0.0
-        pts.append(Vector((x - (0.05 if k == 0 else -0.05 if k == 12 else 0) * 0, 0, z)))
-    pts[0] = Vector((-0.69, 0, 0.97))
-    pts[-1] = Vector((0.69, 0, 0.97))
+    for k in range(11):
+        t = k / 10
+        pts.append(Vector((-0.69 + 1.38 * t, 0, 0.97 - 0.26 * math.sin(math.pi * t))))
     b.tube(pts, 0.035, "red", sides=8, cap=True)
     for sx in (-1, 1):
-        b.cylinder(0.045, 0.06, (sx * 0.70, 0, 0.97), "chrome", segments=8, axis="X", bevel=0.01)
+        b.cylinder(0.045, 0.06, (sx * 0.70, 0, 0.97), "chrome", segments=8, axis="X", bevel=0)
 
 
 def bus_stop_shelter(b):
@@ -257,7 +251,7 @@ def sidewalk_sign_a(b):
     for sy in (-1, 1):
         rot = (-sy * tilt, 0, 0)
         y = sy * 0.23
-        z = 0.5
+        z = 0.465
         b.box((0.62, 0.035, 0.96), (0, y, z), "dark_metal", rot=rot, bevel=0.008, segments=1)
         b.box((0.52, 0.02, 0.80), (0, y + sy * 0.022, z - 0.03), "cream", rot=rot, bevel=0)
     b.cylinder(0.025, 0.66, (0, 0, 0.98), "dark_metal", segments=8, axis="X", bevel=0)

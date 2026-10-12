@@ -85,16 +85,16 @@ def masses(b, width, floors, color, trim="white", ground_h=GROUND_H, floor_h=FLO
 def _parapet(b, width, z, color, trim):
     hw = width / 2
     t = 0.35
-    b.box((width + 0.1, t, PARAPET_H), (0, FRONT + 0.05 - t / 2, z + PARAPET_H / 2), color, bevel=0.04)
-    b.box((width + 0.1, t, PARAPET_H), (0, -FRONT - 0.05 + t / 2, z + PARAPET_H / 2), color, bevel=0.04)
+    b.box((width + 0.1, t, PARAPET_H), (0, FRONT + 0.05 - t / 2, z + PARAPET_H / 2), color, bevel=0.04, segments=1)
+    b.box((width + 0.1, t, PARAPET_H), (0, -FRONT - 0.05 + t / 2, z + PARAPET_H / 2), color, bevel=0.04, segments=1)
     for sx in (-1, 1):
-        b.box((t, DEPTH + 0.1 - 2 * t, PARAPET_H), (sx * (hw + 0.05 - t / 2), 0, z + PARAPET_H / 2), color, bevel=0.04)
+        b.box((t, DEPTH + 0.1 - 2 * t, PARAPET_H), (sx * (hw + 0.05 - t / 2), 0, z + PARAPET_H / 2), color, bevel=0.04, segments=1)
     c = 0.5
     zc = z + PARAPET_H + 0.06
-    b.box((width + 0.3, c, 0.12), (0, FRONT + 0.15 - c / 2, zc), trim, bevel=0.03, segments=2)
-    b.box((width + 0.3, c, 0.12), (0, -FRONT - 0.15 + c / 2, zc), trim, bevel=0.03, segments=2)
+    b.box((width + 0.3, c, 0.12), (0, FRONT + 0.15 - c / 2, zc), trim, bevel=0.03, segments=1)
+    b.box((width + 0.3, c, 0.12), (0, -FRONT - 0.15 + c / 2, zc), trim, bevel=0.03, segments=1)
     for sx in (-1, 1):
-        b.box((c, DEPTH + 0.3 - 2 * c, 0.12), (sx * (hw + 0.15 - c / 2), 0, zc), trim, bevel=0.03, segments=2)
+        b.box((c, DEPTH + 0.3 - 2 * c, 0.12), (sx * (hw + 0.15 - c / 2), 0, zc), trim, bevel=0.03, segments=1)
 
 
 def storefront(b, a0, a1, ground_h=GROUND_H, door_at=None, door_w=1.3, trim="white",
@@ -138,14 +138,14 @@ def door(b, c, w, h, side="front", plane=FRONT, mat="wood", back=0.30, z0=0.0):
     F.box(0.05, back - 0.13, back - 0.18, 0.3, c + w * 0.28, z0 + h * 0.4, "chrome", bevel=0)
 
 
-def window(b, c, z, w, h, trim="white", side="front", plane=FRONT, sill=True):
+def window(b, c, z, w, h, trim="white", side="front", plane=FRONT, sill=True, plain=False):
     """Upper-floor window: trim slab proud of the wall, glass proud of the slab."""
     F = Face(b, side, plane)
-    F.box(w + 0.24, 0.02, -0.08, h + 0.24, c, z, trim, bevel=0.02, segments=1)
+    F.box(w + 0.24, 0.02, -0.08, h + 0.24, c, z, trim, bevel=0 if plain else 0.02, segments=1)
     F.box(w, -0.06, -0.10, h, c, z, "glass", bevel=0)
     F.box(0.06, -0.075, -0.105, h, c, z, "dark_metal", bevel=0)
     if sill:
-        F.box(w + 0.44, 0.03, -0.19, 0.1, c, z - h / 2 - 0.17, trim, bevel=0.02, segments=1)
+        F.box(w + 0.44, 0.03, -0.19, 0.1, c, z - h / 2 - 0.17, trim, bevel=0)
 
 
 def round_window(b, c, z, r=0.7, trim="white", side="front", plane=FRONT):
@@ -313,14 +313,13 @@ def shop_cinema_16m(b):
     mw, md, mz = 7.0, 2.8, GROUND_H - 0.2
     b.box((mw, md, 1.0), (0, FRONT - 0.05 + md / 2, mz), "white", bevel=0.06, segments=3)
     for dz in (-0.55, 0.55):
-        b.box((mw + 0.1, md + 0.1, 0.16), (0, FRONT - 0.05 + md / 2, mz + dz), "red", bevel=0.03, segments=2)
+        b.box((mw + 0.1, md + 0.1, 0.16), (0, FRONT - 0.05 + md / 2, mz + dz), "red", bevel=0.03, segments=1)
     b.box((mw - 0.6, 0.04, 0.6), (0, FRONT - 0.05 + md + 0.01, mz), "cream", bevel=0)
     for sx in (-1, 1):
         b.box((0.04, md - 0.6, 0.6), (sx * (mw / 2 + 0.01), FRONT - 0.05 + md / 2, mz), "cream", bevel=0)
     for i in range(10):
         x = -mw / 2 + 0.5 + i * (mw - 1.0) / 9
-        b.cylinder(0.09, 0.1, (x, FRONT - 0.05 + md - 0.25, mz + 0.55 + 0.08 + 0.04), "white",
-                   segments=8, bevel=0.02, bevel_segments=1)
+        b.cylinder(0.09, 0.1, (x, FRONT - 0.05 + md - 0.25, mz + 0.55 + 0.08 + 0.04), "white", segments=8, bevel=0)
     # vertical sign slab, proud of the facade, rising above the parapet
     sx, sw, sd = 5.4, 1.3, 0.55
     z0, z1 = GROUND_H + 0.3, roof + PARAPET_H + 1.4
@@ -342,19 +341,22 @@ def apartments_12m(b):
     door(b, 0.0, 1.5, 2.6, mat="wood", back=0.04)
     b.box((2.6, 1.1, 0.14), (0, FRONT + 0.52, 2.85), "white", bevel=0.03, segments=2)
     for x in (-4.0, -2.0, 2.0, 4.0):
-        window(b, x, 2.0, 1.1, 1.5, trim="white")
+        window(b, x, 2.0, 1.1, 1.5, trim="white", plain=True)
     for f in range(1, 4):
         z0 = GROUND_H + (f - 1) * FLOOR_H
         for x in (-4.2, 0.0, 4.2):
-            b.box((2.6, 1.2, 0.18), (x, FRONT - 0.02 + 0.6, z0 + 0.09), "white", bevel=0.04, segments=2)
-            zr = z0 + 0.18 + 0.475
-            b.box((2.6, 0.06, 0.95), (x, FRONT - 0.02 + 1.2 - 0.03, zr), "lilac", bevel=0.015, segments=1)
+            b.box((2.6, 1.2, 0.18), (x, FRONT - 0.02 + 0.6, z0 + 0.09), "white", bevel=0.04, segments=1)
+            zr = z0 + 0.18 + 0.45
+            # solid railing panels in the facade colour with a white handrail on top
+            b.box((2.6, 0.07, 0.9), (x, FRONT - 0.02 + 1.2 - 0.035, zr), "lilac", bevel=0.015, segments=1)
             for sx in (-1, 1):
-                b.box((0.06, 1.14, 0.95), (x + sx * 1.27, FRONT - 0.02 + 0.6 - 0.03, zr), "lilac", bevel=0.015, segments=1)
-            b.box((2.7, 1.25, 0.06), (x, FRONT - 0.02 + 0.6, z0 + 0.18 + 0.95 + 0.03), "dark_metal", bevel=0.01, segments=1)
+                b.box((0.07, 1.13, 0.9), (x + sx * 1.265, FRONT - 0.02 + 0.6 - 0.035, zr), "lilac", bevel=0)
+            b.box((2.7, 0.09, 0.06), (x, FRONT - 0.02 + 1.2 - 0.035, z0 + 0.18 + 0.93), "white", bevel=0.012, segments=1)
+            for sx in (-1, 1):
+                b.box((0.09, 1.11, 0.06), (x + sx * 1.265, FRONT - 0.02 + 0.6 - 0.045, z0 + 0.18 + 0.93), "white", bevel=0)
             window(b, x, z0 + 0.18 + 1.15, 1.1, 2.1, trim="white", sill=False)
         for x in (-2.1, 2.1):
-            window(b, x, z0 + FLOOR_H / 2 + 0.1, 0.9, 1.3, trim="white")
+            window(b, x, z0 + FLOOR_H / 2 + 0.1, 0.9, 1.3, trim="white", plain=True)
     roof_clutter(b, W, roof, "apartments", ac=True, tank=True, vents=3)
 
 

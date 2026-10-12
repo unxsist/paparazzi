@@ -57,7 +57,8 @@ def setup_environment(scene, ground_size=40.0, ground=True):
     sun_data.angle = math.radians(5)
     sun = bpy.data.objects.new("preview_sun", sun_data)
     C.link(sun)
-    sun.rotation_euler = (math.radians(42), math.radians(-18), math.radians(35))
+    # sun from the front-right and high, like the game's warm key light
+    sun.rotation_euler = sun_direction(elevation=58.0, azimuth=45.0).to_track_quat("Z", "Y").to_euler()
 
     fill_data = bpy.data.lights.new("preview_fill", "SUN")
     fill_data.energy = 0.8
@@ -65,7 +66,7 @@ def setup_environment(scene, ground_size=40.0, ground=True):
     fill_data.angle = math.radians(40)
     fill = bpy.data.objects.new("preview_fill", fill_data)
     C.link(fill)
-    fill.rotation_euler = (math.radians(55), math.radians(30), math.radians(-140))
+    fill.rotation_euler = sun_direction(elevation=40.0, azimuth=-120.0).to_track_quat("Z", "Y").to_euler()
 
     if ground:
         import bmesh
@@ -84,6 +85,13 @@ def setup_environment(scene, ground_size=40.0, ground=True):
     return sun
 
 
+def sun_direction(elevation, azimuth):
+    """Unit vector pointing from the scene towards a light/camera at
+    `elevation` degrees above the horizon and `azimuth` degrees around +Y."""
+    el, az = math.radians(elevation), math.radians(azimuth)
+    return Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
+
+
 def world_bounds(objs):
     depsgraph = bpy.context.evaluated_depsgraph_get()
     lo = Vector((1e9, 1e9, 1e9))
@@ -99,7 +107,7 @@ def world_bounds(objs):
     return lo, hi
 
 
-def place_camera(scene, lo, hi, elevation=50.0, azimuth=28.0, fill=0.78, lens=50.0,
+def place_camera(scene, lo, hi, elevation=50.0, azimuth=28.0, fill=0.78, lens=85.0,
                  name="preview_cam"):
     """Camera looking at the centre of [lo,hi] from `elevation` degrees above
     the horizon, `azimuth` degrees around +Y (the front)."""

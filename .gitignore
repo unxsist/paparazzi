@@ -8,7 +8,7 @@ godot/.mono/
 *.translation
 # Blender scratch
 blender/*.blend1
-blender/__pycache__/
+__pycache__/
 # builds and scratch
 build/
 dist/
