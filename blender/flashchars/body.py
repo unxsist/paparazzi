@@ -335,7 +335,6 @@ def build_body(p, L, arm_obj):
 
     # ---- join ---------------------------------------------------------
     mesh = C.join_objects(parts, p.name + "_mesh")
-    C.recalc_normals(mesh)
     mesh.parent = arm_obj
     mod = mesh.modifiers.new("Armature", "ARMATURE")
     mod.object = arm_obj

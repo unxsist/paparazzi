@@ -145,6 +145,7 @@ def _finish(name, bm, material=None, bone=None, bevel=0.0, bevel_segments=3,
         m.angle_limit = math.radians(30)
         m.miter_outer = "MITER_ARC"
         m.use_clamp_overlap = True
+        m.harden_normals = True   # flat faces keep flat normals (custom split normals)
     if obj.modifiers:
         apply_modifiers(obj)
     if smooth:

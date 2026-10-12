@@ -15,6 +15,7 @@ namespace Flash.App;
 ///   --snap            take a photo first (prints its score) and save the photo as path.photo.png
 ///   --lens mm         focal length for --aim
 ///   --time HH:MM      start the clock there
+///   --flash           flash on for --snap;  --mount  Lou starts on the bike;  --zoom 0..1  roaming camera zoom
 /// </summary>
 public partial class Main : Node3D
 {
@@ -23,6 +24,8 @@ public partial class Main : Node3D
     private string? _aim;
     private bool _snap;
     private bool _flash;
+    private bool _mount;
+    private float _zoom = -1;
     private float _lens = 0;
     private int _frame;
     private bool _done;
@@ -46,6 +49,8 @@ public partial class Main : Node3D
                 case "--aim" when i + 1 < args.Length: _aim = args[++i]; break;
                 case "--snap": _snap = true; break;
                 case "--flash": _flash = true; break;
+                case "--mount": _mount = true; break;
+                case "--zoom" when i + 1 < args.Length: _zoom = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--lens" when i + 1 < args.Length: _lens = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--time" when i + 1 < args.Length:
                     var hm = args[++i].Split(':');
@@ -85,6 +90,8 @@ public partial class Main : Node3D
         }
         AddChild(new RivalPap { Street = _street, Position = _street.RivalStart });
 
+        if (_mount) _player.SetMounted(true);
+        if (_zoom >= 0) _rig.Zoom = _zoom;
         AddChild(new Hud { Name = "Hud", Viewfinder = _viewfinder });
         AddChild(new ReviewScreen { Name = "Review" });
     }

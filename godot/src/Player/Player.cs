@@ -29,6 +29,8 @@ public partial class Player : CharacterBody3D
     private Node3D? _bike;
     private float _bikeSpeed;
     private string _playing = "";
+    private Node3D? _crank;
+    private Basis _crankRest = Basis.Identity;
 
     public override void _Ready()
     {
@@ -45,6 +47,8 @@ public partial class Player : CharacterBody3D
         _bike = Kit.Exists("bmx_bike") ? Kit.Instance("bmx_bike", Vector3.One) : BikeStandIn();
         _bike.Name = "Bike"; _bike.Visible = false;
         AddChild(_bike);
+        _crank = _bike.FindChild("crank", true, false) as Node3D;
+        if (_crank is not null) _crankRest = _crank.Basis;
     }
 
     public override void _PhysicsProcess(double delta)
@@ -68,8 +72,15 @@ public partial class Player : CharacterBody3D
             RotateY(-steer * dt);
             var dir = Facing;
             velocity.X = dir.X * _bikeSpeed; velocity.Z = dir.Z * _bikeSpeed;
-            Play(Mathf.Abs(_bikeSpeed) > 0.3f ? "ride" : "ride");
+            Play("ride");
+            // The ride loop is one crank revolution per second at full pace; pedal in step with the speed.
+            if (_anim is not null && _anim.CurrentAnimation == "ride") _anim.SpeedScale = Mathf.Clamp(Mathf.Abs(_bikeSpeed) / 4f, 0f, 2.2f);
             SpinWheels(_bikeSpeed * dt);
+            if (_crank is not null && _anim is not null && _anim.CurrentAnimation == "ride")
+            {
+                var angle = (float)(_anim.CurrentAnimationPosition * Mathf.Tau); // forward pedalling is negative about local X
+                _crank.Basis = _crankRest * new Basis(Vector3.Right, -angle);
+            }
         }
         else
         {
@@ -95,6 +106,7 @@ public partial class Player : CharacterBody3D
         Mounted = mounted;
         _bikeSpeed = 0;
         if (_bike is not null) _bike.Visible = mounted;
+        if (_anim is not null) _anim.SpeedScale = 1;
         if (!mounted) Play("idle");
     }
 

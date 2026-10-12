@@ -96,7 +96,7 @@ def render_character_preview(arm, mesh, actions, path, samples):
     preview.setup_render(scene, samples=samples)
     preview.setup_environment(scene)
     lo, hi = preview.world_bounds([mesh])
-    preview.place_camera(scene, lo, hi, elevation=55.0, azimuth=30.0, fill=0.8, lens=85.0)
+    preview.place_camera(scene, lo, hi, elevation=55.0, azimuth=30.0, fill=0.85, lens=85.0, depth_margin=0.3)
     mean = preview.render_checked(scene, path)
     return mean
 
@@ -113,10 +113,10 @@ def render_prop_preview(root, path, samples, elevation=40.0, azimuth=35.0):
     preview.setup_render(scene, samples=samples)
     preview.setup_environment(scene)
     lo, hi = preview.world_bounds(meshes)
-    preview.place_camera(scene, lo, hi, elevation=elevation, azimuth=azimuth, fill=0.85)
+    preview.place_camera(scene, lo, hi, elevation=elevation, azimuth=azimuth, fill=0.9, depth_margin=0.3)
     mean = preview.render_checked(scene, path)
     if root.name == "bmx_bike":
-        preview.place_camera(scene, lo, hi, elevation=5.0, azimuth=90.0, fill=0.9, name="cam_side")
+        preview.place_camera(scene, lo, hi, elevation=5.0, azimuth=90.0, fill=0.95, name="cam_side", depth_margin=0.3)
         preview.render_checked(scene, path.replace(".png", "_side.png"))
     return mean
 

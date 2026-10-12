@@ -86,7 +86,6 @@ def _wheel(name, centre):
         end = Vector((0, math.cos(a) * (r - 0.09), math.sin(a) * (r - 0.09)))
         parts.append(C.cylinder("spoke", (0, 0, 0), end, 0.016, segments=5, material="chrome"))
     obj = C.join_objects(parts, name)
-    C.recalc_normals(obj)
     obj.location = Vector(centre)
     return obj
 
@@ -131,7 +130,6 @@ def build_bike(name="bmx_bike"):
                                      segments=8, material="chrome", round_frac=0.5, bevel_segments=1))
         frame_parts.append(_joint("j_dropout", rear_axle + Vector((sx * 0.055, 0, 0)), TUBE_R * 0.9))
     frame = C.join_objects(frame_parts, "frame")
-    C.recalc_normals(frame)
     frame.parent = root
 
     # ---- handlebar + fork (steerable) -----------------------------------
@@ -157,7 +155,6 @@ def build_bike(name="bmx_bike"):
                                    segments=8, material="chrome", round_frac=0.5, bevel_segments=1))
     bar_parts.append(_tube("fork_crown", Vector((-0.045, 0, -0.22)), Vector((0.045, 0, -0.22)), 0.02, FRAME_COL))
     handlebar = C.join_objects(bar_parts, "handlebar")
-    C.recalc_normals(handlebar)
     handlebar.parent = root
     handlebar.matrix_basis = steer_matrix()   # local Z = steering axis (top towards -Y)
 
@@ -183,7 +180,6 @@ def build_bike(name="bmx_bike"):
         crank_parts.append(C.rounded_box("pedal", (0.10, 0.075, 0.025), (sx * (px + 0.025), sgn * cl, 0),
                                          bevel=0.008, material="rubber"))
     crank = C.join_objects(crank_parts, "crank")
-    C.recalc_normals(crank)
     crank.parent = root
     crank.location = bb
 

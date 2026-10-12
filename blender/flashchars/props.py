@@ -34,6 +34,5 @@ def build_camera_dslr(name="camera_dslr"):
                       bevel=0.002, material="eye_dark"),
     ]
     mesh = C.join_objects(parts, name + "_mesh")
-    C.recalc_normals(mesh)
     mesh.parent = root
     return root
