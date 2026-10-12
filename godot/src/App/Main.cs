@@ -15,7 +15,7 @@ namespace Flash.App;
 ///   --snap            take a photo first (prints its score) and save the photo as path.photo.png
 ///   --lens mm         focal length for --aim
 ///   --time HH:MM      start the clock there
-///   --flash           flash on for --snap;  --mount  Lou starts on the bike;  --zoom 0..1  roaming camera zoom
+///   --flash           flash on for --snap;  --mount  Lou starts on the bike;  --zoom 0..1  roaming camera zoom;  --review  open the album before the capture
 /// </summary>
 public partial class Main : Node3D
 {
@@ -25,6 +25,8 @@ public partial class Main : Node3D
     private bool _snap;
     private bool _flash;
     private bool _mount;
+    private bool _review;
+    private ReviewScreen _reviewScreen = null!;
     private float _zoom = -1;
     private float _lens = 0;
     private int _frame;
@@ -50,6 +52,7 @@ public partial class Main : Node3D
                 case "--snap": _snap = true; break;
                 case "--flash": _flash = true; break;
                 case "--mount": _mount = true; break;
+                case "--review": _review = true; break;
                 case "--zoom" when i + 1 < args.Length: _zoom = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--lens" when i + 1 < args.Length: _lens = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--time" when i + 1 < args.Length:
@@ -93,7 +96,8 @@ public partial class Main : Node3D
         if (_mount) _player.SetMounted(true);
         if (_zoom >= 0) _rig.Zoom = _zoom;
         AddChild(new Hud { Name = "Hud", Viewfinder = _viewfinder });
-        AddChild(new ReviewScreen { Name = "Review" });
+        _reviewScreen = new ReviewScreen { Name = "Review" };
+        AddChild(_reviewScreen);
     }
 
     /// <summary>Sun, sky and lamps follow the clock: 6:00 sunrise in the east, noon high, 20:00 sunset, lamps at dusk.</summary>
@@ -148,6 +152,11 @@ public partial class Main : Node3D
             var pic = Game.Instance.Pictures[id];
             pic.GetImage().SavePng(_shotPath!.Replace(".png", ".photo.png"));
             for (var i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); // let the shutter blink pass
+        }
+        if (_review)
+        {
+            _reviewScreen.Toggle(true);
+            for (var i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         var img = GetViewport().GetTexture().GetImage();
