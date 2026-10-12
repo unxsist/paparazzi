@@ -13,6 +13,7 @@ public partial class TestStreet : Node3D
     public readonly Dictionary<string, Vector3> Waypoints = new();
     public Vector3 PlayerStart { get; private set; } = new(-4, 0, 6.8f);
     public Vector3 RivalStart { get; private set; } = new(16, 0, 8.5f);
+    public readonly List<OmniLight3D> Lamps = new();
 
     public override void _Ready()
     {
@@ -82,6 +83,7 @@ public partial class TestStreet : Node3D
         {
             Prop("street_lamp", new Vector3(x, 0, -6.5f), 0, new Vector3(0.25f, 4.5f, 0.25f), "dark_metal", collider: new Vector3(0.3f, 4.5f, 0.3f));
             Prop("street_lamp", new Vector3(x + 4, 0, 6.5f), Mathf.Pi, new Vector3(0.25f, 4.5f, 0.25f), "dark_metal", collider: new Vector3(0.3f, 4.5f, 0.3f));
+            Lamp(new Vector3(x, 4.3f, -6.0f)); Lamp(new Vector3(x + 4, 4.3f, 6.0f));
         }
         // Cafe Luna terrace, in front of the cafe (north, x -12..-4).
         Prop("cafe_table_set", new Vector3(-10.5f, 0, -8.6f), 0.3f, new Vector3(1.6f, 0.75f, 1.6f), "white", collider: new Vector3(1.4f, 0.8f, 1.4f));
@@ -103,6 +105,13 @@ public partial class TestStreet : Node3D
         Prop("car_hatch", new Vector3(2, 0, -4.8f), -Mathf.Pi / 2, new Vector3(1.7f, 1.45f, 3.9f), "mustard", collider: new Vector3(1.7f, 1.45f, 3.9f));
         Prop("car_suv", new Vector3(14, 0, -4.8f), -Mathf.Pi / 2, new Vector3(1.9f, 1.7f, 4.6f), "dark_metal", collider: new Vector3(1.9f, 1.7f, 4.6f));
         Prop("car_sports_low", new Vector3(-14, 0, 4.8f), Mathf.Pi / 2, new Vector3(1.9f, 1.2f, 4.4f), "red", collider: new Vector3(1.9f, 1.2f, 4.4f));
+    }
+
+    private void Lamp(Vector3 at)
+    {
+        var light = new OmniLight3D { Position = at, OmniRange = 11, LightEnergy = 0, LightColor = new Color(1, 0.85f, 0.6f), ShadowEnabled = false };
+        Lamps.Add(light);
+        AddChild(light);
     }
 
     private void BuildWaypoints()

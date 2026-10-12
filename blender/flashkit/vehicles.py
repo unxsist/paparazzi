@@ -38,8 +38,10 @@ def _car(b, color, width, lower, cabin, roof, wheels, lights_z, tail_z, mirrors_
     for sx in (-1, 1):
         b.box((0.36, 0.16, 0.16), (sx * (hw - 0.32), nose - 0.05, lights_z), "white", bevel=0.03, segments=2)
         b.box((0.34, 0.14, 0.14), (sx * (hw - 0.30), tail + 0.05, tail_z), "red", bevel=0.03, segments=2)
+        # mirrors sit on the beltline (top of the lower body) so they touch the body
         mx, my, mz = mirrors_at
-        b.box((0.16, 0.10, 0.09), (sx * (hw + 0.06), my, mz), "dark_metal", bevel=0.02, segments=1)
+        belt = max(z for _, z in lower)
+        b.box((0.20, 0.10, 0.09), (sx * (hw + 0.04), my, belt - 0.005), "dark_metal", bevel=0.02, segments=1)
     b.box((0.42, 0.03, 0.12), (0, tail - 0.06, zb + 0.02), "white", bevel=0)
     if extras:
         extras(b)
@@ -48,7 +50,7 @@ def _car(b, color, width, lower, cabin, roof, wheels, lights_z, tail_z, mirrors_
 
 def car_sedan(b):
     _car(
-        b, "sky", 1.85,
+        b, "lilac", 1.85,
         lower=[(2.2, 0.30), (2.2, 0.62), (2.12, 0.82), (1.0, 0.90), (-1.3, 0.90), (-2.15, 0.84), (-2.2, 0.60), (-2.2, 0.30)],
         cabin=[(1.05, 0.86), (0.45, 1.40), (-0.80, 1.40), (-1.35, 0.86)],
         roof=(0, -0.18, 1.42, 1.30),

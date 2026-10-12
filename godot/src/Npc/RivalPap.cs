@@ -25,6 +25,7 @@ public partial class RivalPap : CharacterBody3D
     private double _sayUntil;
     private AnimationPlayer? _anim;
     private string _playing = "";
+    private AudioStreamPlayer3D _click = null!;
 
     public override void _Ready()
     {
@@ -39,6 +40,8 @@ public partial class RivalPap : CharacterBody3D
         _say = DevLabels.Make("", Height + 0.45f, new Color("#ffd166"), 48);
         AddChild(_say);
         AddChild(DevLabels.Make("Vic", Height + 0.1f, new Color("#cccccc"), 40));
+        _click = new AudioStreamPlayer3D { Stream = Flash.Audio.Sfx.Shutter, UnitSize = 6, MaxDistance = 40, Position = new Vector3(0, 1.5f, 0) };
+        AddChild(_click);
         PickGoal();
     }
 
@@ -91,6 +94,7 @@ public partial class RivalPap : CharacterBody3D
                 {
                     ShotMoments.Add((t.Def.Id, t.Current.Serial));
                     _flash.LightEnergy = 10;
+                    _click.Play();
                     _say.Text = "click!"; _sayUntil = now + 1.5;
                     _cooldownUntil = now + 6;
                     _target = null;

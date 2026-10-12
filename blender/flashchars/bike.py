@@ -50,7 +50,7 @@ def grip_positions():
     return {s: m @ grip_local(s) for s in ("l", "r")}
 
 FRAME_COL = "teal"
-TUBE_R = 0.024
+TUBE_R = 0.03
 
 
 def pedal_position(side, angle):
@@ -64,24 +64,24 @@ def pedal_position(side, angle):
 
 
 def _tube(name, a, b, r=TUBE_R, mat=FRAME_COL):
-    return C.capsule(name, a, b, r, segments=10, material=mat, round_frac=0.9, bevel_segments=2)
+    return C.capsule(name, a, b, r, segments=8, material=mat, round_frac=0.9, bevel_segments=2)
 
 
 def _wheel(name, centre):
     r = BIKE["wheel_r"]
     rot = Matrix.Rotation(math.radians(90), 3, "Y")  # torus axis -> X
     parts = [
-        C.torus("tyre", r - 0.045, 0.045, (0, 0, 0), rotation=rot, segments=28, rings=10,
+        C.torus("tyre", r - 0.055, 0.055, (0, 0, 0), rotation=rot, segments=20, rings=8,
                 material="rubber"),
-        C.torus("rim", r - 0.075, 0.018, (0, 0, 0), rotation=rot, segments=24, rings=8,
+        C.torus("rim", r - 0.095, 0.02, (0, 0, 0), rotation=rot, segments=18, rings=6,
                 material="chrome"),
-        C.cylinder("hub", (-0.05, 0, 0), (0.05, 0, 0), 0.03, segments=12, material="dark_metal",
+        C.cylinder("hub", (-0.05, 0, 0), (0.05, 0, 0), 0.03, segments=10, material="dark_metal",
                    bevel=0.008),
     ]
     for i in range(5):
         a = 2 * math.pi * i / 5
-        end = Vector((0, math.cos(a) * (r - 0.07), math.sin(a) * (r - 0.07)))
-        parts.append(C.cylinder("spoke", (0, 0, 0), end, 0.014, segments=6, material="chrome"))
+        end = Vector((0, math.cos(a) * (r - 0.09), math.sin(a) * (r - 0.09)))
+        parts.append(C.cylinder("spoke", (0, 0, 0), end, 0.016, segments=5, material="chrome"))
     obj = C.join_objects(parts, name)
     C.recalc_normals(obj)
     obj.location = Vector(centre)

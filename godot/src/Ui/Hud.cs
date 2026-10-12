@@ -15,6 +15,8 @@ public partial class Hud : CanvasLayer
     private ViewfinderOverlay _overlay = null!;
     private double _toastUntil;
     private bool _capturing;
+    private ColorRect _blink = null!;
+    private double _blinkAt = -10;
 
     private static LabelSettings Style(int size, Color? colour = null) => new()
     {
@@ -46,9 +48,12 @@ public partial class Hud : CanvasLayer
         _toast.SetAnchorsPreset(Control.LayoutPreset.CenterBottom); _toast.GrowHorizontal = Control.GrowDirection.Both; _toast.GrowVertical = Control.GrowDirection.Begin;
         _toast.Position = new Vector2(0, -110);
         AddChild(_toast);
+        _blink = new ColorRect { Color = new Color(0, 0, 0, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        _blink.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        AddChild(_blink);
         Viewfinder.PhotoTaken += OnPhoto;
         Viewfinder.Capturing += () => { _capturing = true; Refresh(); };
-        Viewfinder.Captured += () => { _capturing = false; Refresh(); };
+        Viewfinder.Captured += () => { _capturing = false; _blinkAt = Time.GetTicksMsec() / 1000.0; Refresh(); };
     }
 
     public override void _Process(double delta)
@@ -68,7 +73,10 @@ public partial class Hud : CanvasLayer
             _subject.Text = s is null ? "" : $"{s.Def.Name.Get(Game.Instance.Locale)}: {MomentName(s)}";
             _overlay.QueueRedraw();
         }
-        if (_toast.Visible && Time.GetTicksMsec() / 1000.0 > _toastUntil) _toast.Visible = false;
+        var now = Time.GetTicksMsec() / 1000.0;
+        if (_toast.Visible && now > _toastUntil) _toast.Visible = false;
+        var sinceBlink = now - _blinkAt;
+        _blink.Color = new Color(0, 0, 0, sinceBlink < 0.06 ? 1f : Mathf.Clamp(1f - (float)(sinceBlink - 0.06) / 0.18f, 0, 1));
     }
 
     private void Refresh()

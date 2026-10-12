@@ -49,6 +49,7 @@ public partial class Viewfinder : Node3D
     private double _cooldownUntil;
     private Vector2 _lastShake;
     private bool _busy;
+    private AudioStreamPlayer _shutterSfx = null!, _flashSfx = null!;
 
     public override void _Ready()
     {
@@ -59,6 +60,9 @@ public partial class Viewfinder : Node3D
         _flashLight = new OmniLight3D { LightEnergy = 0, OmniRange = 14, LightColor = new Color(1, 0.97f, 0.9f), ShadowEnabled = false };
         AddChild(_flashLight);
         FocalMm = (float)Game.Instance.Lens.MinMm;
+        _shutterSfx = new AudioStreamPlayer { Stream = global::Flash.Audio.Sfx.Shutter, VolumeDb = -6 };
+        _flashSfx = new AudioStreamPlayer { Stream = global::Flash.Audio.Sfx.Flash, VolumeDb = -10 };
+        AddChild(_shutterSfx); AddChild(_flashSfx);
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -122,6 +126,7 @@ public partial class Viewfinder : Node3D
     }
 
     private bool _forced;
+    public void SetFlash(bool on) => Flash = on;
     public void SetLens(float mm) => FocalMm = Mathf.Clamp(mm, (float)Game.Instance.Lens.MinMm, (float)Game.Instance.Lens.MaxMm);
     /// <summary>Harness: raise the camera without input, aimed at a point.</summary>
     public void ForceAim(Vector3? at)
@@ -187,8 +192,10 @@ public partial class Viewfinder : Node3D
         _cooldownUntil = Time.GetTicksMsec() / 1000.0 + 0.35;
         try
         {
+            _shutterSfx.Play();
             if (Flash)
             {
+                _flashSfx.Play();
                 _flashLight.LightEnergy = 12;
                 LastFlashAt = Time.GetTicksMsec() / 1000.0;
                 foreach (var c in Celeb.All) c.OnFlash(Camera.GlobalPosition);

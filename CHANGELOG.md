@@ -8,7 +8,8 @@
   autofocus and manual focus, shutter speeds, flash, handheld shake, depth of field), photos
   captured, measured and scored by the sim, HUD, album/review screen with sell buttons.
 - Cast on the block: Aria Vale (with bodyguard), Dirk Steelman, Kiki Belmont, rival Vic.
-- `scripts/play.sh` runs the game on this VM (Compatibility renderer on virgl).
+- Sun, sky and street lamps follow the clock (sunrise 6:00, sunset 20:00); shutter blink and synthesised shutter and flash sounds; rival Vic clicks audibly.
+- `scripts/play.sh` runs the game on this VM (Compatibility renderer on virgl); `scripts/tour.sh` captures five review views.
 
 ## 2026-10-11
 
