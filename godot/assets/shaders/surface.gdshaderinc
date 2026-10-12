@@ -29,7 +29,7 @@ uniform bool cutaway = true;
 uniform float sss = 0.0;
 uniform float clearcoat = 0.0;
 uniform float rim = 0.0;
-instance uniform float lit = 1.0;
+uniform float lit = 1.0; // traffic-light lamps get their own material copy and switch this
 
 global uniform vec4 cut_params;
 global uniform float neon_level;

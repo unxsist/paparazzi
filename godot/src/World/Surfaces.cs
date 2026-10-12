@@ -21,14 +21,14 @@ public static class Surfaces
 
     private static readonly Dictionary<string, Recipe> Recipes = new()
     {
-        ["asphalt"] = new("asphalt_albedo", "asphalt_normal", Repeat: 4, Wear: 0, Grime: 0.35f),
-        ["concrete"] = new("sidewalk_albedo", "sidewalk_normal", Repeat: 4, Wear: 0.15f, Grime: 0.4f),
+        ["asphalt"] = new("asphalt_albedo", "asphalt_normal", Repeat: 4, Wear: 0, Grime: 0.35f, Roughness: 0.92f, Specular: 0.3f),
+        ["concrete"] = new("sidewalk_albedo", "sidewalk_normal", Repeat: 4, Wear: 0.15f, Grime: 0.4f, Roughness: 0.85f, Specular: 0.4f),
         ["tile"] = new("sidewalk_albedo", "sidewalk_normal", Repeat: 4, Wear: 0.15f, Grime: 0.4f),
         ["terrazzo"] = new(Wear: 0.25f, Grime: 0.25f, Roughness: 0.35f),
         ["stucco"] = new(null, "stucco_normal", Repeat: 2, NormalStrength: 0.45f, Grime: 0.55f, BaseGrime: 0.45f),
         ["brick"] = new(null, "stucco_normal", Repeat: 2, NormalStrength: 0.5f, Grime: 0.55f, BaseGrime: 0.45f),
-        ["paint"] = new(Wear: 0, Grime: 0.3f),
-        ["roof"] = new("roof_albedo", "roof_normal", Repeat: 4, Wear: 0.1f, Grime: 0.45f),
+        ["paint"] = new(Wear: 0, Grime: 0.3f, Roughness: 0.8f, Specular: 0.35f),
+        ["roof"] = new("roof_albedo", "roof_normal", Repeat: 4, Wear: 0.1f, Grime: 0.45f, Roughness: 0.9f, Specular: 0.35f),
         ["gravel"] = new("gravel_albedo", null, Repeat: 2, Wear: 0, Grime: 0.3f),
         ["metal"] = new(Wear: 0.35f, Grime: 0.35f, Metallic: 0.6f, Roughness: 0.45f),
         ["brass"] = new(Wear: 0.4f, Grime: 0.25f, Metallic: 0.9f, Roughness: 0.3f),
@@ -145,8 +145,14 @@ public static class Surfaces
             if (img.IsCompressed()) img.Decompress();
             img.Resize(4, 4, Image.Interpolation.Bilinear);
             var sum = Vector3.Zero;
-            // The shader samples the texture as sRGB-decoded (linear) colour, so the mean must be linear too.
-            for (var y = 0; y < 4; y++) for (var x = 0; x < 4; x++) { var c = img.GetPixel(x, y).SrgbToLinear(); sum += new Vector3(c.R, c.G, c.B); }
+            // Forward+ samples the texture sRGB-decoded (linear), so the mean must be linear too; the
+            // Compatibility renderer gets the stored sRGB values, so there the mean stays sRGB.
+            var compat = RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
+            for (var y = 0; y < 4; y++) for (var x = 0; x < 4; x++)
+            {
+                var c = compat ? img.GetPixel(x, y) : img.GetPixel(x, y).SrgbToLinear();
+                sum += new Vector3(c.R, c.G, c.B);
+            }
             result = (tex, sum / 16f);
         }
         Textures[name] = result;

@@ -49,6 +49,7 @@ public partial class TimeOfDay : Node
     private Gradient _gradient = null!;
     private ProceduralSkyMaterial? _sky;
     private double _lastGradeHour = -1;
+    private bool _compat;
 
     public override void _Ready()
     {
@@ -56,6 +57,10 @@ public partial class TimeOfDay : Node
         _grade = new GradientTexture1D { Gradient = _gradient, Width = 256 };
         Env.TonemapMode = Godot.Environment.ToneMapper.Agx;
         Env.SsilIntensity = 0.8f;
+        // The Compatibility renderer (what this VM can play at speed) has no SSIL or SSAO and tonemaps
+        // differently: give it Filmic and a little less exposure so it lands near the Forward+ look.
+        _compat = RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
+        if (_compat) Env.TonemapMode = Godot.Environment.ToneMapper.Filmic;
         Env.AdjustmentEnabled = true;
         Env.AdjustmentColorCorrection = _grade;
         Env.FogEnabled = true;
@@ -122,7 +127,7 @@ public partial class TimeOfDay : Node
         Env.GlowHdrThreshold = Mathf.Lerp(1.25f, 0.85f, k.Lamps);
         Env.GlowBloom = Mathf.Lerp(0.015f, 0.05f, k.Lamps);
         foreach (var l in ShopLights) l.LightEnergy = 2.2f * k.Lamps;
-        Env.TonemapExposure = k.Exposure;
+        Env.TonemapExposure = k.Exposure * (_compat ? 0.8f : 1f);
         Env.AdjustmentSaturation = k.Saturation; Env.AdjustmentContrast = k.Contrast;
         foreach (var l in Lamps) l.LightEnergy = 4.5f * k.Lamps;
         RenderingServer.GlobalShaderParameterSet("neon_level", k.Lamps);

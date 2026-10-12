@@ -41,7 +41,22 @@ public partial class Signals : Node
     private static void Set(Node3D head, string lamp, bool on)
     {
         if (head.FindChild(lamp, true, false) is not Node3D n) return;
-        foreach (var g in n.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().Append(n as GeometryInstance3D).OfType<GeometryInstance3D>())
-            g.SetInstanceShaderParameter("lit", on ? 1f : 0.06f);
+        var value = on ? 1f : 0.06f;
+        foreach (var mi in n.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Append(n as MeshInstance3D).OfType<MeshInstance3D>())
+        {
+            if (mi.Mesh is null) continue;
+            for (var i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+            {
+                if (mi.GetSurfaceOverrideMaterial(i) is not ShaderMaterial m) continue;
+                // Each lamp gets its own copy once, so switching one never lights every lamp of that colour.
+                if (!m.HasMeta("lamp_copy"))
+                {
+                    m = (ShaderMaterial)m.Duplicate();
+                    m.SetMeta("lamp_copy", true);
+                    mi.SetSurfaceOverrideMaterial(i, m);
+                }
+                if ((float)m.GetShaderParameter("lit") != value) m.SetShaderParameter("lit", value);
+            }
+        }
     }
 }
