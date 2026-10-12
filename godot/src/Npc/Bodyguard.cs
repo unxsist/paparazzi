@@ -1,0 +1,97 @@
+using Flash.World;
+using Godot;
+
+namespace Flash.Npc;
+
+/// <summary>Follows a celebrity; steps between them and a raised camera; joins their companion moments.</summary>
+public partial class Bodyguard : CharacterBody3D
+{
+    [Export] public float Speed = 2.2f;
+    public Celeb Principal { get; set; } = null!;
+    public float Height { get; private set; } = 1.95f;
+    public Vector3 Facing => -GlobalTransform.Basis.Z;
+
+    private double _aimSeen;
+    private double _blockUntil;
+    private double _momentUntil;
+    private Celeb? _momentWith;
+    private AnimationPlayer? _anim;
+    private string _playing = "";
+
+    public override void _Ready()
+    {
+        Name = $"{Principal.Def.Id}_guard";
+        CollisionLayer = 2; CollisionMask = 1 | 2;
+        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.38f, Height = Height - 0.2f }, Position = new Vector3(0, Height / 2, 0) });
+        var model = Kit.Exists("bodyguard") ? Kit.Instance("bodyguard", Vector3.One) : StandIn.Character(Height, "suit_black", "skin_tan");
+        AddChild(model);
+        _anim = model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
+        Principal.Guard = this;
+    }
+
+    public void JoinMoment(Celeb with, double seconds)
+    {
+        _momentWith = with;
+        _momentUntil = Time.GetTicksMsec() / 1000.0 + seconds;
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        var dt = (float)delta;
+        var now = Time.GetTicksMsec() / 1000.0;
+        var player = Flash.Player.Player.Instance;
+        var velocity = Velocity;
+        velocity.Y = IsOnFloor() ? 0 : velocity.Y - 9.8f * dt;
+
+        Vector3 goal; Vector3 face; float arrive = 0.5f;
+        if (now < _momentUntil && _momentWith is not null)
+        {
+            goal = _momentWith.GlobalPosition + _momentWith.Facing * 0.7f;
+            face = _momentWith.GlobalPosition; arrive = 0.2f;
+        }
+        else
+        {
+            var threat = player is { Aiming: true } && player.GlobalPosition.DistanceTo(Principal.GlobalPosition) < 12
+                && Los.Clear(this, player.Head.GlobalPosition, Principal.EyePos, player, Principal);
+            if (threat) { _aimSeen += delta; if (_aimSeen > 0.8) _blockUntil = now + 3; } else _aimSeen = 0;
+            if (now < _blockUntil && player is not null)
+            {
+                var toPlayer = (player.GlobalPosition - Principal.GlobalPosition); toPlayer.Y = 0;
+                goal = Principal.GlobalPosition + toPlayer.Normalized() * Mathf.Min(1.6f, toPlayer.Length() * 0.5f);
+                face = player.GlobalPosition; arrive = 0.25f;
+            }
+            else
+            {
+                var right = Principal.GlobalTransform.Basis.X;
+                goal = Principal.GlobalPosition - Principal.Facing * 1.3f + right * 0.6f;
+                face = Principal.GlobalPosition + Principal.Facing * 3;
+            }
+        }
+        var to = goal - GlobalPosition; to.Y = 0;
+        var moving = to.Length() > arrive;
+        if (moving)
+        {
+            var dir = to.Normalized();
+            var speed = to.Length() > 3 ? Speed * 1.6f : Speed;
+            velocity.X = dir.X * speed; velocity.Z = dir.Z * speed;
+            FaceToward(GlobalPosition + dir, dt, 10);
+        }
+        else { velocity.X = 0; velocity.Z = 0; FaceToward(face, dt, 6); }
+        Velocity = velocity;
+        MoveAndSlide();
+        Play(moving ? (velocity.Length() > Speed + 0.1f ? "run" : "walk") : "idle");
+    }
+
+    private void FaceToward(Vector3 target, float dt, float rate)
+    {
+        var d = target - GlobalPosition; d.Y = 0;
+        if (d.LengthSquared() < 0.0001f) return;
+        Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, Mathf.Atan2(-d.X, -d.Z), 1 - Mathf.Exp(-rate * dt)), 0);
+    }
+
+    private void Play(string name)
+    {
+        if (_anim is null || _playing == name || !_anim.HasAnimation(name)) return;
+        _anim.Play(name, 0.2); _playing = name;
+    }
+}

@@ -14,37 +14,37 @@ import random
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector
 
 # --------------------------------------------------------------------------- #
 # Palette
 # --------------------------------------------------------------------------- #
 
-# Sunny, saturated, pastel-leaning.  Hex is sRGB; converted to linear for the
-# shader (glTF baseColorFactor is linear).
+# Sunny, saturated, pastel-leaning; the listed keys match docs/art/ART_DIRECTION.md.
+# Hex is sRGB; converted to linear for the shader (glTF baseColorFactor is linear).
 PALETTE = {
     # street
-    "asphalt":       "#857D75",   # warm mid grey, deliberately not black
-    "asphalt_edge":  "#6F675F",   # gutter / lane-edge inset strip
-    "sidewalk":      "#F1E6D0",   # cream paving
-    "curb":          "#CDBB9B",   # warm tan curb stone
-    "star_brass":    "#E0AC45",
+    "asphalt":       "#6D6A66",   # warm mid grey, deliberately not black
+    "asphalt_edge":  "#5C5955",   # gutter / lane-edge inset strip
+    "sidewalk":      "#E9DFC8",   # cream paving
+    "curb":          "#CFC8B8",   # warm tan curb stone
+    "star_brass":    "#D9A441",
     "soil":          "#5E4530",
     # facades
-    "coral":         "#F27A5E",
-    "mint":          "#7ED6BC",
-    "mustard":       "#EDB43C",
-    "sky":           "#6FBCEC",
-    "lilac":         "#B9A0E6",
-    "cream":         "#F8EBCB",
+    "coral":         "#FF7A6B",
+    "mint":          "#7FD1B9",
+    "mustard":       "#F2C14E",
+    "sky":           "#7CC4F0",
+    "lilac":         "#C3A6E8",
+    "cream":         "#F6EFE0",
     # nature
-    "palm_leaf":     "#4FAE5C",
-    "palm_trunk":    "#A98258",
+    "palm_leaf":     "#4FAE5A",
+    "palm_trunk":    "#A9825A",
     "bush":          "#63C25B",
     # materials
-    "glass":         "#A6DCF2",
-    "dark_metal":    "#3A393F",
-    "chrome":        "#D3D7DE",
+    "glass":         "#A7D8F0",
+    "dark_metal":    "#3B3B42",
+    "chrome":        "#D8DDE3",
     "white":         "#F8F6F1",
     "red":           "#DC4238",
     "wood":          "#B97C40",
@@ -53,7 +53,7 @@ PALETTE = {
 
 # Non-default surface parameters per key (roughness, metallic).
 SURFACE = {
-    "glass":      (0.18, 0.0),
+    "glass":      (0.10, 0.0),
     "chrome":     (0.30, 0.8),
     "star_brass": (0.45, 0.0),
     "white":      (0.65, 0.0),
@@ -209,7 +209,7 @@ class AssetBuilder:
         sx, sy, sz = size
         m = Matrix.Translation(Vector(center))
         if rot is not None:
-            m = m @ Matrix.LocRotScale(None, rot, None)
+            m = m @ Euler(rot, "XYZ").to_matrix().to_4x4()
         m = m @ Matrix.Diagonal((sx, sy, sz, 1.0))
         bevel = min(bevel, 0.45 * min(sx, sy, sz)) if bevel else 0
         return self._part_from_mesh_ops(
@@ -227,7 +227,7 @@ class AssetBuilder:
         r2 = radius if radius2 is None else radius2
         m = Matrix.Translation(Vector(center))
         if rot is not None:
-            m = m @ Matrix.LocRotScale(None, rot, None)
+            m = m @ Euler(rot, "XYZ").to_matrix().to_4x4()
         if axis == "X":
             m = m @ Matrix.Rotation(math.radians(90), 4, "Y")
         elif axis == "Y":
@@ -542,9 +542,10 @@ def _ensure_render_settings(scene, samples, size):
     scene.render.film_transparent = False
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
-    scene.view_settings.view_transform = "AgX"
-    scene.view_settings.look = "AgX - Medium High Contrast"
-    scene.view_settings.exposure = 0.3
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+    scene.view_settings.exposure = 0.0
+    scene.view_settings.gamma = 1.0
     scene.render.threads_mode = "AUTO"
 
 
@@ -561,11 +562,11 @@ def setup_preview_lighting(scene, ground=True, ground_size=200.0):
     out = nt.nodes.new("ShaderNodeOutputWorld")
     bg = nt.nodes.new("ShaderNodeBackground")
     bg.inputs["Color"].default_value = (0.42, 0.62, 0.95, 1.0)
-    bg.inputs["Strength"].default_value = 0.9
+    bg.inputs["Strength"].default_value = 0.7
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
     # sun from the front-left, high in the sky
     sun_data = bpy.data.lights.new("PreviewSun", "SUN")
-    sun_data.energy = 4.0
+    sun_data.energy = 3.2
     sun_data.color = (1.0, 0.95, 0.86)
     sun_data.angle = math.radians(3.0)
     sun = bpy.data.objects.new("PreviewSun", sun_data)
@@ -577,7 +578,7 @@ def setup_preview_lighting(scene, ground=True, ground_size=200.0):
             gmat = bpy.data.materials.new("_preview_ground")
             gmat.use_nodes = True
             bsdf = gmat.node_tree.nodes.get("Principled BSDF")
-            bsdf.inputs["Base Color"].default_value = (0.55, 0.52, 0.47, 1.0)
+            bsdf.inputs["Base Color"].default_value = (0.36, 0.34, 0.31, 1.0)
             bsdf.inputs["Roughness"].default_value = 0.9
         gmesh = bpy.data.meshes.new("_preview_ground")
         bm = bmesh.new()

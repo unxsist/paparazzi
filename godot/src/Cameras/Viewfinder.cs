@@ -1,0 +1,214 @@
+using Flash.App;
+using Flash.Npc;
+using Flash.Photo;
+using Flash.Sim.Photo;
+using Flash.World;
+using Godot;
+
+namespace Flash.Cameras;
+
+/// <summary>
+/// The first-person viewfinder at Lou's eye. Hold aim to raise it; the mouse or right stick looks,
+/// the wheel zooms the lens, Z/X nudge focus, C/V change shutter speed, F toggles the flash, the
+/// shutter takes a photo: the frame is captured, measured and scored by the sim.
+/// </summary>
+public partial class Viewfinder : Node3D
+{
+    public static readonly double[] Shutters = { 1.0 / 30, 1.0 / 60, 1.0 / 125, 1.0 / 250, 1.0 / 500, 1.0 / 1000 };
+
+    [Export] public float MouseSensitivity = 0.0022f;
+    [Export] public float StickSensitivity = 2.2f;
+
+    public Flash.Player.Player Player { get; set; } = null!;
+    public TopDownRig Rig { get; set; } = null!;
+    public Camera3D Camera { get; private set; } = null!;
+    public bool Active { get; private set; }
+    public float FocalMm { get; private set; } = 50;
+    public float FocusDistance { get; private set; } = 8;
+    public bool Autofocus { get; private set; } = true;
+    public int ShutterIndex { get; private set; } = 3;
+    public double ShutterSeconds => Shutters[ShutterIndex];
+    public bool Flash { get; private set; }
+    public double LastFlashAt { get; private set; } = -100;
+    public float Pitch { get; private set; }
+    /// <summary>Shake angular speed in degrees per second, for the motion blur estimate.</summary>
+    public float ShakeDegPerSec { get; private set; }
+    public float DepthOfFieldHalf => DofHalf(FocusDistance, FocalMm, (float)Game.Instance.Lens.Brightness);
+    public bool FocusLocked => _afTarget > 0 && Mathf.Abs(_afTarget - FocusDistance) < DepthOfFieldHalf * 0.5f;
+    public Celeb? SubjectUnderCrosshair { get; private set; }
+
+    [Signal] public delegate void PhotoTakenEventHandler(int photoId);
+    public event Action? Capturing;
+    public event Action? Captured;
+
+    private readonly FastNoiseLite _noise = new() { NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Frequency = 1f };
+    private CameraAttributesPractical _attrs = null!;
+    private OmniLight3D _flashLight = null!;
+    private float _afTarget;
+    private double _manualUntil;
+    private double _cooldownUntil;
+    private Vector2 _lastShake;
+    private bool _busy;
+
+    public override void _Ready()
+    {
+        Camera = new Camera3D { Name = "ViewfinderCamera", Near = 0.15f, Far = 600 };
+        _attrs = new CameraAttributesPractical { DofBlurFarEnabled = true, DofBlurNearEnabled = true, DofBlurAmount = 0.07f };
+        Camera.Attributes = _attrs;
+        AddChild(Camera);
+        _flashLight = new OmniLight3D { LightEnergy = 0, OmniRange = 14, LightColor = new Color(1, 0.97f, 0.9f), ShadowEnabled = false };
+        AddChild(_flashLight);
+        FocalMm = (float)Game.Instance.Lens.MinMm;
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (!Active) return;
+        if (e is InputEventMouseMotion m) Look(-m.Relative.X * MouseSensitivity, -m.Relative.Y * MouseSensitivity);
+    }
+
+    public override void _Process(double delta)
+    {
+        var dt = (float)delta;
+        var now = Time.GetTicksMsec() / 1000.0;
+        _flashLight.LightEnergy = Mathf.MoveToward((float)_flashLight.LightEnergy, 0, 80 * dt);
+
+        var wantActive = Input.IsActionPressed("aim") && !Player.Mounted || _forced;
+        if (wantActive != Active) SetActive(wantActive);
+        if (!Active) return;
+
+        var lens = Game.Instance.Lens;
+        var stick = Input.GetVector("cam_rotate_left", "cam_rotate_right", "lens_in", "lens_out");
+        if (stick.LengthSquared() > 0.02f) Look(-stick.X * StickSensitivity * dt, -stick.Y * StickSensitivity * dt);
+        if (Input.IsActionJustPressed("cam_zoom_in")) FocalMm = Mathf.Min((float)lens.MaxMm, FocalMm * 1.15f);
+        if (Input.IsActionJustPressed("cam_zoom_out")) FocalMm = Mathf.Max((float)lens.MinMm, FocalMm / 1.15f);
+        if (Input.IsActionJustPressed("shutter_faster")) ShutterIndex = Mathf.Min(Shutters.Length - 1, ShutterIndex + 1);
+        if (Input.IsActionJustPressed("shutter_slower")) ShutterIndex = Mathf.Max(0, ShutterIndex - 1);
+        if (Input.IsActionJustPressed("flash_toggle")) Flash = !Flash;
+        if (Input.IsActionPressed("focus_near")) { FocusDistance = Mathf.Max(0.5f, FocusDistance * (1 - 1.2f * dt)); _manualUntil = now + 1.5; }
+        if (Input.IsActionPressed("focus_far")) { FocusDistance = Mathf.Min(300, FocusDistance * (1 + 1.2f * dt)); _manualUntil = now + 1.5; }
+
+        Camera.Fov = Mathf.RadToDeg(2 * Mathf.Atan(12f / FocalMm));
+
+        // Autofocus: whatever is under the crosshair, approached at the lens's speed.
+        var from = Camera.GlobalPosition;
+        var to = from - Camera.GlobalTransform.Basis.Z * 300;
+        var query = PhysicsRayQueryParameters3D.Create(from, to, 1 | 2);
+        query.Exclude = new Godot.Collections.Array<Rid> { Player.GetRid() };
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        SubjectUnderCrosshair = null;
+        if (hit.Count > 0)
+        {
+            _afTarget = from.DistanceTo(hit["position"].AsVector3());
+            if (hit["collider"].AsGodotObject() is Celeb c) SubjectUnderCrosshair = c;
+        }
+        else _afTarget = 120;
+        Autofocus = now > _manualUntil;
+        if (Autofocus) FocusDistance = Mathf.Lerp(FocusDistance, _afTarget, 1 - Mathf.Exp(-(1.5f + 9f * (float)lens.Autofocus) * dt));
+        var dof = DepthOfFieldHalf;
+        _attrs.DofBlurFarDistance = FocusDistance + dof; _attrs.DofBlurFarTransition = dof * 1.5f;
+        _attrs.DofBlurNearDistance = Mathf.Max(0.2f, FocusDistance - dof); _attrs.DofBlurNearTransition = dof * 0.8f;
+
+        // Handheld shake grows with focal length, with moving, with cheap lenses.
+        var moving = Player.Velocity.Length() > 0.2f;
+        var amp = 0.12f * (FocalMm / 50f) * (float)lens.Shake * (moving ? 2.5f : 1f);
+        var t = (float)now;
+        var shake = new Vector2(_noise.GetNoise1D(t * 2.6f * 100) * amp, _noise.GetNoise1D(t * 2.3f * 100 + 500) * amp);
+        ShakeDegPerSec = (shake - _lastShake).Length() / Mathf.Max(dt, 0.001f);
+        _lastShake = shake;
+        Camera.RotationDegrees = new Vector3(shake.Y, shake.X, 0);
+
+        if (Input.IsActionJustPressed("shoot") && now > _cooldownUntil && !_busy) _ = TakePhotoAsync();
+    }
+
+    private bool _forced;
+    public void SetLens(float mm) => FocalMm = Mathf.Clamp(mm, (float)Game.Instance.Lens.MinMm, (float)Game.Instance.Lens.MaxMm);
+    /// <summary>Harness: raise the camera without input, aimed at a point.</summary>
+    public void ForceAim(Vector3? at)
+    {
+        _forced = at is not null;
+        if (at is { } p) AimAt(p);
+    }
+
+    public void AimAt(Vector3 target)
+    {
+        var d = target - Player.Head.GlobalPosition;
+        var yaw = Mathf.Atan2(-d.X, -d.Z);
+        Player.Rotation = new Vector3(0, yaw, 0);
+        Pitch = Mathf.Clamp(Mathf.Atan2(d.Y, new Vector2(d.X, d.Z).Length()), Mathf.DegToRad(-60), Mathf.DegToRad(60));
+        Player.Head.Rotation = new Vector3(Pitch, 0, 0);
+    }
+
+    private void Look(float yaw, float pitch)
+    {
+        Player.RotateY(yaw);
+        Pitch = Mathf.Clamp(Pitch + pitch, Mathf.DegToRad(-60), Mathf.DegToRad(60));
+        Player.Head.Rotation = new Vector3(Pitch, 0, 0);
+    }
+
+    private void SetActive(bool active)
+    {
+        Active = active;
+        Player.Aiming = active;
+        Player.Model.Visible = !active;
+        if (active)
+        {
+            Camera.Current = true;
+            Input.MouseMode = Input.MouseModeEnum.Captured;
+        }
+        else
+        {
+            Rig.Camera.Current = true;
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+            Pitch = 0; Player.Head.Rotation = Vector3.Zero;
+        }
+    }
+
+    public static float DofHalf(float distance, float focalMm, float brightness) =>
+        Mathf.Clamp(1.0f * Mathf.Pow(distance / 5f, 2) * Mathf.Pow(50f / focalMm, 2) * (1.6f - brightness), 0.1f, 60f);
+
+    /// <summary>Scene light 0..1 at a point, before the flash.</summary>
+    public float AmbientLight(Vector3 at) => 0.08f + 0.92f * (float)Game.Instance.Clock.Daylight;
+
+    public float LightAt(Vector3 at)
+    {
+        var l = AmbientLight(at);
+        if (Flash)
+        {
+            var dist = Camera.GlobalPosition.DistanceTo(at);
+            l += 1.2f * Mathf.Clamp(1 - (dist - 3) / 9, 0, 1);
+        }
+        return l;
+    }
+
+    public async Task<int> TakePhotoAsync()
+    {
+        _busy = true;
+        _cooldownUntil = Time.GetTicksMsec() / 1000.0 + 0.35;
+        try
+        {
+            if (Flash)
+            {
+                _flashLight.LightEnergy = 12;
+                LastFlashAt = Time.GetTicksMsec() / 1000.0;
+                foreach (var c in Celeb.All) c.OnFlash(Camera.GlobalPosition);
+            }
+            // Measure first: what was in the frame at the shutter.
+            var shot = ShotBuilder.Build(this, Celeb.All);
+            Capturing?.Invoke();
+            DevLabels.SetVisible(false);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            var img = GetViewport().GetTexture().GetImage();
+            Captured?.Invoke();
+            DevLabels.SetVisible(true);
+            img.Resize(960, 540, Image.Interpolation.Bilinear);
+            var tex = ImageTexture.CreateFromImage(img);
+            var score = PhotoScorer.Score(shot, Game.Instance.Content);
+            var entry = Game.Instance.AddPhoto(score, tex);
+            GD.Print($"photo {entry.Id}: {Caption.For(score, Game.Instance.Content)} | moment {score.Moment:0.00} quality {score.Quality:0.00} exclusive {score.Exclusivity:0.00} story {score.Story:0.00} | {string.Join(" ", score.Detail.Select(kv => $"{kv.Key}={kv.Value:0.00}"))}");
+            EmitSignal(SignalName.PhotoTaken, entry.Id);
+            return entry.Id;
+        }
+        finally { _busy = false; }
+    }
+}

@@ -64,7 +64,7 @@ public class PhotoScorerTests
         var baseQ = PhotoScorer.Score(Shot(Good()), Db).Quality;
         Assert.True(PhotoScorer.Score(Shot(Good() with { FocusErrorM = 1.5 }), Db).Quality < baseQ * 0.5);
         Assert.True(PhotoScorer.Score(Shot(Good() with { BlurPx = 8 }), Db).Quality < baseQ * 0.8);
-        Assert.True(PhotoScorer.Score(Shot(Good() with { Light = 0.3 }), Db).Quality < baseQ * 0.6);
+        Assert.True(PhotoScorer.Score(Shot(Good() with { Light = 0.3 }), Db).Quality < baseQ * 0.7);
     }
 
     [Fact]

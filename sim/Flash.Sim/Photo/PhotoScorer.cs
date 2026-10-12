@@ -64,11 +64,12 @@ public static class PhotoScorer
     public static double FacingScore(double facing) =>
         facing >= 0.5 ? 1.0 : facing >= 0 ? 0.6 + 0.8 * facing : 0.25 + 0.35 * (facing + 1);
 
-    /// <summary>Well lit is 1; dark falls off fast; a blown-out flash in the face costs a little.</summary>
+    /// <summary>Correct exposure is a plateau (0.6 to 1.3); dark falls off fast; blown out costs up to 60%.</summary>
     public static double ExposureScore(double light)
     {
-        light = Math.Clamp(light, 0, 1.5);
-        if (light <= 1) return Math.Pow(light, 1.5);
-        return 1 - 0.3 * (light - 1) / 0.5;
+        light = Math.Clamp(light, 0, 2);
+        if (light < 0.6) return Math.Pow(light / 0.6, 1.5);
+        if (light <= 1.3) return 1;
+        return 1 - 0.6 * (light - 1.3) / 0.7;
     }
 }
