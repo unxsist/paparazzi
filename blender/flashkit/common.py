@@ -114,6 +114,20 @@ def get_material(key):
 # Deterministic randomness for organic bits
 # --------------------------------------------------------------------------- #
 
+def star_points(n, r_outer, r_inner, phase=math.pi / 2):
+    """2D points of an n-pointed star, counter-clockwise, first tip at ``phase``."""
+    pts = []
+    for i in range(2 * n):
+        r = r_outer if i % 2 == 0 else r_inner
+        a = phase + math.pi * i / n
+        pts.append((r * math.cos(a), r * math.sin(a)))
+    return pts
+
+
+def circle_points(n, r, phase=0.0):
+    return [(r * math.cos(phase + 2 * math.pi * i / n), r * math.sin(phase + 2 * math.pi * i / n)) for i in range(n)]
+
+
 def rng(seed):
     return random.Random(f"flashkit:{seed}")
 
@@ -270,6 +284,23 @@ class AssetBuilder:
             bmesh.ops.triangulate(bm, faces=faces[:2], quad_method="BEAUTY", ngon_method="BEAUTY")
         bmesh.ops.recalc_face_normals(bm, faces=[f for f in faces if f.is_valid])
         bevel = min(bevel, 0.45 * abs(x1 - x0)) if bevel else 0
+        return self._finish_part(a + b, mat, bevel, segments, profile)
+
+    def profile_y(self, points_xz, y0, y1, mat, bevel=0.03, segments=2, profile=0.55, offset=(0, 0, 0)):
+        """Extrude a closed polygon in the XZ plane (points (x,z)) along Y from y0 to y1."""
+        bm = self.bm
+        ox, oy, oz = offset
+        a = [bm.verts.new((x + ox, y0 + oy, z + oz)) for x, z in points_xz]
+        b = [bm.verts.new((x + ox, y1 + oy, z + oz)) for x, z in points_xz]
+        n = len(points_xz)
+        faces = [bm.faces.new(list(reversed(a))), bm.faces.new(b)]
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append(bm.faces.new((a[i], a[j], b[j], b[i])))
+        if n > 4:
+            bmesh.ops.triangulate(bm, faces=faces[:2], quad_method="BEAUTY", ngon_method="BEAUTY")
+        bmesh.ops.recalc_face_normals(bm, faces=[f for f in faces if f.is_valid])
+        bevel = min(bevel, 0.45 * abs(y1 - y0)) if bevel else 0
         return self._finish_part(a + b, mat, bevel, segments, profile)
 
     def tube(self, points, radius, mat, sides=8, cap=True, taper=None):

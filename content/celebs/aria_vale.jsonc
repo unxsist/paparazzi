@@ -1,0 +1,20 @@
+// Aria Vale, the pop princess. Perfect in public, feuding with her label, secretly dating her bodyguard.
+// Routine waypoints are ids the level defines (see godot/src/World/TestStreet.cs for the Boulevard block).
+{
+  "id": "aria_vale",
+  "name": { "en": "Aria Vale", "nl": "Aria Vale" },
+  "tagline": { "en": "The pop princess. Never a hair out of place, never a day without a feud.", "nl": "De popprinses. Nooit een haar verkeerd, nooit een dag zonder ruzie." },
+  "fame": 0.9, "security": 1, "model": "celeb_pop", "temperament": "annoyed",
+  "routine": [
+    { "kind": "goto", "at": "boutique" },
+    { "kind": "moment", "moment": "shopping", "seconds": 14, "jitter": 6 },
+    { "kind": "moment", "moment": "phone_argument", "seconds": 9, "chance": 0.5 },
+    { "kind": "goto", "at": "cafe" },
+    { "kind": "moment", "moment": "coffee", "seconds": 12, "jitter": 8 },
+    { "kind": "moment", "moment": "kiss", "companion": "bodyguard", "seconds": 5, "chance": 0.35 },
+    { "kind": "goto", "at": "star_walk" },
+    { "kind": "moment", "moment": "pose", "seconds": 5, "chance": 0.6 },
+    { "kind": "goto", "at": "car_aria" },
+    { "kind": "moment", "moment": "phone", "seconds": 10, "jitter": 6 }
+  ]
+}

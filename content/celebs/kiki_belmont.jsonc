@@ -1,0 +1,19 @@
+// Kiki Belmont, the influencer. Films everything and stages her candid moments, which makes a real one worth a fortune.
+{
+  "id": "kiki_belmont",
+  "name": { "en": "Kiki Belmont", "nl": "Kiki Belmont" },
+  "tagline": { "en": "The influencer. Four million followers and not one of them has seen her without a ring light.", "nl": "De influencer. Vier miljoen volgers en geen van hen heeft haar ooit zonder ringlicht gezien." },
+  "fame": 0.5, "security": 0, "model": "celeb_influencer", "temperament": "poser",
+  "routine": [
+    { "kind": "goto", "at": "star_walk" },
+    { "kind": "moment", "moment": "selfie", "seconds": 6, "jitter": 4 },
+    { "kind": "goto", "at": "cafe" },
+    { "kind": "moment", "moment": "selfie", "seconds": 5, "chance": 0.6 },
+    { "kind": "moment", "moment": "coffee", "seconds": 10, "jitter": 6 },
+    { "kind": "goto", "at": "bus_stop" },
+    { "kind": "moment", "moment": "phone_argument", "seconds": 8, "chance": 0.3 },
+    { "kind": "moment", "moment": "stumble", "chance": 0.2 },
+    { "kind": "goto", "at": "boutique" },
+    { "kind": "moment", "moment": "pose", "seconds": 5, "chance": 0.5 }
+  ]
+}

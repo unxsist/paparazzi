@@ -1,0 +1,18 @@
+// Dirk Steelman, the aging action star. Three sequels past his prime; a knee that gives out at the wrong moments.
+{
+  "id": "dirk_steelman",
+  "name": { "en": "Dirk Steelman", "nl": "Dirk Steelman" },
+  "tagline": { "en": "The action star. The comeback is next year. It has been next year for six years.", "nl": "De actieheld. De comeback komt volgend jaar. Al zes jaar." },
+  "fame": 0.7, "security": 0, "model": "celeb_action", "temperament": "poser",
+  "routine": [
+    { "kind": "goto", "at": "record_store" },
+    { "kind": "moment", "moment": "shopping", "seconds": 10, "jitter": 6 },
+    { "kind": "goto", "at": "crosswalk" },
+    { "kind": "moment", "moment": "stumble", "chance": 0.45 },
+    { "kind": "goto", "at": "cinema" },
+    { "kind": "moment", "moment": "pose", "seconds": 6, "chance": 0.7 },
+    { "kind": "moment", "moment": "phone", "seconds": 8, "jitter": 6, "chance": 0.5 },
+    { "kind": "goto", "at": "bench" },
+    { "kind": "pause", "seconds": 8, "jitter": 8 }
+  ]
+}

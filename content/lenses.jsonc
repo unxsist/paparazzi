@@ -1,0 +1,9 @@
+// Cameras and lenses. minMm/maxMm: zoom range (35mm equivalent). brightness: light gathering 0..1.
+// shake: handheld shake multiplier. autofocus: speed 0..1.
+[
+  { "id": "grandpa_compact", "name": { "en": "Grandpa's compact", "nl": "Opa's compactcamera" }, "minMm": 28, "maxMm": 80, "brightness": 0.35, "shake": 1.0, "autofocus": 0.3, "price": 0 },
+  { "id": "used_dslr_kit", "name": { "en": "Used DSLR with kit lens", "nl": "Tweedehands spiegelreflex met kitlens" }, "minMm": 24, "maxMm": 105, "brightness": 0.5, "shake": 0.8, "autofocus": 0.5, "price": 350 },
+  { "id": "tele_200", "name": { "en": "70-200 telephoto", "nl": "70-200 telelens" }, "minMm": 70, "maxMm": 200, "brightness": 0.6, "shake": 1.2, "autofocus": 0.6, "price": 900 },
+  { "id": "fast_85", "name": { "en": "85mm fast prime", "nl": "85mm lichtsterke prime" }, "minMm": 85, "maxMm": 85, "brightness": 0.95, "shake": 0.7, "autofocus": 0.7, "price": 1200 },
+  { "id": "super_tele_400", "name": { "en": "150-400 super telephoto", "nl": "150-400 supertele" }, "minMm": 150, "maxMm": 400, "brightness": 0.5, "shake": 1.6, "autofocus": 0.5, "price": 2800 }
+]

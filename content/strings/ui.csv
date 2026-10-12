@@ -1,0 +1,28 @@
+key,en,nl
+ui.hint.aim,Hold right mouse / LT to raise the camera,Houd rechter muisknop / LT om de camera te heffen
+ui.hint.shoot,Left mouse / RT: shutter,Linker muisknop / RT: sluiter
+ui.hint.mount,R / Y: bike,R / Y: fiets
+ui.hint.review,Tab / LB: photos,Tab / LB: foto's
+ui.hint.lens,Wheel / right stick: zoom,Wiel / rechter stick: zoom
+ui.hint.focus,Z X: focus,Z X: scherpstellen
+ui.hint.shutter,C V: shutter speed,C V: sluitertijd
+ui.hint.flash,F: flash,F: flitser
+ui.lens,Lens,Lens
+ui.shutter,Shutter,Sluiter
+ui.focus,Focus,Focus
+ui.flash,Flash,Flitser
+ui.on,on,aan
+ui.off,off,uit
+ui.money,Cash,Geld
+ui.day,Day {0},Dag {0}
+review.title,Photos,Foto's
+review.moment,Moment,Moment
+review.quality,Quality,Kwaliteit
+review.exclusive,Exclusive,Exclusief
+review.story,Story,Verhaal
+review.estimate,Would pay,Zou betalen
+review.empty,No photos yet. Go find somebody famous.,Nog geen foto's. Ga iemand beroemds zoeken.
+review.close,Close,Sluiten
+review.sold,Sold,Verkocht
+review.sell,Sell to {0} for ${1},Verkoop aan {0} voor ${1}
+review.nobody,Nobody famous in the frame.,Niemand beroemds in beeld.
