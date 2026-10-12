@@ -21,6 +21,11 @@ Scope:
 - Review screen: film strip, four-bar breakdown, dollar estimate for two outlets, caption.
 - Capture harness for development (`--shot`, `--frames`, `--tour`).
 
+Status 2026-10-12: built and in the repo. Everything above exists in a first version, with the
+Blender kit, the rigged cast and the BMX generated. Not yet done: Lou's ride pose checked against
+the bike's seat, a navmesh for the celebs (they walk straight lines), the bodyguard blocking
+tuned, Dutch strings reviewed, a real font and UI theme.
+
 ## Milestone 2: the core loop slice
 
 The whole loop, rough: the Boulevard district (one street grid), the day clock and schedules for
