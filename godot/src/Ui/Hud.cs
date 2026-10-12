@@ -78,8 +78,8 @@ public partial class Hud : CanvasLayer
     {
         foreach (var c in _hints.GetChildren()) c.QueueFree();
         var hints = aiming
-            ? new[] { ("LMB", Tr("ui.hint.shoot")), ("Wheel", Tr("ui.hint.lens")), ("Z X", Tr("ui.focus")), ("C V", Tr("ui.shutter")), ("F", Tr("ui.flash")) }
-            : new[] { ("RMB", Tr("ui.hint.aim")), ("R", Tr("ui.hint.mount")), ("Tab", Tr("ui.hint.review")) };
+            ? new[] { ("LMB · RT", Tr("ui.hint.shoot")), ("Wheel", Tr("ui.hint.lens")), ("Z X", Tr("ui.hint.focus")), ("C V", Tr("ui.hint.shutter")), ("F", Tr("ui.hint.flash")) }
+            : new[] { ("RMB · LT", Tr("ui.hint.aim")), ("R · Y", Tr("ui.hint.mount")), ("Tab · LB", Tr("ui.hint.review")) };
         foreach (var (key, text) in hints)
         {
             var chip = new PanelContainer();

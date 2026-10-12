@@ -1,12 +1,12 @@
 key,en,nl
-ui.hint.aim,Hold right mouse / LT to raise the camera,Houd rechter muisknop / LT om de camera te heffen
-ui.hint.shoot,Left mouse / RT: shutter,Linker muisknop / RT: sluiter
-ui.hint.mount,R / Y: bike,R / Y: fiets
-ui.hint.review,Tab / LB: photos,Tab / LB: foto's
-ui.hint.lens,Wheel / right stick: zoom,Wiel / rechter stick: zoom
-ui.hint.focus,Z X: focus,Z X: scherpstellen
-ui.hint.shutter,C V: shutter speed,C V: sluitertijd
-ui.hint.flash,F: flash,F: flitser
+ui.hint.aim,Raise camera,Camera heffen
+ui.hint.shoot,Shutter,Sluiter
+ui.hint.mount,Bike,Fiets
+ui.hint.review,Photos,Foto's
+ui.hint.lens,Zoom,Zoom
+ui.hint.focus,Focus,Scherpstellen
+ui.hint.shutter,Shutter speed,Sluitertijd
+ui.hint.flash,Flash,Flitser
 ui.lens,Lens,Lens
 ui.shutter,Shutter,Sluiter
 ui.focus,Focus,Focus
