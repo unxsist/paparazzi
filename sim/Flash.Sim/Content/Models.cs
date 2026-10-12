@@ -36,7 +36,7 @@ public sealed class MomentDef
 
 public sealed class RoutineStepDef
 {
-    /// <summary>goto, pause, moment</summary>
+    /// <summary>goto, pause, moment, ride (a car collects them where they stand and drops them at "at" after "seconds")</summary>
     public string Kind { get; set; } = "pause";
     /// <summary>Waypoint id for goto (the view resolves it in the level).</summary>
     public string? At { get; set; }
@@ -61,6 +61,8 @@ public sealed class CelebDef
     public int Security { get; set; }
     /// <summary>Which .glb the view loads.</summary>
     public string Model { get; set; } = "celeb_pop";
+    /// <summary>The car that collects and drops this celebrity on "ride" steps.</summary>
+    public string Car { get; set; } = "car_sedan";
     /// <summary>The walk cycle this celebrity uses (Aria struts).</summary>
     public string WalkAnimation { get; set; } = "walk";
     /// <summary>How they react to cameras: oblivious, poser, annoyed, hostile.</summary>

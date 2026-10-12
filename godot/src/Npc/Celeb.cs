@@ -63,7 +63,15 @@ public partial class Celeb : CharacterBody3D
     public bool FaceCovered { get; private set; }
     public Vector3 Facing => -GlobalTransform.Basis.Z;
     public Vector3 EyePos => GlobalPosition + Vector3.Up * Height * 0.9f;
-    public bool Walking => _step?.Kind == StepKind.GoTo;
+    public bool Walking => _step?.Kind == StepKind.GoTo || _ride is RideState.ToCar;
+    /// <summary>In their car: hidden, out of the world, unphotographable.</summary>
+    public bool InCar => _ride == RideState.InCar;
+    public Traffic Traffic { get; set; } = null!;
+
+    private enum RideState { None, WaitCar, ToCar, InCar, Arriving }
+    private RideState _ride = RideState.None;
+    private CelebCar? _car;
+    private double _away;
 
     private RoutinePlanner _planner = null!;
     private RoutineStep? _step;
@@ -75,6 +83,7 @@ public partial class Celeb : CharacterBody3D
     private Vector3? _faceTarget;
     private Node3D _model = null!;
     private Face? _face;
+    private Walker _walker = null!;
 
     private static (string Expression, bool Talk) ExpressionFor(string? moment) => moment switch
     {
@@ -99,13 +108,14 @@ public partial class Celeb : CharacterBody3D
         CollisionLayer = 2; CollisionMask = 1 | 2;
         var look = Looks.GetValueOrDefault(Def.Model, (1.7f, "white", "skin_tan", null));
         Height = look.Height;
-        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.32f, Height = Height - 0.2f }, Position = new Vector3(0, Height / 2, 0) });
+        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.32f, Height = Height - 0.2f }, Position = new Vector3(0, (Height - 0.2f) / 2, 0) });
         var modelName = Kit.First(Def.Model, LegacyModel.GetValueOrDefault(Def.Model, Def.Model));
         _model = modelName is not null ? Kit.Instance(modelName, Vector3.One, character: true) : StandIn.Character(Height, look.Body, look.Head, look.Hat);
         _model.Name = "Model";
         AddChild(_model);
         _anim = _model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
         _face = Face.Find(_model);
+        _walker = new Walker(this, 0.34f, priority: 1f);
         AddToGroup(Traffic.WalkersGroup);
         AddChild(DevLabels.Make(Def.Name.Get(Game.Instance.Locale), Height + 0.35f));
         _planner = new RoutinePlanner(Def, Game.Instance.Content, Game.Instance.Rng.Fork(Def.Id));
@@ -117,28 +127,35 @@ public partial class Celeb : CharacterBody3D
     public override void _PhysicsProcess(double delta)
     {
         var dt = (float)delta;
+        if (_ride != RideState.None && Ride(dt, delta)) return;
         var velocity = Velocity;
         velocity.Y = IsOnFloor() ? 0 : velocity.Y - 9.8f * dt;
         var moving = false;
         if (_step is { Kind: StepKind.GoTo })
         {
             var to = _goal - GlobalPosition; to.Y = 0;
-            if (to.Length() < 0.5f) { NextStep(); }
+            if (to.Length() < 0.5f || _walker.Finished) { _walker.Stop(); NextStep(); }
             else
             {
-                var dir = to.Normalized();
-                velocity.X = dir.X * WalkSpeed; velocity.Z = dir.Z * WalkSpeed;
-                FaceToward(GlobalPosition + dir, dt, 10);
+                var v = _walker.Step(_goal, WalkSpeed);
+                velocity.X = v.X; velocity.Z = v.Z;
+                if (v.LengthSquared() > 0.01f) FaceToward(GlobalPosition + v, dt, 10);
                 moving = true;
             }
         }
         else
         {
             velocity.X = 0; velocity.Z = 0;
-            _stepTimer -= delta;
-            if (_stepTimer <= 0) NextStep();
+            _walker.Stop();
+            if (_ride == RideState.None)
+            {
+                _stepTimer -= delta;
+                if (_stepTimer <= 0) NextStep();
+            }
         }
         React(dt);
+        if (Tracing && Engine.GetPhysicsFrames() % 300 == 0)
+            GD.Print($"pos: {Def.Id} x={GlobalPosition.X:0.0} y={GlobalPosition.Y:0.00} z={GlobalPosition.Z:0.0} v={GetRealVelocity().Length():0.0} step={_step?.Kind} {_step?.At}");
         if (_face is not null)
         {
             var now = Time.GetTicksMsec() / 1000.0;
@@ -154,11 +171,19 @@ public partial class Celeb : CharacterBody3D
     private void NextStep()
     {
         _step = _planner.Next();
+        Trace($"step: {Def.Id} {_step.Kind} {_step.At ?? _step.MomentId} {_step.Seconds:0} at x={GlobalPosition.X:0} z={GlobalPosition.Z:0.0}");
         switch (_step.Kind)
         {
             case StepKind.GoTo:
                 _goal = Street.Waypoint(_step.At ?? "boutique");
                 Current = new MomentInstance("walking", 30, null, Game.Instance.Content.Moments["walking"].Value);
+                break;
+            case StepKind.Ride:
+                _car ??= CreateCar();
+                _car.Approach(GlobalPosition);
+                Trace($"ride: {Def.Id} calls the car at x={GlobalPosition.X:0}");
+                _ride = RideState.WaitCar;
+                Current = null;
                 break;
             case StepKind.Moment:
                 var def = Game.Instance.Content.Moments[_step.MomentId!];
@@ -171,6 +196,78 @@ public partial class Celeb : CharacterBody3D
                 _stepTimer = _step.Seconds;
                 break;
         }
+    }
+
+    private static readonly bool Tracing = OS.GetCmdlineUserArgs().Contains("--trace");
+    private static void Trace(string line) { if (Tracing) GD.Print(line); }
+
+    private CelebCar CreateCar()
+    {
+        var car = new CelebCar { Name = $"{Def.Id}_car", Model = Def.Car, Traffic = Traffic };
+        GetParent().AddChild(car);
+        return car;
+    }
+
+    /// <summary>The ride: wait at the kerb, walk to the door, vanish inside, reappear at the destination. True while it owns the frame.</summary>
+    private bool Ride(float dt, double delta)
+    {
+        var car = _car!;
+        switch (_ride)
+        {
+            case RideState.WaitCar:
+                Play("idle_bored");
+                if (car.Stopped) { _ride = RideState.ToCar; Trace($"ride: {Def.Id} car at the kerb"); }
+                return false;
+            case RideState.ToCar:
+                var to = car.Door - GlobalPosition; to.Y = 0;
+                if (to.Length() > 0.6f && !(_walker.Finished && to.Length() < 2.5f))
+                {
+                    var d = _walker.Step(car.Door, WalkSpeed);
+                    Velocity = new Vector3(d.X, IsOnFloor() ? 0 : Velocity.Y - 9.8f * dt, d.Z);
+                    if (d.LengthSquared() > 0.01f) FaceToward(GlobalPosition + d, dt, 10);
+                    MoveAndSlide();
+                    Play(Def.WalkAnimation);
+                    return true;
+                }
+                SetInCar(true);
+                Trace($"ride: {Def.Id} boards at x={GlobalPosition.X:0}");
+                car.Leave();
+                _ride = RideState.InCar;
+                _away = _step!.Seconds;
+                return true;
+            case RideState.InCar:
+                if (car.Current == CelebCar.State.Away)
+                {
+                    _away -= delta;
+                    if (_away <= 0) car.Approach(Street.Waypoint(_step!.At ?? "car_aria"));
+                }
+                else if (car.Stopped && _away <= 0)
+                {
+                    GlobalPosition = car.Door;
+                    Rotation = new Vector3(0, car.Rotation.Y + (car.Door.Z < 0 ? 0 : Mathf.Pi), 0);
+                    SetInCar(false);
+                    var arrival = Game.Instance.Content.Moments["arrival"];
+                    Current = new MomentInstance("arrival", arrival.Duration, null, arrival.Value);
+                    _stepTimer = arrival.Duration;
+                    _ride = RideState.Arriving;
+                    Trace($"ride: {Def.Id} arrives at {_step!.At} x={GlobalPosition.X:0}");
+                }
+                return true;
+            case RideState.Arriving:
+                _stepTimer -= delta;
+                Play(Game.Instance.Content.Moments["arrival"].Animation);
+                if (_stepTimer < 3) car.Leave();
+                if (_stepTimer <= 0) { _ride = RideState.None; NextStep(); }
+                return false;
+        }
+        return false;
+    }
+
+    private void SetInCar(bool inside)
+    {
+        Visible = !inside;
+        CollisionLayer = inside ? 0u : 2u;
+        if (Guard is not null) Guard.SetInCar(inside, GlobalPosition);
     }
 
     /// <summary>Posers turn toward a raised camera; the annoyed turn away and cover their face after a flash.</summary>

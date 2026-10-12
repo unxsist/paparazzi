@@ -34,18 +34,21 @@ public partial class Pedestrian : CharacterBody3D
     private string _playing = "";
     private Node3D? _dog;
     private Face? _face;
+    private Walker _walker = null!;
 
     public override void _Ready()
     {
         AddToGroup(Traffic.WalkersGroup);
-        CollisionLayer = 2; CollisionMask = 1 | 2;
-        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = Height - 0.2f }, Position = new Vector3(0, Height / 2, 0) });
+        // Bystanders block Lou and lines of sight, but not celebrities or each other (avoidance keeps them apart).
+        CollisionLayer = Walker.Bystanders; CollisionMask = 1;
+        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = Height - 0.2f }, Position = new Vector3(0, (Height - 0.2f) / 2, 0) });
         var model = Def.Models.Count > 0 ? Kit.First(Def.Models[(int)(Rng.Randi() % (uint)Def.Models.Count)], Def.Models[0]) : null;
         var node = model is not null ? Kit.Instance(model, Vector3.One, character: true) : StandIn.Character(Height, Def.Body, "skin_tan", Def.Hat);
         AddChild(node);
         _anim = node.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
         if (_anim is not null) { _anim.SpeedScale = Rng.RandfRange(0.9f, 1.1f); }
         _face = Face.Find(node);
+        _walker = new Walker(this, 0.3f, (float)Def.Speed * 1.5f, priority: 0.4f);
         if (Def.Behaviour == "dogwalk")
         {
             _dog = Kit.Exists("dog") ? Kit.Instance("dog", Vector3.One, character: true) : StandIn.Character(0.45f, "wood", "wood");
@@ -82,12 +85,14 @@ public partial class Pedestrian : CharacterBody3D
                 break;
             case State.Pause:
                 v.X = 0; v.Z = 0;
+                _walker.Stop();
                 _timer -= delta;
                 Play(Def.Behaviour == "cop" ? "idle" : _timer % 9 < 3 ? "phone" : "idle_bored");
                 if (_timer <= 0) PickGoal();
                 break;
             case State.WaitCrossing:
                 v.X = 0; v.Z = 0;
+                _walker.Stop();
                 FaceToward(GlobalPosition + new Vector3(0, 0, -Side), dt, 6);
                 Play("idle");
                 if (Signals.PedestriansMayStart)
@@ -99,13 +104,13 @@ public partial class Pedestrian : CharacterBody3D
             case State.Flock when _celeb is not null:
                 var c = _celeb;
                 var away = GlobalPosition - c.GlobalPosition; away.Y = 0;
-                if (away.Length() > 9 || !IsInstanceValid(c)) { _celeb = null; PickGoal(); break; }
+                if (away.Length() > 9 || !IsInstanceValid(c) || c.InCar) { _celeb = null; PickGoal(); break; }
                 var want = c.GlobalPosition + (away.LengthSquared() < 0.01f ? Vector3.Back : away.Normalized()) * 2.8f;
                 want.Z = Mathf.Clamp(want.Z, -(Boulevard.Frontage - 0.6f), Boulevard.Frontage - 0.6f);
                 if (Mathf.Abs(want.Z) < Boulevard.Kerb + 0.5f) want.Z = Mathf.Sign(want.Z) * (Boulevard.Kerb + 0.5f);
                 var to = want - GlobalPosition; to.Y = 0;
-                if (to.Length() > 0.5f) { var d = to.Normalized(); v.X = d.X * speed * 1.3f; v.Z = d.Z * speed * 1.3f; moving = true; }
-                else { v.X = 0; v.Z = 0; }
+                if (to.Length() > 0.6f && !_walker.Finished) { var d = _walker.Step(want, speed * 1.3f); v.X = d.X; v.Z = d.Z; moving = true; }
+                else { v.X = 0; v.Z = 0; _walker.Stop(); }
                 FaceToward(c.GlobalPosition, dt, 8);
                 if (!moving)
                 {
@@ -122,11 +127,11 @@ public partial class Pedestrian : CharacterBody3D
                 break;
             default:
                 var dir = _goal - GlobalPosition; dir.Y = 0;
-                if (dir.Length() < 0.6f) { Arrive(); break; }
-                var n = dir.Normalized();
+                if (dir.Length() < 0.6f || _walker.Finished) { _walker.Stop(); Arrive(); break; }
                 var s = Def.Behaviour == "jog" ? speed : speed * (_state == State.Crossing ? 1.25f : 1f);
-                v.X = n.X * s; v.Z = n.Z * s; moving = true;
-                FaceToward(GlobalPosition + n, dt, 9);
+                var n = _walker.Step(_goal, s);
+                v.X = n.X; v.Z = n.Z; moving = true;
+                if (n.LengthSquared() > 0.01f) FaceToward(GlobalPosition + n, dt, 9);
                 break;
         }
         Velocity = v;
@@ -180,7 +185,7 @@ public partial class Pedestrian : CharacterBody3D
         if (Def.Reaction == "ignore" || _state is State.Crossing or State.WaitCrossing or State.Work or State.Flock) return;
         foreach (var c in Celeb.All)
         {
-            if (Mathf.Sign(c.GlobalPosition.Z) != Side) continue;
+            if (c.InCar || Mathf.Sign(c.GlobalPosition.Z) != Side) continue;
             if (GlobalPosition.DistanceTo(c.GlobalPosition) > 11) continue;
             if (!Los.Clear(this, GlobalPosition + Vector3.Up * 1.6f, c.EyePos, this, c)) continue;
             _celeb = c; _state = State.Flock; _timer = Rng.RandfRange(6, 15);

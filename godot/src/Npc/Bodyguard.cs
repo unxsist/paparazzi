@@ -17,17 +17,27 @@ public partial class Bodyguard : CharacterBody3D
     private Celeb? _momentWith;
     private AnimationPlayer? _anim;
     private string _playing = "";
+    private Walker _walker = null!;
 
     public override void _Ready()
     {
         Name = $"{Principal.Def.Id}_guard";
         CollisionLayer = 2; CollisionMask = 1 | 2;
-        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.38f, Height = Height - 0.2f }, Position = new Vector3(0, Height / 2, 0) });
+        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.38f, Height = Height - 0.2f }, Position = new Vector3(0, (Height - 0.2f) / 2, 0) });
         var model = Kit.Exists("bodyguard") ? Kit.Instance("bodyguard", Vector3.One, character: true) : StandIn.Character(Height, "suit_black", "skin_tan");
         AddChild(model);
         _anim = model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
         Principal.Guard = this;
+        _walker = new Walker(this, 0.38f, Speed * 1.8f, priority: 0.9f);
         AddToGroup(Traffic.WalkersGroup);
+    }
+
+    /// <summary>The guard rides along: out of the world with the principal, back beside them on arrival.</summary>
+    public void SetInCar(bool inside, Vector3 at)
+    {
+        Visible = !inside;
+        CollisionLayer = inside ? 0u : 2u;
+        if (!inside) GlobalPosition = at + new Vector3(1.0f, 0, at.Z < 0 ? -0.8f : 0.8f);
     }
 
     public void JoinMoment(Celeb with, double seconds)
@@ -39,6 +49,7 @@ public partial class Bodyguard : CharacterBody3D
     public override void _PhysicsProcess(double delta)
     {
         var dt = (float)delta;
+        if (!Visible) return;
         var now = Time.GetTicksMsec() / 1000.0;
         var player = Flash.Player.Player.Instance;
         var velocity = Velocity;
@@ -72,12 +83,12 @@ public partial class Bodyguard : CharacterBody3D
         var moving = to.Length() > arrive;
         if (moving)
         {
-            var dir = to.Normalized();
             var speed = to.Length() > 3 ? Speed * 1.6f : Speed;
-            velocity.X = dir.X * speed; velocity.Z = dir.Z * speed;
-            FaceToward(GlobalPosition + dir, dt, 10);
+            var v = to.Length() < 1.5f ? to.Normalized() * speed : _walker.Step(goal, speed);
+            velocity.X = v.X; velocity.Z = v.Z;
+            if (v.LengthSquared() > 0.01f) FaceToward(GlobalPosition + v, dt, 10);
         }
-        else { velocity.X = 0; velocity.Z = 0; FaceToward(face, dt, 6); }
+        else { velocity.X = 0; velocity.Z = 0; _walker.Stop(); FaceToward(face, dt, 6); }
         Velocity = velocity;
         MoveAndSlide();
         Play(moving ? (velocity.Length() > Speed + 0.1f ? "run" : "walk") : "idle");

@@ -52,6 +52,73 @@ public partial class Boulevard : Node3D
         BuildFurniture();
         BuildParkedCars();
         BuildWaypoints();
+        BuildNavigation();
+    }
+
+    /// <summary>Bakes where people may walk: both sidewalks and the crosswalk, around every prop and building.</summary>
+    private void BuildNavigation()
+    {
+        var map = GetWorld3D().NavigationMap;
+        NavigationServer3D.MapSetCellSize(map, 0.2f);
+        NavigationServer3D.MapSetCellHeight(map, 0.1f);
+        // The crosswalk is part of the road, so give it its own thin walkable strip.
+        var strip = Kit.Collider(new Vector3(CrosswalkHalf * 2 - 0.6f, 0.02f, Kerb * 2 + 0.4f));
+        strip.Position = new Vector3(CrosswalkX, 0, 0);
+        AddChild(strip);
+        foreach (var body in GetChildren().OfType<StaticBody3D>().Where(b => b.Name != "GroundBody")) body.AddToGroup("nav");
+        var mesh = new NavigationMesh
+        {
+            CellSize = 0.2f, CellHeight = 0.1f, AgentRadius = 0.4f, AgentHeight = 1.8f, AgentMaxClimb = 0.3f, AgentMaxSlope = 40,
+            GeometryParsedGeometryType = NavigationMesh.ParsedGeometryType.StaticColliders, GeometryCollisionMask = 1,
+            GeometrySourceGeometryMode = NavigationMesh.SourceGeometryMode.GroupsWithChildren, GeometrySourceGroupName = "nav",
+            FilterBakingAabb = new Aabb(new Vector3(MinX - 1, -1, -(Frontage + 1)), new Vector3(MaxX - MinX + 2, 6, (Frontage + 1) * 2)),
+            RegionMinSize = 4,
+        };
+        var region = new NavigationRegion3D { Name = "Navigation", NavigationMesh = mesh };
+        AddChild(region);
+        region.BakeNavigationMesh(false);
+        GD.Print($"navigation: {mesh.GetPolygonCount()} polygons");
+        if (OS.GetCmdlineUserArgs().Contains("--navdebug"))
+        {
+            var verts = mesh.GetVertices();
+            var bands = new Dictionary<string, (int n, float area)>();
+            for (var i = 0; i < mesh.GetPolygonCount(); i++)
+            {
+                var poly = mesh.GetPolygon(i);
+                var c = Vector3.Zero; foreach (var vi in poly) c += verts[vi]; c /= poly.Length;
+                var band = $"y{Mathf.Round(c.Y * 10) / 10:0.0} z{(c.Z < -15 ? "north-sidewalk" : c.Z > 15 ? "south-sidewalk" : "road")}";
+                var b = bands.GetValueOrDefault(band); bands[band] = (b.n + 1, 0);
+            }
+            foreach (var kv in bands.OrderBy(k => k.Key)) GD.Print($"  nav band {kv.Key}: {kv.Value.n} polygons");
+        }
+        SnapWaypointsWhenReady(map);
+    }
+
+    /// <summary>True once the baked mesh answers queries; walkers go straight until then.</summary>
+    public static bool NavReady { get; private set; }
+
+    private async void SnapWaypointsWhenReady(Rid map)
+    {
+        NavReady = false;
+        // The map reports an iteration before the region's polygons are in it: wait for a real answer.
+        var probe = PlayerStart;
+        for (var i = 0; i < 600; i++)
+        {
+            if (NavigationServer3D.MapGetIterationId(map) > 0)
+            {
+                var c = NavigationServer3D.MapGetClosestPoint(map, probe);
+                if (c != Vector3.Zero && c.DistanceTo(probe) < 2f) break;
+            }
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        }
+        foreach (var id in Waypoints.Keys.ToList())
+        {
+            var p = Waypoints[id];
+            var snapped = NavigationServer3D.MapGetClosestPoint(map, p);
+            if (OS.GetCmdlineUserArgs().Contains("--navdebug")) GD.Print($"  waypoint {id}: {p} -> {snapped}");
+            if (snapped.DistanceTo(p) > 0.05f && snapped.DistanceTo(p) < 3f) Waypoints[id] = new Vector3(snapped.X, p.Y, snapped.Z);
+        }
+        NavReady = true;
     }
 
     // ---------- ground and colliders ----------
@@ -200,7 +267,8 @@ public partial class Boulevard : Node3D
     private void BuildParkedCars()
     {
         var models = new[] { "car_sedan", "car_suv", "car_convertible", "car_taxi", "car_limo" };
-        foreach (var (x, side) in new[] { (-46f, -1), (-34f, -1), (-20f, -1), (18f, -1), (46f, -1), (-40f, 1), (-16f, 1), (22f, 1), (44f, 1) })
+        // Kept clear for celebrity cars: x = -34 (car_aria), 10 (cinema_kerb), 24 (hotel_kerb) on the north kerb.
+        foreach (var (x, side) in new[] { (-48f, -1), (-22f, -1), (38f, -1), (50f, -1), (-40f, 1), (-16f, 1), (22f, 1), (44f, 1) })
         {
             var model = models[(int)(_rng.Randi() % (uint)models.Length)];
             // North parking faces -X (the north half drives west), south faces +X.
@@ -212,8 +280,10 @@ public partial class Boulevard : Node3D
     private void BuildWaypoints()
     {
         Waypoints["corner"] = new Vector3(-54, 0.15f, -18);
-        Waypoints["cafe"] = new Vector3(-40, 0.15f, -18.2f);
+        Waypoints["cafe"] = new Vector3(-40.2f, 0.15f, -17.0f);
         Waypoints["car_aria"] = new Vector3(-34, 0.15f, -15.9f);
+        Waypoints["cinema_kerb"] = new Vector3(10, 0.15f, -15.9f);
+        Waypoints["hotel_kerb"] = new Vector3(24, 0.15f, -15.9f);
         Waypoints["boutique"] = new Vector3(-30, 0.15f, -19.8f);
         Waypoints["record_store"] = new Vector3(-20, 0.15f, -19.8f);
         Waypoints["alley"] = new Vector3(-14, 0.15f, -20.6f);
@@ -224,7 +294,7 @@ public partial class Boulevard : Node3D
         Waypoints["star_map"] = new Vector3(-7.8f, 0.15f, -17.2f);
         Waypoints["bench"] = new Vector3(20, 0.15f, -17.2f);
         Waypoints["hotel"] = new Vector3(20, 0.15f, -20);
-        Waypoints["bus_stop"] = new Vector3(36, 0.15f, -16.3f);
+        Waypoints["bus_stop"] = new Vector3(34.2f, 0.15f, -17.6f);
         Waypoints["apartments"] = new Vector3(36, 0.15f, -20);
     }
 

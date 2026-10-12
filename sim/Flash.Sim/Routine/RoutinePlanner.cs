@@ -3,7 +3,7 @@ using Flash.Sim.Core;
 
 namespace Flash.Sim.Routine;
 
-public enum StepKind { GoTo, Pause, Moment }
+public enum StepKind { GoTo, Pause, Moment, Ride }
 
 /// <summary>One concrete thing a celebrity does next. The view executes it and asks for the next.</summary>
 public sealed record RoutineStep(StepKind Kind, string? At, double Seconds, string? MomentId, string? CompanionId);
@@ -37,6 +37,7 @@ public sealed class RoutinePlanner
             switch (def.Kind)
             {
                 case "goto": return new RoutineStep(StepKind.GoTo, def.At, 0, null, null);
+                case "ride": return new RoutineStep(StepKind.Ride, def.At, (def.Seconds ?? 30) + jitter, null, null);
                 case "moment":
                     var m = _content.Moments[def.Moment!];
                     return new RoutineStep(StepKind.Moment, null, (def.Seconds ?? m.Duration) + jitter, m.Id, def.Companion);

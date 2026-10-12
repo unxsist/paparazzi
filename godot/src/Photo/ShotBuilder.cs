@@ -36,6 +36,7 @@ public static class ShotBuilder
         var pxPerDeg = size.Y / cam.Fov;
         foreach (var c in celebs)
         {
+            if (c.InCar) continue;
             var h = c.Height;
             var basePos = c.GlobalPosition;
             var points = new[] { 1.0f, 0.9f, 0.7f, 0.5f, 0.25f, 0.05f }.Select(f => basePos + Vector3.Up * h * f).ToArray();

@@ -8,7 +8,7 @@ public static class Los
     public static bool Clear(Node3D from, Vector3 a, Vector3 b, params CollisionObject3D[] exclude)
     {
         var space = from.GetWorld3D().DirectSpaceState;
-        var query = PhysicsRayQueryParameters3D.Create(a, b, 1 | 2);
+        var query = PhysicsRayQueryParameters3D.Create(a, b, 1 | 2 | Walker.Bystanders);
         var ex = new Godot.Collections.Array<Rid>();
         foreach (var e in exclude) ex.Add(e.GetRid());
         query.Exclude = ex;

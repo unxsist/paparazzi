@@ -3,7 +3,7 @@
   "id": "dirk_steelman",
   "name": { "en": "Dirk Steelman", "nl": "Dirk Steelman" },
   "tagline": { "en": "The action star. The comeback is next year. It has been next year for six years.", "nl": "De actieheld. De comeback komt volgend jaar. Al zes jaar." },
-  "fame": 0.7, "security": 0, "model": "celeb_dirk", "temperament": "poser",
+  "fame": 0.7, "security": 0, "model": "celeb_dirk", "car": "car_convertible", "temperament": "poser",
   "routine": [
     { "kind": "goto", "at": "record_store" },
     { "kind": "moment", "moment": "shopping", "seconds": 10, "jitter": 6 },
@@ -13,6 +13,8 @@
     { "kind": "moment", "moment": "pose", "seconds": 6, "chance": 0.7 },
     { "kind": "moment", "moment": "phone", "seconds": 8, "jitter": 6, "chance": 0.5 },
     { "kind": "goto", "at": "bench" },
-    { "kind": "pause", "seconds": 8, "jitter": 8 }
+    { "kind": "pause", "seconds": 8, "jitter": 8 },
+    { "kind": "goto", "at": "hotel_kerb" },
+    { "kind": "ride", "at": "hotel_kerb", "seconds": 40, "jitter": 20, "chance": 0.6 }
   ]
 }

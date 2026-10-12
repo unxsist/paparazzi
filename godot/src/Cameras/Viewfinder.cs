@@ -97,7 +97,7 @@ public partial class Viewfinder : Node3D
         // Autofocus: whatever is under the crosshair, approached at the lens's speed.
         var from = Camera.GlobalPosition;
         var to = from - Camera.GlobalTransform.Basis.Z * 300;
-        var query = PhysicsRayQueryParameters3D.Create(from, to, 1 | 2);
+        var query = PhysicsRayQueryParameters3D.Create(from, to, 1 | 2 | global::Flash.Npc.Walker.Bystanders);
         query.Exclude = new Godot.Collections.Array<Rid> { Player.GetRid() };
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
         SubjectUnderCrosshair = null;

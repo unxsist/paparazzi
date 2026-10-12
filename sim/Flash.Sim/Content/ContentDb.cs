@@ -68,14 +68,16 @@ public sealed class ContentDb
             if (string.IsNullOrWhiteSpace(c.Name.En)) problems.Add($"celeb {c.Id}: missing English name");
             if (c.Fame is < 0 or > 1) problems.Add($"celeb {c.Id}: fame {c.Fame} outside 0..1");
             if (c.Routine.Count == 0) problems.Add($"celeb {c.Id}: empty routine");
+            if (c.Routine.Any(r => r.Kind == "ride") && !Moments.ContainsKey("arrival")) problems.Add($"celeb {c.Id}: rides need the 'arrival' moment");
             foreach (var (s, i) in c.Routine.Select((s, i) => (s, i)))
             {
                 switch (s.Kind)
                 {
                     case "goto" when string.IsNullOrEmpty(s.At): problems.Add($"celeb {c.Id} step {i}: goto without 'at'"); break;
+                    case "ride" when string.IsNullOrEmpty(s.At): problems.Add($"celeb {c.Id} step {i}: ride without 'at'"); break;
                     case "moment" when s.Moment is null || !Moments.ContainsKey(s.Moment): problems.Add($"celeb {c.Id} step {i}: unknown moment '{s.Moment}'"); break;
                     case "moment" when Moments[s.Moment!].NeedsCompanion && string.IsNullOrEmpty(s.Companion): problems.Add($"celeb {c.Id} step {i}: moment '{s.Moment}' needs a companion"); break;
-                    case "goto" or "pause" or "moment": break;
+                    case "goto" or "pause" or "moment" or "ride": break;
                     default: problems.Add($"celeb {c.Id} step {i}: unknown kind '{s.Kind}'"); break;
                 }
                 if (s.Chance is < 0 or > 1) problems.Add($"celeb {c.Id} step {i}: chance outside 0..1");

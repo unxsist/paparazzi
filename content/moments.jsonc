@@ -26,6 +26,8 @@
     "caption": { "en": "{celeb} swings at {companion}", "nl": "{celeb} haalt uit naar {companion}" } },
   { "id": "secret_meeting", "category": "news", "value": 0.7, "story": 1.0, "duration": 20, "decayHalfLifeHours": 96, "needsCompanion": true, "animation": "idle",
     "caption": { "en": "{celeb} meets {companion} where nobody was supposed to look", "nl": "{celeb} ontmoet {companion} waar niemand hoorde te kijken" } },
+  { "id": "arrival", "category": "glamour", "value": 0.42, "story": 0.1, "duration": 5, "decayHalfLifeHours": 30, "animation": "wave",
+    "caption": { "en": "{celeb} arrives in style", "nl": "{celeb} arriveert in stijl" } },
   { "id": "tantrum", "category": "scandal", "value": 0.7, "story": 0.2, "duration": 8, "decayHalfLifeHours": 18, "animation": "argue",
     "caption": { "en": "{celeb} throws a tantrum", "nl": "{celeb} krijgt een driftbui" } }
 ]

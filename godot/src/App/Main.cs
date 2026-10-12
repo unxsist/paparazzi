@@ -71,8 +71,9 @@ public partial class Main : Node3D
             AddChild(new Flash.Look.TimeOfDay { Name = "TimeOfDay", Sun = _sun, Env = _env, Lamps = _street.Lamps });
         var signals = new Signals { Name = "Signals", Heads = _street.TrafficLights };
         AddChild(signals);
-        AddChild(new Traffic { Name = "Traffic", Street = _street, Signals = signals });
-        AddChild(new Crowd { Name = "Crowd", Street = _street, Signals = signals });
+        var traffic = new Traffic { Name = "Traffic", Street = _street, Signals = signals };
+        AddChild(traffic);
+        if (!OS.GetCmdlineUserArgs().Contains("--nocrowd")) AddChild(new Crowd { Name = "Crowd", Street = _street, Signals = signals });
 
         _player = new Flash.Player.Player { Name = "Lou", Position = _street.PlayerStart };
         AddChild(_player);
@@ -87,7 +88,7 @@ public partial class Main : Node3D
         foreach (var def in content.Celebs.Values)
         {
             var first = def.Routine.FirstOrDefault(s => s.Kind == "goto")?.At ?? "boutique";
-            var celeb = new Celeb();
+            var celeb = new Celeb { Traffic = traffic };
             celeb.Setup(def, _street);
             celeb.Position = _street.Waypoint(first) + new Vector3(1.5f, 0, 0);
             AddChild(celeb);

@@ -35,8 +35,8 @@ public partial class Player : CharacterBody3D
     public override void _Ready()
     {
         Instance = this;
-        CollisionLayer = 2; CollisionMask = 1 | 2;
-        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.4f }, Position = new Vector3(0, 0.75f, 0) });
+        CollisionLayer = 2; CollisionMask = 1 | 2 | Flash.Npc.Walker.Bystanders;
+        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.45f }, Position = new Vector3(0, 0.725f, 0) });
         Model = Kit.Exists("lou") ? Kit.Instance("lou", Vector3.One, character: true) : StandIn.Character(1.62f, "red", "skin_tan", "denim");
         Model.Name = "Model";
         AddChild(Model);

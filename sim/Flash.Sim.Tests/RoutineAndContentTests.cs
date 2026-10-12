@@ -29,6 +29,18 @@ public class RoutinePlannerTests
     }
 
     [Fact]
+    public void RidesCarryTheirDestinationAndTimeAway()
+    {
+        var db = TestContent.Db;
+        var p = new RoutinePlanner(db.Celebs["aria_vale"], db, new Rng(3));
+        RoutineStep? ride = null;
+        for (var i = 0; i < 80 && ride is null; i++) { var s = p.Next(); if (s.Kind == StepKind.Ride) ride = s; }
+        Assert.NotNull(ride);
+        Assert.False(string.IsNullOrEmpty(ride!.At));
+        Assert.True(ride.Seconds >= 10);
+    }
+
+    [Fact]
     public void MomentDurationFallsBackToTheDefinition()
     {
         var db = TestContent.Db;

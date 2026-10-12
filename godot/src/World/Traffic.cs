@@ -131,6 +131,15 @@ public partial class Traffic : Node3D
         foreach (var car in respawn) Respawn(car);
     }
 
+    /// <summary>Metres from <paramref name="frontProgress"/> to the back of the nearest traffic car ahead in a lane.</summary>
+    public float GapAhead(int dir, int lane, float frontProgress)
+    {
+        var gap = float.MaxValue;
+        foreach (var c in _cars)
+            if (c.Dir == dir && c.Lane == lane && c.Back > frontProgress) gap = Mathf.Min(gap, c.Back - frontProgress);
+        return gap;
+    }
+
     private void Respawn(Car car)
     {
         car.Node.QueueFree(); car.Body.QueueFree();

@@ -25,13 +25,14 @@ public partial class RivalPap : CharacterBody3D
     private double _sayUntil;
     private AnimationPlayer? _anim;
     private string _playing = "";
+    private Walker _walker = null!;
     private AudioStreamPlayer3D _click = null!;
 
     public override void _Ready()
     {
         Name = "rival_vic";
         CollisionLayer = 2; CollisionMask = 1 | 2;
-        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.32f, Height = Height - 0.2f }, Position = new Vector3(0, Height / 2, 0) });
+        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.32f, Height = Height - 0.2f }, Position = new Vector3(0, (Height - 0.2f) / 2, 0) });
         var name = Kit.First("rival_vic", "rival_pap");
         var model = name is not null ? Kit.Instance(name, Vector3.One, character: true) : StandIn.Character(Height, "khaki", "skin_tan", "dark_metal");
         AddChild(model);
@@ -44,6 +45,7 @@ public partial class RivalPap : CharacterBody3D
         AddChild(DevLabels.Make("Vic", Height + 0.1f, new Color("#cccccc"), 40));
         _click = new AudioStreamPlayer3D { Stream = Flash.Audio.Sfx.Shutter, UnitSize = 6, MaxDistance = 40, Position = new Vector3(0, 1.5f, 0) };
         AddChild(_click);
+        _walker = new Walker(this, 0.32f, Speed * 1.6f, priority: 0.8f);
         PickGoal();
         AddToGroup(Traffic.WalkersGroup);
     }
@@ -69,7 +71,7 @@ public partial class RivalPap : CharacterBody3D
             _scanTimer = 0.4;
             foreach (var c in Celeb.All)
             {
-                if (c.Current is null || c.Current.Value < 0.4 || ShotMoments.Contains((c.Def.Id, c.Current.Serial))) continue;
+                if (c.InCar || c.Current is null || c.Current.Value < 0.4 || ShotMoments.Contains((c.Def.Id, c.Current.Serial))) continue;
                 if (GlobalPosition.DistanceTo(c.GlobalPosition) > SightRange) continue;
                 if (!Los.Clear(this, GlobalPosition + Vector3.Up * 1.6f, c.EyePos, this, c)) continue;
                 _target = c; _aimTimer = 0; break;
@@ -84,13 +86,14 @@ public partial class RivalPap : CharacterBody3D
             if (t.Current is null || ShotMoments.Contains((t.Def.Id, t.Current.Serial))) _target = null;
             else if (dist > ShootRange)
             {
-                var dir = (t.GlobalPosition - GlobalPosition); dir.Y = 0; dir = dir.Normalized();
-                velocity.X = dir.X * Speed * 1.5f; velocity.Z = dir.Z * Speed * 1.5f; moving = true;
+                var v = _walker.Step(t.GlobalPosition, Speed * 1.5f);
+                velocity.X = v.X; velocity.Z = v.Z; moving = true;
                 FaceToward(t.GlobalPosition, dt, 10);
             }
             else
             {
                 velocity.X = 0; velocity.Z = 0;
+                _walker.Stop();
                 FaceToward(t.GlobalPosition, dt, 8);
                 _aimTimer += delta;
                 if (_aimTimer > 0.8)
@@ -108,12 +111,12 @@ public partial class RivalPap : CharacterBody3D
         else
         {
             var to = _goal - GlobalPosition; to.Y = 0;
-            if (to.Length() < 0.6f) PickGoal();
+            if (to.Length() < 0.6f || _walker.Finished) { _walker.Stop(); PickGoal(); }
             else
             {
-                var dir = to.Normalized();
-                velocity.X = dir.X * Speed; velocity.Z = dir.Z * Speed; moving = true;
-                FaceToward(GlobalPosition + dir, dt, 10);
+                var v = _walker.Step(_goal, Speed);
+                velocity.X = v.X; velocity.Z = v.Z; moving = true;
+                if (v.LengthSquared() > 0.01f) FaceToward(GlobalPosition + v, dt, 10);
             }
         }
         Velocity = velocity;
