@@ -19,6 +19,10 @@ def setup_render(scene, samples=32, size=(1024, 768), engine="CYCLES"):
     scene.view_settings.exposure = 0.0
     if engine == "CYCLES":
         scene.render.engine = "CYCLES"
+        for o in bpy.data.objects:   # low-poly smooth spheres: avoid terminator artifacts
+            if o.type == "MESH":
+                o.cycles.shadow_terminator_offset = 0.6
+                o.cycles.shadow_terminator_geometry_offset = 0.15
         scene.cycles.device = "CPU"
         scene.cycles.samples = samples
         scene.cycles.preview_samples = samples
@@ -108,7 +112,7 @@ def world_bounds(objs):
 
 
 def place_camera(scene, lo, hi, elevation=50.0, azimuth=28.0, fill=0.78, lens=85.0,
-                 name="preview_cam"):
+                 name="preview_cam", depth_margin=1.0):
     """Camera looking at the centre of [lo,hi] from `elevation` degrees above
     the horizon, `azimuth` degrees around +Y (the front)."""
     cam_data = bpy.data.cameras.new(name)
@@ -118,14 +122,24 @@ def place_camera(scene, lo, hi, elevation=50.0, azimuth=28.0, fill=0.78, lens=85
     C.link(cam)
     centre = (lo + hi) * 0.5
     size = hi - lo
-    radius = max(size.x, size.y, size.z) * 0.5
     aspect = scene.render.resolution_x / scene.render.resolution_y
     fov_h = 2 * math.atan(cam_data.sensor_width / (2 * cam_data.lens))
     fov_v = 2 * math.atan(math.tan(fov_h / 2) / aspect)
-    fov = min(fov_h, fov_v)
-    dist = radius / (math.tan(fov / 2) * fill)
     el, az = math.radians(elevation), math.radians(azimuth)
     d = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
+    # screen-space extents of the box: horizontal along the camera's right
+    # axis, vertical along its up axis (plus depth so nothing clips)
+    right = Vector((math.cos(az), -math.sin(az), 0.0))
+    up = d.cross(right).normalized()
+    half_w = half_h = 0.0
+    for cx in (lo.x, hi.x):
+        for cy in (lo.y, hi.y):
+            for cz in (lo.z, hi.z):
+                v = Vector((cx, cy, cz)) - centre
+                half_w = max(half_w, abs(v.dot(right)))
+                half_h = max(half_h, abs(v.dot(up)))
+    depth = max(size.x, size.y, size.z) * 0.5 * depth_margin
+    dist = max(half_w / (math.tan(fov_h / 2) * fill), half_h / (math.tan(fov_v / 2) * fill)) + depth
     cam.location = centre + d * dist
     cam.rotation_euler = (centre - cam.location).to_track_quat("-Z", "Y").to_euler()
     scene.camera = cam

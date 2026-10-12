@@ -59,6 +59,17 @@ public static class Kit
         return root;
     }
 
+    /// <summary>Attach a prop to a bone of a character model (the first Skeleton3D found), if both exist.</summary>
+    public static void AttachToBone(Node3D model, string bone, string prop)
+    {
+        if (!Exists(prop)) return;
+        var skeleton = model.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().FirstOrDefault();
+        if (skeleton is null || skeleton.FindBone(bone) < 0) return;
+        var attach = new BoneAttachment3D { BoneName = bone };
+        skeleton.AddChild(attach);
+        attach.AddChild(Instance(prop, Vector3.One));
+    }
+
     /// <summary>A static collision box for stand-ins and kit pieces alike (the glbs carry no physics).</summary>
     public static StaticBody3D Collider(Vector3 size, Vector3 offset = default, uint layer = 1)
     {

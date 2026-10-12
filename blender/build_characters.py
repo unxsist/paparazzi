@@ -10,8 +10,10 @@ every .glb by re-importing it, and with --preview renders a 1024x768 PNG per
 character (walk pose) plus a line-up of the cast into blender/previews/.
 """
 import argparse
+import json
 import math
 import os
+import struct
 import sys
 import time
 
@@ -37,6 +39,8 @@ def parse_args():
     ap.add_argument("--previews-dir", default=os.path.join(HERE, "previews"))
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--no-validate", action="store_true")
+    ap.add_argument("--lineup-only", action="store_true",
+                    help="only re-render the line-up preview from the existing .glb files")
     return ap.parse_args(argv)
 
 
@@ -127,17 +131,45 @@ def import_glb(path):
     return objs, acts
 
 
+def glb_json(path):
+    """The JSON chunk of a .glb (what Godot's importer reads)."""
+    with open(path, "rb") as f:
+        data = f.read()
+    magic, version, length = struct.unpack_from("<4sII", data, 0)
+    if magic != b"glTF":
+        raise ValueError("%s is not a glb" % path)
+    chunk_len, chunk_type = struct.unpack_from("<I4s", data, 12)
+    return json.loads(data[20:20 + chunk_len])
+
+
 def validate_glb(info):
-    """Re-import the glb into a fresh scene and report bones / animations."""
+    """Re-import the glb into a fresh scene and report bones / animations;
+    cross-check the names in the raw glb JSON."""
+    js = glb_json(info["path"])
+    js_anims = {}
+    for a in js.get("animations", []):
+        tmax = max(js["accessors"][smp["input"]]["max"][0] for smp in a["samplers"])
+        js_anims[a.get("name")] = round(tmax, 3)
+    js_nodes = [n.get("name") for n in js.get("nodes", [])]
     C.reset_scene()
     objs, acts = import_glb(info["path"])
     objs = [o for o in objs if not any(c.name == "glTF_not_exported" for c in o.users_collection)]
     arms = [o for o in objs if o.type == "ARMATURE"]
     meshes = [o for o in objs if o.type == "MESH"]
     roots = [o for o in objs if o.parent is None]
-    report = dict(name=info["name"], roots=[o.name for o in roots], ok=True, problems=[])
+    report = dict(name=info["name"], roots=[o.name for o in roots], ok=True, problems=[],
+                  glb_anims=js_anims, glb_nodes=js_nodes)
     if info["name"] not in [o.name for o in roots]:
         report["problems"].append("root object not named %s (roots: %s)" % (info["name"], report["roots"]))
+    for n, secs in info["anims"]:
+        if n not in js_anims:
+            report["problems"].append("glb JSON has no animation named %s" % n)
+        elif abs(js_anims[n] - secs) > 0.05:
+            report["problems"].append("glb animation %s is %.2fs, expected %.2fs" % (n, js_anims[n], secs))
+    if info["bones"]:
+        for b in rig.ALL_BONES:
+            if b not in js_nodes:
+                report["problems"].append("glb JSON has no node %s" % b)
     if info["bones"]:
         if not arms:
             report["problems"].append("no armature")
@@ -205,7 +237,7 @@ def render_lineup(infos, path, samples):
     preview.setup_render(scene, samples=samples)
     preview.setup_environment(scene, ground_size=60.0)
     lo, hi = preview.world_bounds(all_meshes)
-    preview.place_camera(scene, lo, hi, elevation=52.0, azimuth=20.0, fill=0.9, lens=70.0)
+    preview.place_camera(scene, lo, hi, elevation=52.0, azimuth=6.0, fill=1.0, lens=70.0, depth_margin=0.25)
     return preview.render_checked(scene, path)
 
 
@@ -224,6 +256,13 @@ def main():
         sys.exit(2)
 
     t_all = time.time()
+    if args.lineup_only:
+        infos = [dict(name=p.name, path=os.path.join(out_dir, p.name + ".glb"), bones=21)
+                 for p in characters.CAST if os.path.exists(os.path.join(out_dir, p.name + ".glb"))]
+        png = os.path.join(prev_dir, "lineup.png")
+        mean = render_lineup(infos, png, args.samples)
+        print("lineup preview %s (mean %.3f) from %d glb files" % (png, mean, len(infos)))
+        return
     infos = []
     for name in wanted:
         t0 = time.time()
@@ -274,6 +313,7 @@ def main():
             if "bones" in r:
                 print("      bones: %s" % " ".join(r["bones"]))
                 print("      anims: %s" % ", ".join("%s %.2f" % kv for kv in sorted(r["anims"].items())))
+                print("      glb json animations: %s" % ", ".join("%s %.2fs" % kv for kv in sorted(r["glb_anims"].items())))
             if "children" in r:
                 print("      children: %s" % " ".join(r["children"]))
             for pr in r["problems"]:

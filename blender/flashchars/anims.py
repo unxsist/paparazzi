@@ -254,7 +254,7 @@ def leg_flat_feet(P, side, thigh, shin, comp=1.0, extra=0.0):
 # --------------------------------------------------------------------------
 def pose_idle(P, u, t, legs=True, arms=True):
     w = TAU * u
-    P.loc("hips", (0.012 * math.sin(w), 0.0, -0.004 + 0.004 * math.cos(2 * w)))
+    P.loc("hips", (0.012 * math.sin(w), 0.0, 0.004 + 0.004 * math.cos(2 * w)))
     P.rot("hips", rx=0.0, ry=1.5 * math.sin(w), rz=2.0 * math.sin(w))
     P.rot("spine", rx=-1.5 + 1.0 * math.sin(w + 0.3), ry=-1.5 * math.sin(w), rz=-2.0 * math.sin(w))
     P.rot("chest", rx=-1.0 + 1.4 * math.sin(w - 0.6), ry=-0.5 * math.sin(w), rz=-1.5 * math.sin(w))
@@ -266,8 +266,8 @@ def pose_idle(P, u, t, legs=True, arms=True):
     if arms:
         relaxed_arms(P, sway=w)
     if legs:
-        leg_flat_feet(P, "l", 0.0, -(1.5 + 1.5 * math.sin(w)))
-        leg_flat_feet(P, "r", 0.0, -(1.5 - 1.5 * math.sin(w)))
+        leg_flat_feet(P, "l", 1.0 + 1.0 * math.sin(w), -(1.5 + 1.5 * math.sin(w)))
+        leg_flat_feet(P, "r", 1.0 - 1.0 * math.sin(w), -(1.5 - 1.5 * math.sin(w)))
 
 
 def pose_walk(P, u, t, run=False):
@@ -356,48 +356,78 @@ def pose_wave(P, u, t):
     P.loc("hips", (-0.02 * k, 0.0, 0.0))
 
 
+# stumble key poses: time -> values.  Feet are placed with IK so they stay
+# on the ground: ankle targets are (y, z) offsets from the rest ankle.
+#   hips: (x, y, z) offset; torso: (hips_rx, spine_rx, chest_rx, head_rx, roll, yaw)
+#   arms: (upper_l rx, upper_l out, fore_l, upper_r rx, upper_r out, fore_r)
+#   ankle_l / ankle_r: (dy, dz); pitch_l / pitch_r: foot pitch (deg, + = toes up)
 _STUMBLE_KEYS = [
-    (0.00, {}),
-    (0.20, {"loc:hips": (0.0, 0.14, -0.10), "hips": (-18, 0, 4), "spine": (-22, 0, 3), "chest": (-14, 0, 2),
-            "neck": (-6, 0, 0), "head": (-14, 0, -4),
-            "upper_arm_l": (62, 24, 0), "forearm_l": (38, 0, 0), "hand_l": (10, 0, 0),
-            "upper_arm_r": (72, -30, 0), "forearm_r": (45, 0, 0), "hand_r": (10, 0, 0),
-            "shoulder_l": (0, 0, -6), "shoulder_r": (0, 0, 6),
-            "thigh_l": (-28, 0, 0), "shin_l": (-78, 0, 0), "foot_l": (30, 0, 0),
-            "thigh_r": (32, 0, 0), "shin_r": (-22, 0, 0), "foot_r": (-18, 0, 0)}),
-    (0.48, {"loc:hips": (0.03, 0.20, -0.16), "hips": (-10, 4, -4), "spine": (-28, 3, -3), "chest": (-10, 2, -2),
-            "neck": (4, 0, 0), "head": (10, 0, 6),
-            "upper_arm_l": (36, 58, 0), "forearm_l": (26, 0, 0), "hand_l": (16, 0, 0),
-            "upper_arm_r": (24, -62, 0), "forearm_r": (30, 0, 0), "hand_r": (16, 0, 0),
-            "shoulder_l": (0, -6, 0), "shoulder_r": (0, 6, 0),
-            "thigh_l": (-8, 0, 0), "shin_l": (-34, 0, 0), "foot_l": (36, 0, 0),
-            "thigh_r": (46, 0, 0), "shin_r": (-50, 0, 0), "foot_r": (8, 0, 0)}),
-    (0.80, {"loc:hips": (0.0, 0.10, -0.03), "hips": (3, -2, 0), "spine": (6, -2, 0), "chest": (6, 0, 0),
-            "neck": (2, 0, 0), "head": (4, 0, -4),
-            "upper_arm_l": (-14, 26, 0), "forearm_l": (22, 0, 0), "hand_l": (6, 0, 0),
-            "upper_arm_r": (-10, -24, 0), "forearm_r": (24, 0, 0), "hand_r": (6, 0, 0),
-            "thigh_l": (-6, 0, 0), "shin_l": (-8, 0, 0), "foot_l": (14, 0, 0),
-            "thigh_r": (14, 0, 0), "shin_r": (-22, 0, 0), "foot_r": (8, 0, 0)}),
-    (1.05, {"loc:hips": (0.0, 0.02, -0.01), "hips": (0, 0, 0), "spine": (-2, 0, 0), "chest": (-1, 0, 0),
-            "head": (-1, 0, 0),
-            "upper_arm_l": (2, -6, 0), "forearm_l": (16, 0, 0), "hand_l": (4, 0, 0),
-            "upper_arm_r": (2, 6, 0), "forearm_r": (16, 0, 0), "hand_r": (4, 0, 0),
-            "thigh_l": (0, 0, 0), "shin_l": (-3, 0, 0), "foot_l": (3, 0, 0),
-            "thigh_r": (2, 0, 0), "shin_r": (-6, 0, 0), "foot_r": (4, 0, 0)}),
-    (1.20, {}),
+    (0.00, dict(hips=(0, 0, 0), torso=(0, 0, 0, 0, 0, 0), arms=(0, -7, 14, 0, -7, 14),
+                ankle_l=(0, 0), ankle_r=(0, 0), pitch_l=0, pitch_r=0)),
+    # toe stub: body pitches forward over the planted left foot, right foot drags
+    (0.18, dict(hips=(0, 0.10, -0.05), torso=(-16, -22, -12, -12, 0, 5), arms=(60, 20, 40, 72, 28, 45),
+                ankle_l=(0, 0), ankle_r=(0.06, 0.07), pitch_l=0, pitch_r=-18)),
+    # catch step: right foot slams down far forward, body still falling
+    (0.42, dict(hips=(0.02, 0.24, -0.11), torso=(-10, -26, -8, 10, 4, -4), arms=(32, 55, 24, 22, 60, 28),
+                ankle_l=(0, 0), ankle_r=(0.36, 0), pitch_l=0, pitch_r=0)),
+    # left foot comes through, body straightens with a small overshoot
+    (0.72, dict(hips=(0, 0.26, -0.02), torso=(4, 6, 5, 4, -2, 0), arms=(-12, 26, 20, -8, 24, 22),
+                ankle_l=(0.14, 0), ankle_r=(0.36, 0), pitch_l=0, pitch_r=0)),
+    # shuffle back to the rest footprint
+    (0.95, dict(hips=(0, 0.08, -0.01), torso=(0, -2, -1, -1, 0, 0), arms=(2, -4, 16, 2, -4, 16),
+                ankle_l=(0.0, 0), ankle_r=(0.12, 0), pitch_l=0, pitch_r=0)),
+    (1.20, dict(hips=(0, 0, 0), torso=(0, 0, 0, 0, 0, 0), arms=(0, -7, 14, 0, -7, 14),
+                ankle_l=(0, 0), ankle_r=(0, 0), pitch_l=0, pitch_r=0)),
 ]
+
+
+def _lerp_vals(a, b, k):
+    if isinstance(a, (int, float)):
+        return lerp(a, b, k)
+    return tuple(lerp(x, y, k) for x, y in zip(a, b))
 
 
 def pose_stumble(P, u, t):
     keys = _STUMBLE_KEYS
+    cur = dict(keys[-1][1])
+    lift_l = lift_r = 0.0
     for i in range(len(keys) - 1):
         t0, p0 = keys[i]
         t1, p1 = keys[i + 1]
         if t0 <= t <= t1:
             k = smoothstep(t0, t1, t)
-            P.apply(lerp_pose(p0, p1, k))
-            return
-    P.apply(keys[-1][1])
+            cur = {key: _lerp_vals(p0[key], p1[key], k) for key in p0}
+            # feet lift in an arc while they travel
+            if abs(p1["ankle_l"][0] - p0["ankle_l"][0]) > 1e-3:
+                lift_l = 0.07 * math.sin(math.pi * k)
+            if abs(p1["ankle_r"][0] - p0["ankle_r"][0]) > 1e-3:
+                lift_r = 0.07 * math.sin(math.pi * k)
+            break
+    L = P.L
+    hx, hy, hz = cur["hips"]
+    hrx, srx, crx, nrx, roll, yaw = cur["torso"]
+    P.loc("hips", (hx, hy, hz))
+    P.rot("hips", rx=hrx, ry=roll, rz=yaw)
+    P.rot("spine", rx=srx, ry=roll * 0.5, rz=yaw * 0.5)
+    P.rot("chest", rx=crx, rz=yaw * 0.5)
+    P.rot("neck", rx=nrx * 0.4)
+    P.rot("head", rx=nrx, rz=-yaw)
+    ul, uo, fl, ur, uro, fr = cur["arms"]
+    P.limb("upper_arm", "l", rx=ul, out=uo)
+    P.limb("forearm", "l", rx=fl)
+    P.limb("hand", "l", rx=6.0)
+    P.limb("upper_arm", "r", rx=ur, out=uro)
+    P.limb("forearm", "r", rx=fr)
+    P.limb("hand", "r", rx=6.0)
+    P.upd()
+    for side, lift in (("l", lift_l), ("r", lift_r)):
+        dy, dz = cur["ankle_" + side]
+        ankle = L["foot_" + side] + Vector((0.0, dy, dz + lift))
+        P.ik2("thigh_" + side, "shin_" + side, ankle, Vector((0.0, 1.0, 0.25)), z_hint_sign=-1.0)
+        rest_dir = (L["toe_" + side] - L["foot_" + side]).normalized()
+        pitch = math.radians(cur["pitch_" + side])
+        fdir = Matrix.Rotation(pitch, 3, "X") @ rest_dir
+        P.set_dir("foot_" + side, fdir, Vector((0, 0, 1)))
 
 
 def aim_targets(L):
@@ -418,14 +448,14 @@ def pose_aim(P, u, t):
     H = L["H"]
     k = smoothstep(0.0, 1.0, u)
     # body: slight crouch, lean into the camera, head a touch down
-    P.loc("hips", (0.0, 0.0, -0.02 * k))
+    P.loc("hips", (0.0, 0.0, -0.006 * k))
     P.rot("hips", rx=-2.0 * k)
     P.rot("spine", rx=-4.0 * k, rz=2.0 * k)
     P.rot("chest", rx=-3.0 * k, rz=3.0 * k)
     P.rot("neck", rx=-2.0 * k)
     P.rot("head", rx=-3.0 * k)
     for s in ("l", "r"):
-        leg_flat_feet(P, s, 5.0 * k, -10.0 * k)
+        leg_flat_feet(P, s, 4.0 * k, -8.0 * k)
     P.limb("shoulder", "l", out=0.0, tw=-10.0 * k)
     P.limb("shoulder", "r", out=0.0, tw=-10.0 * k)
     P.upd()

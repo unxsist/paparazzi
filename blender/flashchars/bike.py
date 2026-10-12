@@ -64,7 +64,11 @@ def pedal_position(side, angle):
 
 
 def _tube(name, a, b, r=TUBE_R, mat=FRAME_COL):
-    return C.capsule(name, a, b, r, segments=8, material=mat, round_frac=0.9, bevel_segments=2)
+    return C.cylinder(name, a, b, r, segments=8, material=mat)
+
+
+def _joint(name, at, r=TUBE_R * 1.15, mat=FRAME_COL):
+    return C.sphere(name, r, at, segments=10, rings=6, material=mat)
 
 
 def _wheel(name, centre):
@@ -75,8 +79,7 @@ def _wheel(name, centre):
                 material="rubber"),
         C.torus("rim", r - 0.095, 0.02, (0, 0, 0), rotation=rot, segments=18, rings=6,
                 material="chrome"),
-        C.cylinder("hub", (-0.05, 0, 0), (0.05, 0, 0), 0.03, segments=10, material="dark_metal",
-                   bevel=0.008),
+        C.cylinder("hub", (-0.05, 0, 0), (0.05, 0, 0), 0.03, segments=10, material="dark_metal"),
     ]
     for i in range(5):
         a = 2 * math.pi * i / 5
@@ -105,6 +108,8 @@ def build_bike(name="bmx_bike"):
     # ---- frame (static) ------------------------------------------------
     frame_parts = [
         _tube("head_tube", head_bottom - steer_dir * 0.02, st + steer_dir * 0.02, TUBE_R * 1.3),
+        _joint("j_seat", seat_tube_top), _joint("j_bb", bb, TUBE_R * 1.2),
+        _joint("j_head_top", st - steer_dir * 0.03, TUBE_R * 1.3), _joint("j_head_bottom", head_bottom, TUBE_R * 1.3),
         _tube("top_tube", st - steer_dir * 0.03, seat_tube_top),
         _tube("down_tube", head_bottom, bb),
         _tube("seat_tube", bb, Vector((0, -0.29, 0.80))),
@@ -123,7 +128,8 @@ def build_bike(name="bmx_bike"):
         frame_parts.append(_tube("chain_stay", bb + Vector((sx * 0.045, 0, 0)), rear_axle + Vector((sx * 0.055, 0, 0)), TUBE_R * 0.75))
         frame_parts.append(_tube("seat_stay", Vector((sx * 0.02, -0.28, 0.76)), rear_axle + Vector((sx * 0.055, 0, 0)), TUBE_R * 0.75))
         frame_parts.append(C.capsule("rear_peg", rear_axle + Vector((sx * 0.055, 0, 0)), rear_axle + Vector((sx * 0.13, 0, 0)), 0.02,
-                                     segments=8, material="chrome", round_frac=0.5))
+                                     segments=8, material="chrome", round_frac=0.5, bevel_segments=1))
+        frame_parts.append(_joint("j_dropout", rear_axle + Vector((sx * 0.055, 0, 0)), TUBE_R * 0.9))
     frame = C.join_objects(frame_parts, "frame")
     C.recalc_normals(frame)
     frame.parent = root
@@ -132,7 +138,7 @@ def build_bike(name="bmx_bike"):
     # built in local space: origin at steer_top, local Z = steering axis
     bar_h, rise = BIKE["bar_h"], BIKE["bar_rise"]
     bar_parts = [
-        C.cylinder("stem", (0, 0, -0.26), (0, 0, bar_h), 0.02, segments=10, material="chrome", bevel=0.006),
+        C.cylinder("stem", (0, 0, -0.26), (0, 0, bar_h), 0.02, segments=10, material="chrome"),
         _tube("crossbar", Vector((-0.22, -0.02, bar_h)), Vector((0.22, -0.02, bar_h)), 0.018, "chrome"),
         _tube("bar_brace", Vector((-0.13, -0.02, bar_h + rise * 0.55)), Vector((0.13, -0.02, bar_h + rise * 0.55)), 0.014, "chrome"),
     ]
@@ -143,10 +149,12 @@ def build_bike(name="bmx_bike"):
         bar_parts.append(_tube("riser", up, top, 0.018, "chrome"))
         bar_parts.append(_tube("bar_end", top, Vector((sx * 0.30, -0.02, bar_h + rise)), 0.018, "chrome"))
         bar_parts.append(C.capsule("grip", Vector((sx * 0.22, -0.02, bar_h + rise)), Vector((sx * 0.33, -0.02, bar_h + rise)), 0.026,
-                                   segments=10, material="rubber", round_frac=0.7))
+                                   segments=10, material="rubber", round_frac=0.7, bevel_segments=1))
+        bar_parts.append(_joint("j_riser", top, 0.02, "chrome"))
+        bar_parts.append(_joint("j_bar", up, 0.02, "chrome"))
         bar_parts.append(_tube("fork_blade", Vector((sx * 0.045, 0.0, -0.22)), Vector((sx * 0.055, 0.0, -fork_len)), 0.017, FRAME_COL))
         bar_parts.append(C.capsule("front_peg", Vector((sx * 0.055, 0.0, -fork_len)), Vector((sx * 0.13, 0.0, -fork_len)), 0.02,
-                                   segments=8, material="chrome", round_frac=0.5))
+                                   segments=8, material="chrome", round_frac=0.5, bevel_segments=1))
     bar_parts.append(_tube("fork_crown", Vector((-0.045, 0, -0.22)), Vector((0.045, 0, -0.22)), 0.02, FRAME_COL))
     handlebar = C.join_objects(bar_parts, "handlebar")
     C.recalc_normals(handlebar)
@@ -162,7 +170,7 @@ def build_bike(name="bmx_bike"):
     # ---- crank ----------------------------------------------------------
     cl, px = BIKE["crank"], BIKE["pedal_x"]
     crank_parts = [
-        C.cylinder("axle", (-px, 0, 0), (px, 0, 0), 0.018, segments=10, material="dark_metal", bevel=0.005),
+        C.cylinder("axle", (-px, 0, 0), (px, 0, 0), 0.018, segments=10, material="dark_metal"),
         C.cylinder("chainring", (0.055, 0, 0), (0.075, 0, 0), 0.085, segments=16, material="dark_metal", bevel=0.005),
     ]
     for sx, sgn in ((1, 1.0), (-1, -1.0)):

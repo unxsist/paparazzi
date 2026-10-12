@@ -39,6 +39,7 @@ public partial class Player : CharacterBody3D
         Model.Name = "Model";
         AddChild(Model);
         _anim = Model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
+        Kit.AttachToBone(Model, "camera_hold", "camera_dslr");
         Head = new Node3D { Name = "Head", Position = new Vector3(0, EyeHeight, 0) };
         AddChild(Head);
         _bike = Kit.Exists("bmx_bike") ? Kit.Instance("bmx_bike", Vector3.One) : BikeStandIn();

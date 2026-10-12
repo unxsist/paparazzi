@@ -35,6 +35,7 @@ public partial class RivalPap : CharacterBody3D
         var model = Kit.Exists("rival_pap") ? Kit.Instance("rival_pap", Vector3.One) : StandIn.Character(Height, "khaki", "skin_tan", "dark_metal");
         AddChild(model);
         _anim = model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
+        Kit.AttachToBone(model, "camera_hold", "camera_dslr");
         _flash = new OmniLight3D { LightEnergy = 0, OmniRange = 8, Position = new Vector3(0, Height * 0.9f, -0.4f), LightColor = new Color(1, 0.97f, 0.9f) };
         AddChild(_flash);
         _say = DevLabels.Make("", Height + 0.45f, new Color("#ffd166"), 48);
