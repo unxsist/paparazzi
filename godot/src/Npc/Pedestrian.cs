@@ -1,0 +1,199 @@
+using Flash.App;
+using Flash.Sim.Content;
+using Flash.World;
+using Godot;
+
+namespace Flash.Npc;
+
+/// <summary>
+/// A passer-by. Wanders its sidewalk, sometimes crosses at the crosswalk on the walk signal,
+/// jogs, walks a dog, works a cart, or flocks to a celebrity with a phone up. Bystanders are
+/// cover from bodyguards and obstacles in a chase; their phone pictures cost a little exclusivity.
+/// </summary>
+public partial class Pedestrian : CharacterBody3D
+{
+    /// <summary>(celeb id, moment serial) -> how many phones shot it.</summary>
+    public static readonly Dictionary<(string, int), int> PhoneShots = new();
+
+    public CrowdDef Def { get; set; } = null!;
+    public Boulevard Street { get; set; } = null!;
+    public Signals Signals { get; set; } = null!;
+    public int Side { get; set; } = -1;
+    public float Height => (float)Def.Height;
+    public RandomNumberGenerator Rng { get; set; } = new();
+
+    private enum State { Walk, Pause, ToCrossing, WaitCrossing, Crossing, Flock, Work }
+    private State _state = State.Walk;
+    private Vector3 _goal;
+    private double _timer;
+    private double _scan;
+    private double _stuck;
+    private Celeb? _celeb;
+    private (string, int)? _shotOf;
+    private AnimationPlayer? _anim;
+    private string _playing = "";
+    private Node3D? _dog;
+    private Face? _face;
+
+    public override void _Ready()
+    {
+        AddToGroup(Traffic.WalkersGroup);
+        CollisionLayer = 2; CollisionMask = 1 | 2;
+        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = Height - 0.2f }, Position = new Vector3(0, Height / 2, 0) });
+        var model = Def.Models.Count > 0 ? Kit.First(Def.Models[(int)(Rng.Randi() % (uint)Def.Models.Count)], Def.Models[0]) : null;
+        var node = model is not null ? Kit.Instance(model, Vector3.One, character: true) : StandIn.Character(Height, Def.Body, "skin_tan", Def.Hat);
+        AddChild(node);
+        _anim = node.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
+        if (_anim is not null) { _anim.SpeedScale = Rng.RandfRange(0.9f, 1.1f); }
+        _face = Face.Find(node);
+        if (Def.Behaviour == "dogwalk")
+        {
+            _dog = Kit.Exists("dog") ? Kit.Instance("dog", Vector3.One, character: true) : StandIn.Character(0.45f, "wood", "wood");
+            AddChild(_dog);
+            _dog.Position = new Vector3(0.6f, 0, 0.9f);
+        }
+        switch (Def.Behaviour)
+        {
+            case "vendor" or "hustler": _state = State.Work; break;
+            case "jog": _goal = new Vector3(Rng.Randf() < 0.5f ? Boulevard.MinX + 2 : Boulevard.MaxX - 2, 0.15f, GlobalPosition.Z); break;
+            default: PickGoal(); break;
+        }
+        _scan = Rng.RandfRange(0, 0.5f);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        var dt = (float)delta;
+        var v = Velocity;
+        v.Y = IsOnFloor() ? 0 : v.Y - 9.8f * dt;
+        var speed = (float)Def.Speed;
+        var moving = false;
+        _face?.Update(dt);
+
+        _scan -= delta;
+        if (_scan <= 0) { _scan = 0.5; Scan(); }
+
+        switch (_state)
+        {
+            case State.Work:
+                v.X = 0; v.Z = 0;
+                FaceToward(GlobalPosition + new Vector3(0, 0, -Side), dt, 4);
+                Play(Def.Behaviour == "vendor" ? "vend" : (Time.GetTicksMsec() / 4000 % 3 == 0 ? "point" : "idle"));
+                break;
+            case State.Pause:
+                v.X = 0; v.Z = 0;
+                _timer -= delta;
+                Play(Def.Behaviour == "cop" ? "idle" : _timer % 9 < 3 ? "phone" : "idle_bored");
+                if (_timer <= 0) PickGoal();
+                break;
+            case State.WaitCrossing:
+                v.X = 0; v.Z = 0;
+                FaceToward(GlobalPosition + new Vector3(0, 0, -Side), dt, 6);
+                Play("idle");
+                if (Signals.PedestriansMayStart)
+                {
+                    _state = State.Crossing;
+                    _goal = new Vector3(GlobalPosition.X + Rng.RandfRange(-0.6f, 0.6f), 0.15f, -Side * (Boulevard.Kerb + 0.8f));
+                }
+                break;
+            case State.Flock when _celeb is not null:
+                var c = _celeb;
+                var away = GlobalPosition - c.GlobalPosition; away.Y = 0;
+                if (away.Length() > 9 || !IsInstanceValid(c)) { _celeb = null; PickGoal(); break; }
+                var want = c.GlobalPosition + (away.LengthSquared() < 0.01f ? Vector3.Back : away.Normalized()) * 2.8f;
+                want.Z = Mathf.Clamp(want.Z, -(Boulevard.Frontage - 0.6f), Boulevard.Frontage - 0.6f);
+                if (Mathf.Abs(want.Z) < Boulevard.Kerb + 0.5f) want.Z = Mathf.Sign(want.Z) * (Boulevard.Kerb + 0.5f);
+                var to = want - GlobalPosition; to.Y = 0;
+                if (to.Length() > 0.5f) { var d = to.Normalized(); v.X = d.X * speed * 1.3f; v.Z = d.Z * speed * 1.3f; moving = true; }
+                else { v.X = 0; v.Z = 0; }
+                FaceToward(c.GlobalPosition, dt, 8);
+                if (!moving)
+                {
+                    Play(Def.Reaction == "cheer" ? "cheer" : "phone_photo");
+                    _face?.Set(Def.Reaction == "cheer" ? "cheer" : "smile");
+                    if (Def.Reaction == "flock" && c.Current is { } m && _shotOf != (c.Def.Id, m.Serial))
+                    {
+                        _shotOf = (c.Def.Id, m.Serial);
+                        PhoneShots[(c.Def.Id, m.Serial)] = PhoneShots.GetValueOrDefault((c.Def.Id, m.Serial)) + 1;
+                    }
+                }
+                _timer -= delta;
+                if (_timer <= 0) { _celeb = null; _face?.Set("neutral"); PickGoal(); }
+                break;
+            default:
+                var dir = _goal - GlobalPosition; dir.Y = 0;
+                if (dir.Length() < 0.6f) { Arrive(); break; }
+                var n = dir.Normalized();
+                var s = Def.Behaviour == "jog" ? speed : speed * (_state == State.Crossing ? 1.25f : 1f);
+                v.X = n.X * s; v.Z = n.Z * s; moving = true;
+                FaceToward(GlobalPosition + n, dt, 9);
+                break;
+        }
+        Velocity = v;
+        MoveAndSlide();
+        if (moving)
+        {
+            var real = new Vector2(GetRealVelocity().X, GetRealVelocity().Z).Length();
+            _stuck = real < 0.25f ? _stuck + delta : 0;
+            if (_stuck > 1.5 && _state is State.Walk or State.ToCrossing) { _stuck = 0; PickGoal(); }
+            Play(Def.Behaviour switch { "jog" => "jog", "dogwalk" => "walk_dog", _ => "walk" });
+        }
+        if (_dog is not null) _dog.Position = _dog.Position.Lerp(new Vector3(0.55f, 0, 1.1f), 0.1f);
+    }
+
+    private void Arrive()
+    {
+        switch (_state)
+        {
+            case State.ToCrossing: _state = State.WaitCrossing; break;
+            case State.Crossing: Side = -Side; PickGoal(); break;
+            default:
+                if (Def.Behaviour == "jog")
+                {
+                    _goal = new Vector3(_goal.X < 0 ? Boulevard.MaxX - 2 : Boulevard.MinX + 2, 0.15f, Side * Rng.RandfRange(Boulevard.Kerb + 1.2f, Boulevard.Frontage - 1));
+                    break;
+                }
+                _state = State.Pause;
+                _timer = Rng.RandfRange(2, 9);
+                break;
+        }
+    }
+
+    private void PickGoal()
+    {
+        if (Def.Behaviour is "vendor" or "hustler") { _state = State.Work; return; }
+        // Mostly stay near Lou so the street around him is alive; now and then cross the road.
+        if (Def.Behaviour != "jog" && Rng.Randf() < 0.18f)
+        {
+            _state = State.ToCrossing;
+            _goal = new Vector3(Boulevard.CrosswalkX + Rng.RandfRange(-1.8f, 1.8f), 0.15f, Side * (Boulevard.Kerb + 0.7f));
+            return;
+        }
+        _state = State.Walk;
+        var lou = Flash.Player.Player.Instance?.GlobalPosition.X ?? 0;
+        var x = Mathf.Clamp(lou + Rng.RandfRange(-34, 34), Boulevard.MinX + 3, Boulevard.MaxX - 3);
+        _goal = new Vector3(x, 0.15f, Side * Rng.RandfRange(Boulevard.Kerb + 1.3f, Boulevard.Frontage - 0.8f));
+    }
+
+    private void Scan()
+    {
+        if (Def.Reaction == "ignore" || _state is State.Crossing or State.WaitCrossing or State.Work or State.Flock) return;
+        foreach (var c in Celeb.All)
+        {
+            if (Mathf.Sign(c.GlobalPosition.Z) != Side) continue;
+            if (GlobalPosition.DistanceTo(c.GlobalPosition) > 11) continue;
+            if (!Los.Clear(this, GlobalPosition + Vector3.Up * 1.6f, c.EyePos, this, c)) continue;
+            _celeb = c; _state = State.Flock; _timer = Rng.RandfRange(6, 15);
+            return;
+        }
+    }
+
+    private void FaceToward(Vector3 target, float dt, float rate)
+    {
+        var d = target - GlobalPosition; d.Y = 0;
+        if (d.LengthSquared() < 0.0001f) return;
+        Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, Mathf.Atan2(-d.X, -d.Z), 1 - Mathf.Exp(-rate * dt)), 0);
+    }
+
+    private void Play(string name) => _playing = Anim.Play(_anim, name, _playing);
+}

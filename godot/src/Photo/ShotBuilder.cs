@@ -72,9 +72,10 @@ public static class ShotBuilder
             var light = vf.LightAt(basePos + Vector3.Up * h * 0.8f) * (float)vf.ShutterSeconds * 300f * (0.5f + (float)Game.Instance.Lens.Brightness);
             var moment = c.Current;
             var rivals = moment is not null && RivalPap.ShotMoments.Contains((c.Def.Id, moment.Serial)) ? 1 : 0;
+            var phones = moment is not null ? Pedestrian.PhoneShots.GetValueOrDefault((c.Def.Id, moment.Serial)) : 0;
             subjects.Add(new SubjectInShot(
                 c.Def.Id, moment?.MomentId ?? "walking", moment?.Phase ?? 0.5, coverage, offCentre, facing, visible,
-                focusError, dof, blurPx, light, rivals, false, moment?.CompanionId));
+                focusError, dof, blurPx, light, rivals, false, moment?.CompanionId, phones));
         }
         return new ShotDescription(Game.Instance.Clock.Now, vf.FocalMm, vf.ShutterSeconds, vf.Flash, subjects);
     }

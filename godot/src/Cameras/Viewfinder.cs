@@ -209,7 +209,7 @@ public partial class Viewfinder : Node3D
             Captured?.Invoke();
             DevLabels.SetVisible(true);
             img.Resize(960, 540, Image.Interpolation.Bilinear);
-            var tex = ImageTexture.CreateFromImage(img);
+            var tex = ImageTexture.CreateFromImage(global::Flash.Photo.PhotoLook.Apply(img, Flash, Game.Instance.Album.Photos.Count + 1));
             var score = PhotoScorer.Score(shot, Game.Instance.Content);
             var entry = Game.Instance.AddPhoto(score, tex);
             GD.Print($"photo {entry.Id}: {Caption.For(score, Game.Instance.Content)} | moment {score.Moment:0.00} quality {score.Quality:0.00} exclusive {score.Exclusivity:0.00} story {score.Story:0.00} | {string.Join(" ", score.Detail.Select(kv => $"{kv.Key}={kv.Value:0.00}"))}");

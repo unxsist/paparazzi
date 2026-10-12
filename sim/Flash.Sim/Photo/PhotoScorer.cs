@@ -42,7 +42,8 @@ public static class PhotoScorer
         quality = Math.Clamp(quality, 0, 1);
 
         // Exclusivity: nobody else got it. Freshness is applied at sale time (see PriceModel).
-        var exclusivity = 1.0 / (1.0 + 0.7 * Math.Max(0, s.RivalsWhoShot)); d["x.rivals"] = s.RivalsWhoShot;
+        var exclusivity = 1.0 / (1.0 + 0.7 * Math.Max(0, s.RivalsWhoShot)) / (1.0 + 0.06 * Math.Clamp(s.PhoneShots, 0, 10));
+        d["x.rivals"] = s.RivalsWhoShot; d["x.phones"] = s.PhoneShots;
 
         // Story: what this proves. Companion moments carry more story.
         var story = Math.Clamp(moment.Story * (s.CompanionId is null ? 1.0 : 1.2), 0, 1);

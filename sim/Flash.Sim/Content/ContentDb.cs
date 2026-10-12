@@ -19,9 +19,11 @@ public sealed class ContentDb
     public IReadOnlyDictionary<string, CelebDef> Celebs { get; }
     public IReadOnlyDictionary<string, OutletDef> Outlets { get; }
     public IReadOnlyDictionary<string, LensDef> Lenses { get; }
+    public IReadOnlyDictionary<string, CrowdDef> Crowd { get; }
 
-    public ContentDb(IEnumerable<MomentDef> moments, IEnumerable<CelebDef> celebs, IEnumerable<OutletDef> outlets, IEnumerable<LensDef> lenses)
+    public ContentDb(IEnumerable<MomentDef> moments, IEnumerable<CelebDef> celebs, IEnumerable<OutletDef> outlets, IEnumerable<LensDef> lenses, IEnumerable<CrowdDef>? crowd = null)
     {
+        Crowd = (crowd ?? Enumerable.Empty<CrowdDef>()).ToDictionary(c => c.Id);
         Moments = moments.ToDictionary(m => m.Id);
         Celebs = celebs.ToDictionary(c => c.Id);
         Outlets = outlets.ToDictionary(o => o.Id);
@@ -33,12 +35,13 @@ public sealed class ContentDb
         var moments = ReadList<MomentDef>(Path.Combine(dir, "moments.jsonc"));
         var outlets = ReadList<OutletDef>(Path.Combine(dir, "outlets.jsonc"));
         var lenses = ReadList<LensDef>(Path.Combine(dir, "lenses.jsonc"));
+        var crowd = ReadList<CrowdDef>(Path.Combine(dir, "crowd.jsonc"));
         var celebs = new List<CelebDef>();
         var celebDir = Path.Combine(dir, "celebs");
         if (Directory.Exists(celebDir))
             foreach (var f in Directory.GetFiles(celebDir, "*.jsonc").OrderBy(f => f, StringComparer.Ordinal))
                 celebs.Add(Read<CelebDef>(f));
-        return new ContentDb(moments, celebs, outlets, lenses);
+        return new ContentDb(moments, celebs, outlets, lenses, crowd);
     }
 
     private static List<T> ReadList<T>(string path) =>
@@ -87,6 +90,16 @@ public sealed class ContentDb
         foreach (var l in Lenses.Values)
             if (l.MinMm <= 0 || l.MaxMm < l.MinMm) problems.Add($"lens {l.Id}: bad focal range {l.MinMm}..{l.MaxMm}");
         if (Lenses.Count == 0) problems.Add("no lenses");
+        var behaviours = new HashSet<string> { "wander", "vendor", "hustler", "jog", "dogwalk", "cop" };
+        var reactions = new HashSet<string> { "flock", "cheer", "ignore" };
+        foreach (var c in Crowd.Values)
+        {
+            if (c.Models.Count == 0) problems.Add($"crowd {c.Id}: no models");
+            if (!behaviours.Contains(c.Behaviour)) problems.Add($"crowd {c.Id}: unknown behaviour '{c.Behaviour}'");
+            if (!reactions.Contains(c.Reaction)) problems.Add($"crowd {c.Id}: unknown reaction '{c.Reaction}'");
+            if (c.Speed <= 0 || c.Height <= 0) problems.Add($"crowd {c.Id}: speed and height must be positive");
+            if (c.Behaviour is "vendor" or "hustler" && string.IsNullOrEmpty(c.Post)) problems.Add($"crowd {c.Id}: a {c.Behaviour} needs a post");
+        }
         if (Outlets.Count == 0) problems.Add("no outlets");
         return problems;
     }

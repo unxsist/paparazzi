@@ -61,6 +61,8 @@ public sealed class CelebDef
     public int Security { get; set; }
     /// <summary>Which .glb the view loads.</summary>
     public string Model { get; set; } = "celeb_pop";
+    /// <summary>The walk cycle this celebrity uses (Aria struts).</summary>
+    public string WalkAnimation { get; set; } = "walk";
     /// <summary>How they react to cameras: oblivious, poser, annoyed, hostile.</summary>
     public string Temperament { get; set; } = "annoyed";
     public List<RoutineStepDef> Routine { get; set; } = new();
@@ -94,4 +96,25 @@ public sealed class LensDef
     /// <summary>Autofocus speed 0..1.</summary>
     public double Autofocus { get; set; } = 0.3;
     public int Price { get; set; }
+}
+
+/// <summary>A kind of passer-by. The game spawns a moderate crowd from these.</summary>
+public sealed class CrowdDef
+{
+    public string Id { get; set; } = "";
+    /// <summary>Model files; one is picked per person (variants a, b, c).</summary>
+    public List<string> Models { get; set; } = new();
+    /// <summary>wander, vendor, hustler, jog, dogwalk, cop</summary>
+    public string Behaviour { get; set; } = "wander";
+    /// <summary>How they react to a celebrity nearby: flock (phone photos), cheer, ignore.</summary>
+    public string Reaction { get; set; } = "ignore";
+    /// <summary>Relative share of the wandering crowd (vendors and hustlers are placed, not drawn).</summary>
+    public double Weight { get; set; } = 1;
+    public double Speed { get; set; } = 1.2;
+    public double Height { get; set; } = 1.75;
+    /// <summary>Stand-in colours until the model exists: body, hat (optional).</summary>
+    public string Body { get; set; } = "white";
+    public string? Hat { get; set; }
+    /// <summary>For placed people: the waypoint they work at.</summary>
+    public string? Post { get; set; }
 }

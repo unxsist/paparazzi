@@ -57,6 +57,8 @@ public class ContentTests
         Assert.Equal("Aria Vale", db.Celebs["aria_vale"].Name.En);
         Assert.True(db.Outlets.Count >= 2);
         Assert.True(db.Lenses.ContainsKey("grandpa_compact"));
+        Assert.True(db.Crowd.Count >= 6);
+        Assert.Contains(db.Crowd.Values, c => c.Reaction == "flock");
     }
 }
 

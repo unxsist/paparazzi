@@ -3,7 +3,7 @@
   "id": "kiki_belmont",
   "name": { "en": "Kiki Belmont", "nl": "Kiki Belmont" },
   "tagline": { "en": "The influencer. Four million followers and not one of them has seen her without a ring light.", "nl": "De influencer. Vier miljoen volgers en geen van hen heeft haar ooit zonder ringlicht gezien." },
-  "fame": 0.5, "security": 0, "model": "celeb_influencer", "temperament": "poser",
+  "fame": 0.5, "security": 0, "model": "celeb_kiki", "temperament": "poser",
   "routine": [
     { "kind": "goto", "at": "star_walk" },
     { "kind": "moment", "moment": "selfie", "seconds": 6, "jitter": 4 },

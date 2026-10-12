@@ -31,7 +31,9 @@ public sealed record SubjectInShot(
     int RivalsWhoShot,
     /// <summary>The moment was in a hidden place (behind a hedge, inside a car).</summary>
     bool Hidden = false,
-    string? CompanionId = null);
+    string? CompanionId = null,
+    /// <summary>How many bystanders shot the same moment on their phones (cheap pictures that still leak).</summary>
+    int PhoneShots = 0);
 
 public sealed record ShotDescription(
     GameTime Time,

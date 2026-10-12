@@ -37,16 +37,17 @@ public partial class Player : CharacterBody3D
         Instance = this;
         CollisionLayer = 2; CollisionMask = 1 | 2;
         AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.4f }, Position = new Vector3(0, 0.75f, 0) });
-        Model = Kit.Exists("lou") ? Kit.Instance("lou", Vector3.One) : StandIn.Character(1.55f, "red", "skin_tan", "denim");
+        Model = Kit.Exists("lou") ? Kit.Instance("lou", Vector3.One, character: true) : StandIn.Character(1.62f, "red", "skin_tan", "denim");
         Model.Name = "Model";
         AddChild(Model);
         _anim = Model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
         Kit.AttachToBone(Model, "camera_hold", "camera_dslr");
         Head = new Node3D { Name = "Head", Position = new Vector3(0, EyeHeight, 0) };
         AddChild(Head);
-        _bike = Kit.Exists("bmx_bike") ? Kit.Instance("bmx_bike", Vector3.One) : BikeStandIn();
+        _bike = Kit.Exists("bmx_bike") ? Kit.Instance("bmx_bike", Vector3.One, character: true) : BikeStandIn();
         _bike.Name = "Bike"; _bike.Visible = false;
         AddChild(_bike);
+        AddToGroup(Traffic.WalkersGroup);
         _crank = _bike.FindChild("crank", true, false) as Node3D;
         if (_crank is not null) _crankRest = _crank.Basis;
     }
@@ -110,13 +111,7 @@ public partial class Player : CharacterBody3D
         if (!mounted) Play("idle");
     }
 
-    private void Play(string name)
-    {
-        if (_anim is null || _playing == name) return;
-        if (!_anim.HasAnimation(name)) return;
-        _anim.Play(name, 0.15);
-        _playing = name;
-    }
+    private void Play(string name) => _playing = Anim.Play(_anim, name, _playing, 0.15);
 
     private void SpinWheels(float metres)
     {

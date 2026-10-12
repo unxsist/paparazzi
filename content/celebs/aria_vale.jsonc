@@ -4,7 +4,7 @@
   "id": "aria_vale",
   "name": { "en": "Aria Vale", "nl": "Aria Vale" },
   "tagline": { "en": "The pop princess. Never a hair out of place, never a day without a feud.", "nl": "De popprinses. Nooit een haar verkeerd, nooit een dag zonder ruzie." },
-  "fame": 0.9, "security": 1, "model": "celeb_pop", "temperament": "annoyed",
+  "fame": 0.9, "security": 1, "model": "celeb_aria", "walkAnimation": "walk_strut", "temperament": "annoyed",
   "routine": [
     { "kind": "goto", "at": "boutique" },
     { "kind": "moment", "moment": "shopping", "seconds": 14, "jitter": 6 },

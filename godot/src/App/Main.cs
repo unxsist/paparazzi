@@ -32,7 +32,7 @@ public partial class Main : Node3D
     private int _frame;
     private bool _done;
 
-    private TestStreet _street = null!;
+    private Boulevard _street = null!;
     private DirectionalLight3D? _sun;
     private Godot.Environment? _env;
     private Flash.Player.Player _player = null!;
@@ -65,10 +65,14 @@ public partial class Main : Node3D
 
         _sun = GetNodeOrNull<DirectionalLight3D>("Sun");
         _env = GetNodeOrNull<WorldEnvironment>("WorldEnvironment")?.Environment;
-        _street = new TestStreet { Name = "Street" };
+        _street = new Boulevard { Name = "Street" };
         AddChild(_street);
         if (_sun is not null && _env is not null)
             AddChild(new Flash.Look.TimeOfDay { Name = "TimeOfDay", Sun = _sun, Env = _env, Lamps = _street.Lamps });
+        var signals = new Signals { Name = "Signals", Heads = _street.TrafficLights };
+        AddChild(signals);
+        AddChild(new Traffic { Name = "Traffic", Street = _street, Signals = signals });
+        AddChild(new Crowd { Name = "Crowd", Street = _street, Signals = signals });
 
         _player = new Flash.Player.Player { Name = "Lou", Position = _street.PlayerStart };
         AddChild(_player);

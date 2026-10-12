@@ -10,7 +10,7 @@ namespace Flash.World;
 public static class Kit
 {
     private static readonly Dictionary<string, PackedScene?> Cache = new();
-    private static readonly Dictionary<string, StandardMaterial3D> Materials = new();
+    private static readonly Dictionary<string, Material> Materials = new();
 
     public static readonly Dictionary<string, Color> Palette = new()
     {
@@ -26,16 +26,26 @@ public static class Kit
 
     public static bool Exists(string name) => ResourceLoader.Exists($"res://assets/models/{name}.glb");
 
-    public static StandardMaterial3D Material(string key)
+    /// <summary>The first of the names that exists, or null.</summary>
+    public static string? First(params string[] names) => names.FirstOrDefault(Exists);
+
+    /// <summary>A stand-in material in the surface shader, from the old palette keys.</summary>
+    public static Material Material(string key)
     {
         if (Materials.TryGetValue(key, out var m)) return m;
-        m = new StandardMaterial3D { AlbedoColor = Palette.GetValueOrDefault(key, new Color("#ff00ff")), Roughness = 0.7f };
+        var surface = key switch
+        {
+            "asphalt" => "asphalt", "sidewalk" or "curb" => "concrete", "glass" => "glass", "chrome" => "chrome", "dark_metal" => "metal",
+            "palm_leaf" => "foliage", "palm_trunk" => "bark", "wood" => "wood", "skin_tan" => "skin", "denim" or "khaki" or "suit_black" or "pink" or "leather" => "cloth",
+            _ => "stucco",
+        };
+        m = Surfaces.Plain(surface, Palette.GetValueOrDefault(key, new Color("#ff00ff")));
         Materials[key] = m;
         return m;
     }
 
     /// <summary>The asset, or a stand-in box of <paramref name="size"/> (x, y, z metres) sitting on the ground.</summary>
-    public static Node3D Instance(string name, Vector3 size, string palette = "cream")
+    public static Node3D Instance(string name, Vector3 size, string palette = "cream", bool character = false)
     {
         if (!Cache.TryGetValue(name, out var scene))
         {
@@ -46,6 +56,7 @@ public static class Kit
         {
             var inst = scene.Instantiate<Node3D>();
             inst.Name = name;
+            Surfaces.Apply(inst, character);
             return inst;
         }
         var root = new Node3D { Name = name };
@@ -64,10 +75,11 @@ public static class Kit
     {
         if (!Exists(prop)) return;
         var skeleton = model.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().FirstOrDefault();
-        if (skeleton is null || skeleton.FindBone(bone) < 0) return;
+        if (skeleton is null) return;
+        if (skeleton.FindBone(bone) < 0) return;
         var attach = new BoneAttachment3D { BoneName = bone };
         skeleton.AddChild(attach);
-        attach.AddChild(Instance(prop, Vector3.One));
+        attach.AddChild(Instance(prop, Vector3.One, character: true));
     }
 
     /// <summary>A static collision box for stand-ins and kit pieces alike (the glbs carry no physics).</summary>

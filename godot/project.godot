@@ -49,6 +49,21 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
 environment/defaults/default_clear_color=Color(0.56, 0.78, 0.95, 1)
 textures/vram_compression/import_etc2_astc=true
 
+[shader_globals]
+
+cut_params={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+neon_level={
+"type": "float",
+"value": 0.0
+}
+window_level={
+"type": "float",
+"value": 0.0
+}
+
 [input]
 
 move_forward={

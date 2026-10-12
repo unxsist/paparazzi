@@ -30,6 +30,8 @@ public partial class TopDownRig : Node3D
         AddChild(_tilt);
         // No spring arm: the boom keeps the camera above every roofline on purpose, so nothing is in the way.
         Camera = new Camera3D { Name = "RoamCamera", Fov = 38, Near = 1f, Far = 600 };
+        _tilt_shift = new CameraAttributesPractical { DofBlurFarEnabled = true, DofBlurNearEnabled = true, DofBlurAmount = 0.045f };
+        Camera.Attributes = _tilt_shift;
         _tilt.AddChild(Camera);
         Apply();
     }
@@ -50,46 +52,29 @@ public partial class TopDownRig : Node3D
             GlobalPosition = GlobalPosition.Lerp(goal, 1 - Mathf.Exp(-Follow * dt));
         }
         Apply();
-        FadeOccluders();
+        UpdateCutaway();
     }
 
-    private readonly HashSet<Node3D> _faded = new();
+    private CameraAttributesPractical _tilt_shift = null!;
 
-    /// <summary>Anything with a "visual" meta (buildings) between the camera and Lou turns mostly transparent.</summary>
-    private void FadeOccluders()
+    /// <summary>
+    /// The see-through hole: tells the surface shader where Lou is on screen and how far away, so
+    /// geometry in front of him dissolves in a soft circle. Off while the viewfinder is up.
+    /// </summary>
+    private void UpdateCutaway()
     {
-        if (Target is null) return;
-        var space = GetWorld3D().DirectSpaceState;
-        var from = Camera.GlobalPosition;
-        var head = Target.GlobalPosition + Vector3.Up * 1.2f;
-        var now = new HashSet<Node3D>();
-        foreach (var offset in new[] { Vector3.Zero, new Vector3(0.8f, 0, 0), new Vector3(-0.8f, 0, 0), new Vector3(0, 0, 0.8f), new Vector3(0, 0, -0.8f) })
-        {
-            var query = PhysicsRayQueryParameters3D.Create(from, head + offset, 1);
-            if (Target is CollisionObject3D co) query.Exclude = new Godot.Collections.Array<Rid> { co.GetRid() };
-            // Walk through every blocker along the ray.
-            for (var step = 0; step < 4; step++)
-            {
-                var hit = space.IntersectRay(query);
-                if (hit.Count == 0) break;
-                var collider = hit["collider"].AsGodotObject() as Node;
-                if (collider is not null && collider.HasMeta("visual") && collider.GetMeta("visual").AsGodotObject() is Node3D visual) now.Add(visual);
-                var pos = hit["position"].AsVector3();
-                query.From = pos + (head + offset - pos).Normalized() * 0.05f;
-                if (collider is CollisionObject3D c) { var ex = query.Exclude; ex.Add(c.GetRid()); query.Exclude = ex; }
-            }
-        }
-        foreach (var v in _faded.Where(v => !now.Contains(v)).ToList()) { SetFade(v, 0); _faded.Remove(v); }
-        foreach (var v in now) { SetFade(v, 0.92f); _faded.Add(v); }
-    }
-
-    /// <summary>Cutaway: the blocker stops drawing but keeps casting its shadow, in every renderer.</summary>
-    private static void SetFade(Node3D visual, float transparency)
-    {
-        var meshes = visual.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().ToList();
-        if (visual is GeometryInstance3D self) meshes.Add(self);
-        foreach (var g in meshes)
-            g.CastShadow = transparency > 0 ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.On;
+        var on = Target is not null && Camera.Current;
+        if (!on) { RenderingServer.GlobalShaderParameterSet("cut_params", new Vector4(0, 0, 0, 0)); return; }
+        var head = Target!.GlobalPosition + Vector3.Up * 1.0f;
+        var size = GetViewport().GetVisibleRect().Size;
+        var screen = Camera.UnprojectPosition(head) / size;
+        var depth = -(Camera.GlobalTransform.AffineInverse() * head).Z;
+        var radius = 0.13f * (38f / Camera.Fov);
+        RenderingServer.GlobalShaderParameterSet("cut_params", new Vector4(screen.X, screen.Y, radius, depth));
+        // Subtle tilt-shift: sharp around Lou, softening toward the top and bottom of the frame.
+        var dist = Camera.GlobalPosition.DistanceTo(Target.GlobalPosition);
+        _tilt_shift.DofBlurFarDistance = dist + 9; _tilt_shift.DofBlurFarTransition = 22;
+        _tilt_shift.DofBlurNearDistance = Mathf.Max(1, dist - 9); _tilt_shift.DofBlurNearTransition = 8;
     }
 
     private void Apply()

@@ -12,7 +12,7 @@ public partial class RivalPap : CharacterBody3D
     [Export] public float Speed = 1.6f;
     [Export] public float SightRange = 16f;
     [Export] public float ShootRange = 9f;
-    public TestStreet Street { get; set; } = null!;
+    public Boulevard Street { get; set; } = null!;
     public float Height { get; } = 1.75f;
 
     private Vector3 _goal;
@@ -32,7 +32,8 @@ public partial class RivalPap : CharacterBody3D
         Name = "rival_vic";
         CollisionLayer = 2; CollisionMask = 1 | 2;
         AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.32f, Height = Height - 0.2f }, Position = new Vector3(0, Height / 2, 0) });
-        var model = Kit.Exists("rival_pap") ? Kit.Instance("rival_pap", Vector3.One) : StandIn.Character(Height, "khaki", "skin_tan", "dark_metal");
+        var name = Kit.First("rival_vic", "rival_pap");
+        var model = name is not null ? Kit.Instance(name, Vector3.One, character: true) : StandIn.Character(Height, "khaki", "skin_tan", "dark_metal");
         AddChild(model);
         _anim = model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
         Kit.AttachToBone(model, "camera_hold", "camera_dslr");
@@ -44,6 +45,7 @@ public partial class RivalPap : CharacterBody3D
         _click = new AudioStreamPlayer3D { Stream = Flash.Audio.Sfx.Shutter, UnitSize = 6, MaxDistance = 40, Position = new Vector3(0, 1.5f, 0) };
         AddChild(_click);
         PickGoal();
+        AddToGroup(Traffic.WalkersGroup);
     }
 
     private void PickGoal()
@@ -126,9 +128,5 @@ public partial class RivalPap : CharacterBody3D
         Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, Mathf.Atan2(-d.X, -d.Z), 1 - Mathf.Exp(-rate * dt)), 0);
     }
 
-    private void Play(string name)
-    {
-        if (_anim is null || _playing == name || !_anim.HasAnimation(name)) return;
-        _anim.Play(name, 0.2); _playing = name;
-    }
+    private void Play(string name) => _playing = Anim.Play(_anim, name, _playing);
 }

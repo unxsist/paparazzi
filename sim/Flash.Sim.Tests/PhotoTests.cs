@@ -86,6 +86,17 @@ public class PhotoScorerTests
     }
 
     [Fact]
+    public void PhoneShotsCostALittleExclusivityRivalsCostALot()
+    {
+        var phones = PhotoScorer.Score(Shot(Good() with { PhoneShots = 3 }), Db).Exclusivity;
+        var rival = PhotoScorer.Score(Shot(Good() with { RivalsWhoShot = 1 }), Db).Exclusivity;
+        Assert.InRange(phones, 0.8, 0.9);
+        Assert.True(rival < phones);
+        var mob = PhotoScorer.Score(Shot(Good() with { PhoneShots = 50 }), Db).Exclusivity;
+        Assert.True(mob > 0.6); // capped: a mob of phones never ruins a pro shot
+    }
+
+    [Fact]
     public void HiddenMomentsAndPeakTimingRaiseMoment()
     {
         var peak = PhotoScorer.Score(Shot(Good()), Db).Moment;

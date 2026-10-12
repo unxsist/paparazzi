@@ -23,10 +23,11 @@ public partial class Bodyguard : CharacterBody3D
         Name = $"{Principal.Def.Id}_guard";
         CollisionLayer = 2; CollisionMask = 1 | 2;
         AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.38f, Height = Height - 0.2f }, Position = new Vector3(0, Height / 2, 0) });
-        var model = Kit.Exists("bodyguard") ? Kit.Instance("bodyguard", Vector3.One) : StandIn.Character(Height, "suit_black", "skin_tan");
+        var model = Kit.Exists("bodyguard") ? Kit.Instance("bodyguard", Vector3.One, character: true) : StandIn.Character(Height, "suit_black", "skin_tan");
         AddChild(model);
         _anim = model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
         Principal.Guard = this;
+        AddToGroup(Traffic.WalkersGroup);
     }
 
     public void JoinMoment(Celeb with, double seconds)
@@ -89,9 +90,5 @@ public partial class Bodyguard : CharacterBody3D
         Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, Mathf.Atan2(-d.X, -d.Z), 1 - Mathf.Exp(-rate * dt)), 0);
     }
 
-    private void Play(string name)
-    {
-        if (_anim is null || _playing == name || !_anim.HasAnimation(name)) return;
-        _anim.Play(name, 0.2); _playing = name;
-    }
+    private void Play(string name) => _playing = Anim.Play(_anim, name, _playing);
 }

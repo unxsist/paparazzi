@@ -38,6 +38,7 @@ public partial class Game : Node
         Strings.Load(Path.Combine(dir, "strings"));
         Locale = OS.GetLocaleLanguage() == "nl" ? "nl" : "en";
         TranslationServer.SetLocale(Locale);
+        GetTree().Root.Theme = Flash.Ui.UiStyle.Build();
         GD.Print($"content: {Content.Celebs.Count} celebs, {Content.Moments.Count} moments, {Content.Outlets.Count} outlets from {dir}; locale {Locale}");
     }
 

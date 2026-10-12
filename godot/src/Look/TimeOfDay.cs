@@ -113,6 +113,8 @@ public partial class TimeOfDay : Node
         Env.TonemapExposure = k.Exposure;
         Env.AdjustmentSaturation = k.Saturation; Env.AdjustmentContrast = k.Contrast;
         foreach (var l in Lamps) l.LightEnergy = 4.5f * k.Lamps;
+        RenderingServer.GlobalShaderParameterSet("neon_level", k.Lamps);
+        RenderingServer.GlobalShaderParameterSet("window_level", Mathf.Clamp(k.Lamps * 1.2f, 0, 1));
         // The grade: shadows pushed toward the key's shadow colour, highlights toward its cream.
         // A 1D gradient is applied per channel, so each stop's channels are a tone curve.
         if (force || Mathf.Abs(hour - (float)_lastGradeHour) > 0.1f)
