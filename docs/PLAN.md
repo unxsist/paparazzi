@@ -22,9 +22,8 @@ Scope:
 - Capture harness for development (`--shot`, `--frames`, `--tour`).
 
 Status 2026-10-12: built and in the repo. Everything above exists in a first version, with the
-Blender kit, the rigged cast and the BMX generated. Not yet done: Lou's ride pose checked against
-the bike's seat, a navmesh for the celebs (they walk straight lines), the bodyguard blocking
-tuned, Dutch strings reviewed, a real font and UI theme.
+Blender kit, the rigged cast and the BMX generated. Not yet done: a navmesh for the celebs (they walk
+straight lines), the bodyguard blocking tuned, Dutch strings reviewed, a real font and UI theme.
 
 ## Milestone 2: the core loop slice
 
