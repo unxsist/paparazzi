@@ -76,7 +76,7 @@ public partial class Main : Node3D
         _street = new Boulevard { Name = "Street" };
         AddChild(_street);
         if (_sun is not null && _env is not null)
-            AddChild(new Flash.Look.TimeOfDay { Name = "TimeOfDay", Sun = _sun, Env = _env, Lamps = _street.Lamps });
+            AddChild(new Flash.Look.TimeOfDay { Name = "TimeOfDay", Sun = _sun, Env = _env, Lamps = _street.Lamps, ShopLights = _street.ShopLights });
         var signals = new Signals { Name = "Signals", Heads = _street.TrafficLights };
         AddChild(signals);
         var traffic = new Traffic { Name = "Traffic", Street = _street, Signals = signals };

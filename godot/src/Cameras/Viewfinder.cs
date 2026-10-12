@@ -207,7 +207,7 @@ public partial class Viewfinder : Node3D
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             var img = GetViewport().GetTexture().GetImage();
             Captured?.Invoke();
-            DevLabels.SetVisible(true);
+            DevLabels.SetVisible(!Active);
             img.Resize(960, 540, Image.Interpolation.Bilinear);
             var tex = ImageTexture.CreateFromImage(global::Flash.Photo.PhotoLook.Apply(img, Flash, Game.Instance.Album.Photos.Count + 1));
             var score = PhotoScorer.Score(shot, Game.Instance.Content);

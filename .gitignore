@@ -14,3 +14,9 @@ build/
 dist/
 .DS_Store
 *.uid
+# Blender preview renders are regenerable; keep only the key block views
+blender/previews/v2/*
+!blender/previews/v2/blvd_block.png
+!blender/previews/v2/blvd_block_close.png
+!blender/previews/v2/blvd_block_roofs.png
+!blender/previews/v2/char_lineup.png

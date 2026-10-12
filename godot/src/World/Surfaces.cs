@@ -145,7 +145,8 @@ public static class Surfaces
             if (img.IsCompressed()) img.Decompress();
             img.Resize(4, 4, Image.Interpolation.Bilinear);
             var sum = Vector3.Zero;
-            for (var y = 0; y < 4; y++) for (var x = 0; x < 4; x++) { var c = img.GetPixel(x, y); sum += new Vector3(c.R, c.G, c.B); }
+            // The shader samples the texture as sRGB-decoded (linear) colour, so the mean must be linear too.
+            for (var y = 0; y < 4; y++) for (var x = 0; x < 4; x++) { var c = img.GetPixel(x, y).SrgbToLinear(); sum += new Vector3(c.R, c.G, c.B); }
             result = (tex, sum / 16f);
         }
         Textures[name] = result;

@@ -110,9 +110,9 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	}
 	if (emission_mode == 1) {
-		EMISSION = albedo.rgb * emission_energy * mix(0.35, 3.5, neon_level) * lit;
+		EMISSION = albedo.rgb * emission_energy * mix(0.4, 9.0, neon_level) * lit;
 	} else if (emission_mode == 2) {
-		EMISSION = albedo.rgb * emission_energy * 1.6 * window_level * lit;
+		EMISSION = mix(albedo.rgb, vec3(1.0, 0.72, 0.42), 0.6) * emission_energy * 3.2 * window_level * lit;
 	}
 	if (sss > 0.0) {
 		SSS_STRENGTH = sss;

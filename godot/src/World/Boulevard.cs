@@ -20,6 +20,7 @@ public partial class Boulevard : Node3D
 
     public readonly Dictionary<string, Vector3> Waypoints = new();
     public readonly List<OmniLight3D> Lamps = new();
+    public readonly List<OmniLight3D> ShopLights = new();
     public readonly List<Node3D> TrafficLights = new();
     public Vector3 PlayerStart { get; } = new(-12, 0.15f, -17f);
     public Vector3 RivalStart { get; } = new(24, 0.15f, -17.5f);
@@ -196,6 +197,13 @@ public partial class Boulevard : Node3D
             visual.Position = new Vector3(centreX, 0, z); visual.Rotation = new Vector3(0, yaw, 0);
             AddChild(visual);
             AddChild(At(Kit.Collider(new Vector3(b.Width, Mathf.Max(b.Height, 4), 12)), new Vector3(centreX, 0, z)));
+            if (!back)
+                for (var lx = x + 2.5f; lx < x + b.Width - 1; lx += 5)
+                {
+                    var spill = new OmniLight3D { Position = new Vector3(lx, 2.2f, side * (frontage - 0.6f)), OmniRange = 6.5f, LightEnergy = 0, LightColor = new Color(1, 0.74f, 0.45f), ShadowEnabled = false, OmniAttenuation = 1.4f };
+                    ShopLights.Add(spill);
+                    AddChild(spill);
+                }
             x += b.Width;
         }
     }
