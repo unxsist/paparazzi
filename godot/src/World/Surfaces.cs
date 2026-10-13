@@ -24,14 +24,14 @@ public static class Surfaces
 
     private static readonly Dictionary<string, Recipe> Recipes = new()
     {
-        ["asphalt"] = new("asphalt_albedo", "asphalt_normal", Repeat: 4, Wear: 0, Grime: 0.35f, Roughness: 0.88f, Specular: 0.3f, Wet: 1, Porosity: 0.6f, Puddles: 0.35f),
-        ["concrete"] = new("sidewalk_albedo", "sidewalk_normal", Repeat: 4, Wear: 0.15f, Grime: 0.4f, Roughness: 0.8f, Specular: 0.4f, Wet: 0.8f, Porosity: 0.55f, Puddles: 0.06f),
-        ["tile"] = new("sidewalk_albedo", "sidewalk_normal", Repeat: 4, Wear: 0.15f, Grime: 0.4f, Roughness: 0.6f, Wet: 0.8f, Porosity: 0.4f, Puddles: 0.06f),
+        ["asphalt"] = new("asphalt_albedo", "asphalt_normal", Repeat: 4, Wear: 0, Grime: 0.35f, Roughness: 0.36f, Specular: 0.6f, Wet: 1, Porosity: 0.6f, Puddles: 0f),
+        ["concrete"] = new("sidewalk_albedo", "sidewalk_normal", Repeat: 4, Wear: 0.15f, Grime: 0.4f, Roughness: 0.7f, Specular: 0.45f, Wet: 0.8f, Porosity: 0.55f, Puddles: 0f),
+        ["tile"] = new("sidewalk_albedo", "sidewalk_normal", Repeat: 4, Wear: 0.15f, Grime: 0.4f, Roughness: 0.55f, Wet: 0.8f, Porosity: 0.4f, Puddles: 0f),
         ["terrazzo"] = new(Wear: 0.25f, Grime: 0.2f, Roughness: 0.18f, Specular: 0.6f, Wet: 0.6f, Porosity: 0.2f),
         ["stucco"] = new(null, "stucco_normal", Repeat: 2, NormalStrength: 0.45f, Grime: 0.55f, BaseGrime: 0.45f, Wet: 0.5f, Porosity: 0.5f),
         ["brick"] = new(null, "stucco_normal", Repeat: 2, NormalStrength: 0.5f, Grime: 0.55f, BaseGrime: 0.45f),
-        ["paint"] = new(Wear: 0, Grime: 0.3f, Roughness: 0.7f, Specular: 0.35f, Wet: 1, Porosity: 0.3f, Puddles: 0.2f),
-        ["roof"] = new("roof_albedo", "roof_normal", Repeat: 4, Wear: 0.1f, Grime: 0.45f, Roughness: 0.9f, Specular: 0.35f, Wet: 0.7f, Porosity: 0.5f, Puddles: 0.08f),
+        ["paint"] = new(Wear: 0, Grime: 0.3f, Roughness: 0.7f, Specular: 0.35f, Wet: 1, Porosity: 0.3f, Puddles: 0f),
+        ["roof"] = new("roof_albedo", "roof_normal", Repeat: 4, Wear: 0.1f, Grime: 0.45f, Roughness: 0.9f, Specular: 0.35f, Wet: 0.7f, Porosity: 0.5f, Puddles: 0f),
         ["gravel"] = new("gravel_albedo", null, Repeat: 2, Wear: 0, Grime: 0.3f),
         ["metal"] = new(Wear: 0.35f, Grime: 0.35f, Metallic: 0.65f, Roughness: 0.38f, Wet: 0.4f, Porosity: 0.1f),
         ["brass"] = new(Wear: 0.4f, Grime: 0.2f, Metallic: 1f, Roughness: 0.16f),

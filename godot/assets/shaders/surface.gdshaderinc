@@ -115,11 +115,12 @@ void fragment() {
 	ALBEDO = base;
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.2;
-	ROUGHNESS = mix(clamp(roughness + grime * 0.12 - wear * 0.1, 0.03, 1.0), 0.03, smoothstep(0.0, 0.6, wet));
+	// Wet goes glossy, not mirror-perfect: a little roughness lets lamps and neon smear into highlights.
+	ROUGHNESS = mix(clamp(roughness + grime * 0.12 - wear * 0.1, 0.03, 1.0), 0.09, smoothstep(0.0, 0.6, wet));
 	// Seen from high above, real water reflects only a few percent; puddle cores get an art-directed
 	// mirror so the street's reflections read from the game camera, as in the concept.
 	float core = smoothstep(0.55, 0.95, wet);
-	METALLIC = mix(metallic, 0.45, core);
+	METALLIC = mix(metallic, 0.35, core);
 	ALBEDO = mix(ALBEDO, vec3(0.32, 0.31, 0.3) * dot(ALBEDO, vec3(0.333)) * 2.0, core * 0.6);
 	SPECULAR = mix(specular, 0.8, wet);
 

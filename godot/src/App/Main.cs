@@ -15,7 +15,7 @@ namespace Flash.App;
 ///   --snap            take a photo first (prints its score) and save the photo as path.photo.png
 ///   --lens mm         focal length for --aim
 ///   --time HH:MM      start the clock there
-///   --yaw deg  roaming camera yaw;  --at x,z  Lou's start position
+///   --aimat x,y,z  raise the viewfinder at a point;  --yaw deg  roaming camera yaw;  --at x,z  Lou's start position
 ///   --flash           flash on for --snap;  --mount  Lou starts on the bike;  --zoom 0..1  roaming camera zoom;  --review  open the album before the capture
 /// </summary>
 public partial class Main : Node3D
@@ -23,6 +23,7 @@ public partial class Main : Node3D
     private string? _shotPath;
     private int _shotFrames = 10;
     private string? _aim;
+    private Vector3? _aimAt;
     private bool _snap;
     private bool _flash;
     private bool _mount;
@@ -52,6 +53,10 @@ public partial class Main : Node3D
                 case "--shot" when i + 1 < args.Length: _shotPath = args[++i]; break;
                 case "--frames" when i + 1 < args.Length: _shotFrames = int.Parse(args[++i]); break;
                 case "--aim" when i + 1 < args.Length: _aim = args[++i]; break;
+                case "--aimat" when i + 1 < args.Length:
+                    var p3 = args[++i].Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                    _aimAt = new Vector3(p3[0], p3.Length > 2 ? p3[1] : 1.2f, p3[^1]);
+                    break;
                 case "--snap": _snap = true; break;
                 case "--flash": _flash = true; break;
                 case "--mount": _mount = true; break;
@@ -122,6 +127,11 @@ public partial class Main : Node3D
         if (_viewfinder.Active) ShotBuilder.Track(_viewfinder.Camera, Celeb.All);
         if (_shotPath is null || _done) return;
         _frame++;
+        if (_aimAt is { } point && _frame == Math.Max(2, _shotFrames / 2))
+        {
+            if (_lens > 0) _viewfinder.SetLens(_lens);
+            _viewfinder.ForceAim(point);
+        }
         if (_aim is not null && _frame == Math.Max(2, _shotFrames / 2))
         {
             var target = Celeb.All.FirstOrDefault(c => c.Def.Id == _aim);

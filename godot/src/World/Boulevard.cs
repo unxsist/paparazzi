@@ -57,7 +57,46 @@ public partial class Boulevard : Node3D
         BuildNavigation();
         BuildReflections();
         BuildAmbientFx();
+        BuildDistance();
         Decals.Scatter(this, new RandomNumberGenerator { Seed = 88 });
+    }
+
+    /// <summary>
+    /// The boulevard carries on past the playable slice so long lenses see a real street fading into
+    /// haze: more road, sidewalks, buildings, median palms and lamps out to 184 m each way. Visual only:
+    /// no colliders, no navigation, no props.
+    /// </summary>
+    private void BuildDistance()
+    {
+        const float Far = 184f;
+        var rows = NorthRow.Concat(SouthRow).Where(r => r.Asset != "").ToList();
+        foreach (var dir in new[] { -1, 1 })
+        {
+            for (var x = dir < 0 ? MinX - Segment / 2 : MaxX + Segment / 2; Mathf.Abs(x) < Far; x += dir * Segment)
+            {
+                Place(Mathf.Abs(x) % 64 < 1 ? "blvd_road_crosswalk_16m" : "blvd_road_16m", new Vector3(x, 0, 0), 0, new Vector3(Segment, 0.05f, Kerb * 2), "asphalt");
+                Place("blvd_sidewalk_16m", new Vector3(x, 0, -(Kerb + Frontage) / 2), Mathf.Pi, new Vector3(Segment, 0.15f, Frontage - Kerb), "sidewalk");
+                Place("blvd_sidewalk_16m", new Vector3(x, 0, (Kerb + Frontage) / 2), 0, new Vector3(Segment, 0.15f, Frontage - Kerb), "sidewalk");
+                Place("palm_tall", new Vector3(x - 2, 0.15f, 0), _rng.RandfRange(0, Mathf.Tau), new Vector3(0.6f, 12, 0.6f), "palm_trunk");
+                Place("palm_medium", new Vector3(x + 4, 0.15f, dir < 0 ? -(Kerb + 1.2f) : Kerb + 1.2f), _rng.RandfRange(0, Mathf.Tau), new Vector3(0.5f, 8, 0.5f), "palm_trunk");
+                Place("lamp_ornate", new Vector3(x - 6, 0.15f, -(Kerb + 0.6f)), Mathf.Pi, new Vector3(0.3f, 5, 0.3f), "dark_metal");
+                Place("lamp_ornate", new Vector3(x - 6, 0.15f, Kerb + 0.6f), 0, new Vector3(0.3f, 5, 0.3f), "dark_metal");
+            }
+            foreach (var side in new[] { -1, 1 })
+            {
+                var x = dir < 0 ? MinX : MaxX;
+                while (Mathf.Abs(x) < Far)
+                {
+                    var b = rows[(int)(_rng.Randi() % (uint)rows.Count)];
+                    var centre = x + dir * b.Width / 2;
+                    var node = Kit.Instance(b.Asset, new Vector3(b.Width, b.Height, 12), "cream");
+                    node.Position = new Vector3(centre, 0, side * (Frontage + 6));
+                    node.Rotation = new Vector3(0, side < 0 ? Mathf.Pi : 0, 0);
+                    AddChild(node);
+                    x += dir * b.Width;
+                }
+            }
+        }
     }
 
     /// <summary>Box-projected probes along the street so chrome, car paint, glass and wet asphalt reflect the right facades.</summary>
