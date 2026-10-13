@@ -11,8 +11,9 @@
 - Stubble and blush are soft tints in the vertex colours that fade into the skin (Vic's five
   o'clock shadow was a grey patch).
 - Sunglasses: dark glossy curved lenses (their own mesh island), rounded sturdy frames, placed
-  clear of the face; a lens material in the game that keeps a soft sheen instead of mirroring the
-  sky white. The cat-eye tourist's white frames are red.
+  clear of the face; a lens material in the game that shows a low sun as a small glint instead of
+  a lens-wide glow. The cat-eye tourist's white frames are red. Tourists' phone flashes light the
+  subject, not their own face (it blew their sunglasses out into glowing eyes).
 - Kiki's long hair is sculpted into broad locks that flow from a side part and wave together,
   with a swept fringe, instead of thin noodles. The bodyguard's beard is neatly trimmed.
 - The fine black speckle on every lit surface in the VM's check-in captures is the software

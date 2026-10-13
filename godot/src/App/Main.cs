@@ -44,7 +44,8 @@ public partial class Main : Node3D
     private Viewfinder _viewfinder = null!;
     private RivalPap? _rival;
     private bool _head; // harness: --aim frames the face, not the body
-    private float _front; // harness: --front m puts Lou that far ahead of the --aim subject (portraits from the front)
+    private float _front; // harness: --front m keeps Lou that far ahead of the --aim subject (portraits from the front)
+    private Vector3 _frontDir;
 
     public override void _Ready()
     {
@@ -155,12 +156,16 @@ public partial class Main : Node3D
             if (at is { } p)
             {
                 CharacterBody3D? body = target is not null ? target : _aim == "vic" ? _rival : null;
-                if (first && _front > 0 && body is not null)
+                if (_front > 0 && body is not null)
                 {
-                    // ahead of the subject along its walk (or toward Lou when it stands still)
-                    var v = body.Velocity with { Y = 0 };
-                    var dir = v.Length() > 0.2f ? v.Normalized() : (_player.GlobalPosition - body.GlobalPosition) with { Y = 0 };
-                    var to = body.GlobalPosition + dir.Normalized() * _front;
+                    // Ahead of the subject along its walk (or toward Lou when it stands still), every
+                    // frame: walking backwards in front of it, so it never walks past the camera.
+                    if (first)
+                    {
+                        var v = body.Velocity with { Y = 0 };
+                        _frontDir = (v.Length() > 0.2f ? v : (_player.GlobalPosition - body.GlobalPosition) with { Y = 0 }).Normalized();
+                    }
+                    var to = body.GlobalPosition + _frontDir * _front;
                     _player.GlobalPosition = to with { Y = _player.GlobalPosition.Y };
                     _rig.GlobalPosition = _player.GlobalPosition;
                 }
