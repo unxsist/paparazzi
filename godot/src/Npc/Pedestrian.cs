@@ -35,6 +35,8 @@ public partial class Pedestrian : CharacterBody3D
     private Node3D? _dog;
     private Face? _face;
     private Walker _walker = null!;
+    private OmniLight3D? _phoneFlash;
+    private double _flashIn = 1;
 
     public override void _Ready()
     {
@@ -116,6 +118,7 @@ public partial class Pedestrian : CharacterBody3D
                 {
                     Play(Def.Reaction == "cheer" ? "cheer" : "phone_photo");
                     _face?.Set(Def.Reaction == "cheer" ? "cheer" : "smile");
+                    if (Def.Reaction == "flock") PhoneFlash(delta);
                     if (Def.Reaction == "flock" && c.Current is { } m && _shotOf != (c.Def.Id, m.Serial))
                     {
                         _shotOf = (c.Def.Id, m.Serial);
@@ -144,6 +147,21 @@ public partial class Pedestrian : CharacterBody3D
             Play(Def.Behaviour switch { "jog" => "jog", "dogwalk" => "walk_dog", _ => "walk" });
         }
         if (_dog is not null) _dog.Position = _dog.Position.Lerp(new Vector3(0.55f, 0, 1.1f), 0.1f);
+    }
+
+    /// <summary>Tourists' phone flashes pop every few seconds while they shoot a celebrity.</summary>
+    private void PhoneFlash(double delta)
+    {
+        _flashIn -= delta;
+        if (_phoneFlash is not null) _phoneFlash.LightEnergy = Mathf.MoveToward(_phoneFlash.LightEnergy, 0, (float)delta * 90);
+        if (_flashIn > 0) return;
+        _flashIn = Rng.RandfRange(1.5f, 5f);
+        if (_phoneFlash is null)
+        {
+            _phoneFlash = new OmniLight3D { Position = new Vector3(0.1f, Height * 0.85f, -0.45f), OmniRange = 3.5f, LightColor = new Color(0.95f, 0.97f, 1f), ShadowEnabled = false, LightVolumetricFogEnergy = 0 };
+            AddChild(_phoneFlash);
+        }
+        _phoneFlash.LightEnergy = 5;
     }
 
     private void Arrive()

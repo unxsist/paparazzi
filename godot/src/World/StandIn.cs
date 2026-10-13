@@ -35,6 +35,7 @@ public static class StandIn
                 Position = new Vector3(0, bodyH + headR * 1.75f, 0),
                 MaterialOverride = Kit.Material(hat),
             });
+        foreach (var g in root.GetChildren().OfType<GeometryInstance3D>()) g.Layers = Decals.CharacterLayer;
         return root;
     }
 }

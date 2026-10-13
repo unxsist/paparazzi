@@ -21,6 +21,7 @@ public partial class Boulevard : Node3D
     public readonly Dictionary<string, Vector3> Waypoints = new();
     public readonly List<OmniLight3D> Lamps = new();
     public readonly List<OmniLight3D> ShopLights = new();
+    public readonly List<ReflectionProbe> Probes = new();
     public readonly List<Node3D> TrafficLights = new();
     public Vector3 PlayerStart { get; } = new(-12, 0.15f, -17f);
     public Vector3 RivalStart { get; } = new(24, 0.15f, -17.5f);
@@ -54,6 +55,63 @@ public partial class Boulevard : Node3D
         BuildParkedCars();
         BuildWaypoints();
         BuildNavigation();
+        BuildReflections();
+        BuildAmbientFx();
+        Decals.Scatter(this, new RandomNumberGenerator { Seed = 88 });
+    }
+
+    /// <summary>Box-projected probes along the street so chrome, car paint, glass and wet asphalt reflect the right facades.</summary>
+    private void BuildReflections()
+    {
+        if (!Flash.Look.Quality.Reflections) return;
+        for (var x = MinX + Segment / 2; x < MaxX; x += Segment)
+        {
+            var probe = new ReflectionProbe
+            {
+                Name = $"Probe_{x:0}", Position = new Vector3(x, 6, 0), Size = new Vector3(Segment + 2, 24, (Frontage + 1) * 2),
+                OriginOffset = new Vector3(0, -4.5f, 0), BoxProjection = true, UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
+                Interior = false, EnableShadows = true, MaxDistance = 140, Intensity = 1, BlendDistance = 2,
+                AmbientMode = ReflectionProbe.AmbientModeEnum.Disabled,
+            };
+            Probes.Add(probe);
+            AddChild(probe);
+        }
+    }
+
+    /// <summary>Steam off the hot-dog cart.</summary>
+    private void BuildAmbientFx()
+    {
+        var puff = new GradientTexture2D
+        {
+            Width = 64, Height = 64, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(0.5f, 0f),
+            Gradient = new Gradient { Offsets = new[] { 0f, 1f }, Colors = new[] { new Color(1, 1, 1, 0.55f), new Color(1, 1, 1, 0) } },
+        };
+        var mat = new StandardMaterial3D
+        {
+            AlbedoTexture = puff, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles, VertexColorUseAsAlbedo = true,
+        };
+        var steam = new GpuParticles3D
+        {
+            Name = "HotdogSteam", Position = new Vector3(8, 1.25f, -17.2f), Amount = 24, Lifetime = 2.6, Preprocess = 3,
+            DrawPass1 = new QuadMesh { Size = new Vector2(0.45f, 0.45f), Material = mat },
+            ProcessMaterial = new ParticleProcessMaterial
+            {
+                EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box, EmissionBoxExtents = new Vector3(0.35f, 0.05f, 0.2f),
+                Direction = Vector3.Up, Spread = 12, InitialVelocityMin = 0.35f, InitialVelocityMax = 0.6f, Gravity = new Vector3(0.12f, 0.05f, 0),
+                ScaleMin = 0.6f, ScaleMax = 1.6f, Color = new Color(1, 1, 1, 0.5f),
+                ScaleCurve = new CurveTexture { Curve = CurveOf((0, 0.4f), (1, 1.6f)) },
+                ColorRamp = new GradientTexture1D { Gradient = new Gradient { Offsets = new[] { 0f, 0.2f, 1f }, Colors = new[] { new Color(1, 1, 1, 0), new Color(1, 1, 1, 0.45f), new Color(1, 1, 1, 0) } } },
+            },
+        };
+        AddChild(steam);
+    }
+
+    private static Curve CurveOf(params (float X, float Y)[] points)
+    {
+        var c = new Curve { MaxValue = 2 };
+        foreach (var (x, y) in points) c.AddPoint(new Vector2(x, y));
+        return c;
     }
 
     /// <summary>Bakes where people may walk: both sidewalks and the crosswalk, around every prop and building.</summary>

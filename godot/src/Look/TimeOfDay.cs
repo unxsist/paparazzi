@@ -38,12 +38,23 @@ public partial class TimeOfDay : Node
         new(16.5f, 36, -45, new Color(1.00f, 0.86f, 0.66f), 1.80f, new Color(0.30f, 0.52f, 0.90f), new Color(0.95f, 0.85f, 0.75f), new Color(0.85f, 0.78f, 0.75f), 0.70f, new Color(0.95f, 0.85f, 0.72f), 0.005f, 0.4f, 0.50f, 1.05f, 1.15f, 1.06f, new Color(0.22f, 0.15f, 0.15f), new Color(1.00f, 0.90f, 0.74f), 0),
         // The hero: golden hour. Warmth comes from the light, not a wash: thin haze, local colours kept,
         // deep warm-brown shadows against cream highlights (the concept's value range).
-        new(18.8f, 14, -84, new Color(1.00f, 0.72f, 0.44f), 3.10f, new Color(0.40f, 0.50f, 0.80f), new Color(0.96f, 0.66f, 0.46f), new Color(0.55f, 0.52f, 0.68f), 0.32f, new Color(1.00f, 0.80f, 0.62f), 0.0012f, 0.25f, 0.45f, 1.0f, 1.18f, 1.16f, new Color(0.17f, 0.11f, 0.09f), new Color(0.98f, 0.88f, 0.70f), 0.15f),
+        new(18.8f, 14, -84, new Color(1.00f, 0.72f, 0.44f), 3.10f, new Color(0.58f, 0.52f, 0.72f), new Color(1.00f, 0.70f, 0.50f), new Color(0.55f, 0.52f, 0.68f), 0.32f, new Color(1.00f, 0.80f, 0.62f), 0.0012f, 0.25f, 0.45f, 1.0f, 1.18f, 1.16f, new Color(0.17f, 0.11f, 0.09f), new Color(0.98f, 0.88f, 0.70f), 0.15f),
         new(19.9f, 4, -88, new Color(1.00f, 0.52f, 0.34f), 1.30f, new Color(0.25f, 0.28f, 0.58f), new Color(1.00f, 0.55f, 0.45f), new Color(0.55f, 0.48f, 0.68f), 0.45f, new Color(0.90f, 0.58f, 0.52f), 0.004f, 0.7f, 0.85f, 1.05f, 1.12f, 1.10f, new Color(0.17f, 0.11f, 0.16f), new Color(1.00f, 0.82f, 0.68f), 0.6f),
         // Blue hour: cool sky, warm windows and lamps.
         new(20.8f, 20, -100, new Color(0.55f, 0.62f, 1.00f), 0.25f, new Color(0.10f, 0.16f, 0.42f), new Color(0.42f, 0.38f, 0.72f), new Color(0.40f, 0.45f, 0.80f), 0.50f, new Color(0.30f, 0.32f, 0.62f), 0.010f, 0.2f, 0.95f, 1.05f, 1.18f, 1.05f, new Color(0.08f, 0.08f, 0.24f), new Color(1.00f, 0.86f, 0.70f), 1),
         new(24.0f, 38, -200, new Color(0.55f, 0.65f, 1.00f), 0.18f, new Color(0.03f, 0.05f, 0.14f), new Color(0.10f, 0.13f, 0.28f), new Color(0.30f, 0.34f, 0.62f), 0.45f, new Color(0.08f, 0.10f, 0.22f), 0.006f, 0.0f, 1.1f, 1.00f, 1.10f, 1.05f, new Color(0.05f, 0.06f, 0.16f), new Color(1.00f, 0.90f, 0.78f), 1),
     };
+
+    /// <summary>Volumetric fog density through the day: shafts at golden hour, glow around lamps at night.</summary>
+    private static readonly (float Hour, float Density)[] Volumetric =
+    {
+        // Thin: the camera looks down through 30 m of air, so a little goes a long way.
+        (0, 0.005f), (5.2f, 0.005f), (6.5f, 0.0035f), (9, 0.0012f), (13, 0.0006f), (16.5f, 0.0012f), (18.8f, 0.0024f), (19.9f, 0.003f), (20.8f, 0.0035f), (24, 0.005f),
+    };
+
+    /// <summary>Probes re-capture when the light has moved this much (game hours).</summary>
+    public IReadOnlyList<ReflectionProbe> Probes { get; set; } = Array.Empty<ReflectionProbe>();
+    private float _probeHour = -10;
 
     private GradientTexture1D _grade = null!;
     private Gradient _gradient = null!;
@@ -74,6 +85,25 @@ public partial class TimeOfDay : Node
         if (tm >= 0 && tm + 1 < OS.GetCmdlineUserArgs().Length)
             Env.TonemapMode = OS.GetCmdlineUserArgs()[tm + 1] switch { "aces" => Godot.Environment.ToneMapper.Aces, "filmic" => Godot.Environment.ToneMapper.Filmic, _ => Godot.Environment.ToneMapper.Agx };
         Env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
+        if (Quality.Reflections)
+        {
+            Env.SsrEnabled = true; Env.SsrMaxSteps = 72; Env.SsrFadeIn = 0.12f; Env.SsrFadeOut = 2.5f; Env.SsrDepthTolerance = 0.25f;
+        }
+        if (Quality.Volumetrics)
+        {
+            Env.VolumetricFogEnabled = true;
+            Env.VolumetricFogAnisotropy = 0.65f; Env.VolumetricFogLength = 90; Env.VolumetricFogDetailSpread = 2;
+            Env.VolumetricFogGIInject = 0f; Env.VolumetricFogAmbientInject = 0.04f;
+            Sun.LightVolumetricFogEnergy = 1.4f;
+            foreach (var l in Lamps) l.LightVolumetricFogEnergy = 1.6f;
+        }
+        if (Quality.BounceLight)
+        {
+            Env.SdfgiEnabled = true; Env.SdfgiCascades = 4; Env.SdfgiMinCellSize = 0.25f; Env.SdfgiUseOcclusion = true;
+            Env.SdfgiBounceFeedback = 0.4f; Env.SdfgiEnergy = 0.9f; Env.SdfgiReadSkyLight = true;
+            Env.SsilIntensity = 0.5f;
+        }
+        RenderingServer.GlobalShaderParameterSet("wet_level", 1f);
         _sky = Env.Sky?.SkyMaterial as ProceduralSkyMaterial;
         if (_sky is not null) { _sky.SunAngleMax = 8; _sky.SunCurve = 0.4f; }
         // Soft, long shadows: a sun with an angular size gives penumbras that widen with distance.
@@ -130,6 +160,21 @@ public partial class TimeOfDay : Node
         Env.TonemapExposure = k.Exposure * (_compat ? 0.8f : 1f);
         Env.AdjustmentSaturation = k.Saturation; Env.AdjustmentContrast = k.Contrast;
         foreach (var l in Lamps) l.LightEnergy = 4.5f * k.Lamps;
+        if (Quality.Volumetrics)
+        {
+            var vd = Volumetric[0].Density;
+            for (var i = 0; i < Volumetric.Length - 1; i++)
+                if (hour >= Volumetric[i].Hour && hour <= Volumetric[i + 1].Hour)
+                    vd = Mathf.Lerp(Volumetric[i].Density, Volumetric[i + 1].Density, (hour - Volumetric[i].Hour) / (Volumetric[i + 1].Hour - Volumetric[i].Hour));
+            Env.VolumetricFogDensity = vd;
+            Env.VolumetricFogAlbedo = k.Fog.Lerp(Colors.White, 0.65f);
+        }
+        if (Probes.Count > 0 && (force || Mathf.Abs(hour - _probeHour) > 0.35f))
+        {
+            _probeHour = hour;
+            // A once-probe re-renders whenever a property changes: nudge it.
+            foreach (var p in Probes) p.Intensity = p.Intensity > 0.999f ? 0.998f : 1f;
+        }
         RenderingServer.GlobalShaderParameterSet("neon_level", k.Lamps);
         RenderingServer.GlobalShaderParameterSet("window_level", Mathf.Clamp(k.Lamps * 1.2f, 0, 1));
         // The grade: shadows pushed toward the key's shadow colour, highlights toward its cream.

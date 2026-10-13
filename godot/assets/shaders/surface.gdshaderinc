@@ -29,11 +29,19 @@ uniform bool cutaway = true;
 uniform float sss = 0.0;
 uniform float clearcoat = 0.0;
 uniform float rim = 0.0;
+// Wetness: vertex A is dryness on non-foliage (1 dry, 0 soaked); asphalt also gets world-space puddles.
+uniform bool alpha_is_sway = false;
+uniform float wet_capable = 0.0;
+uniform float porosity = 0.5;
+uniform float puddle_amount = 0.0;
+uniform sampler2D puddle_noise : filter_linear_mipmap, repeat_enable;
+uniform float clearcoat_roughness = 0.08;
 uniform float lit = 1.0; // traffic-light lamps get their own material copy and switch this
 
 global uniform vec4 cut_params;
 global uniform float neon_level;
 global uniform float window_level;
+global uniform float wet_level;
 
 varying vec3 v_wpos;
 varying vec3 v_wnrm;
@@ -88,20 +96,41 @@ void fragment() {
 	base = mix(base, base * 1.18 + 0.04, wear * wear_strength);
 	base *= mix(1.0, ao, ao_albedo);
 
+	// Wet: darker, near-mirror smooth, flat in the middle of a puddle.
+	float wet = 0.0;
+	if (wet_capable > 0.0 && wet_level > 0.0) {
+		float baked = (has_masks && !alpha_is_sway) ? 1.0 - m.a : 0.0;
+		float puddle = 0.0;
+		if (puddle_amount > 0.0 && n.y > 0.85) {
+			// Large organic puddles, clustered: a fine shape mask inside a coarse "this area is wet" mask.
+			float pn = texture(puddle_noise, v_wpos.xz / 23.0).r;
+			float area = texture(puddle_noise, v_wpos.zx / 140.0 + vec2(0.37, 0.71)).r;
+			float thr = mix(0.8, 0.55, puddle_amount);
+			puddle = smoothstep(thr, thr + 0.04, pn) * smoothstep(0.45, 0.62, area);
+		}
+		wet = clamp(max(baked, puddle), 0.0, 1.0) * wet_capable * wet_level;
+	}
+	base *= mix(1.0, 1.0 - 0.55 * porosity, wet);
+
 	ALBEDO = base;
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.2;
-	ROUGHNESS = clamp(roughness + grime * 0.12 - wear * 0.1, 0.03, 1.0);
-	METALLIC = metallic;
-	SPECULAR = specular;
+	ROUGHNESS = mix(clamp(roughness + grime * 0.12 - wear * 0.1, 0.03, 1.0), 0.03, smoothstep(0.0, 0.6, wet));
+	// Seen from high above, real water reflects only a few percent; puddle cores get an art-directed
+	// mirror so the street's reflections read from the game camera, as in the concept.
+	float core = smoothstep(0.55, 0.95, wet);
+	METALLIC = mix(metallic, 0.45, core);
+	ALBEDO = mix(ALBEDO, vec3(0.32, 0.31, 0.3) * dot(ALBEDO, vec3(0.333)) * 2.0, core * 0.6);
+	SPECULAR = mix(specular, 0.8, wet);
 
-	if (use_detail_normal) {
+	if (use_detail_normal && wet < 0.75) {
 		vec3 tx = texture(detail_normal, p.zy).xyz * 2.0 - 1.0;
 		vec3 ty = texture(detail_normal, p.xz).xyz * 2.0 - 1.0;
 		vec3 tz = texture(detail_normal, p.xy).xyz * 2.0 - 1.0;
-		tx.xy *= detail_normal_strength;
-		ty.xy *= detail_normal_strength;
-		tz.xy *= detail_normal_strength;
+		float ns = detail_normal_strength * (1.0 - wet);
+		tx.xy *= ns;
+		ty.xy *= ns;
+		tz.xy *= ns;
 		// Whiteout triplanar blend (after Ben Golus).
 		tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
 		ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
@@ -119,7 +148,7 @@ void fragment() {
 	}
 	if (clearcoat > 0.0) {
 		CLEARCOAT = clearcoat;
-		CLEARCOAT_ROUGHNESS = 0.08;
+		CLEARCOAT_ROUGHNESS = clearcoat_roughness;
 	}
 	if (rim > 0.0) {
 		RIM = rim;

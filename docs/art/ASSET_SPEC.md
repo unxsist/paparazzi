@@ -25,6 +25,17 @@ Surfaces Godot understands: `stucco`, `concrete`, `asphalt`, `tile`, `terrazzo`,
 `plastic`, `wood`, `fabric`, `cloth`, `leather`, `foliage`, `bark`, `soil`, `skin`, `hair`, `eye`,
 `neon` (emissive), `window` (lit window, emissive at night), `paint` (road markings).
 
+Reflective surfaces (v3, 2026-10-13). Godot gives these screen-space and probe reflections, so make
+them where the concept shines: `chrome_*` (mirror metal: bumpers, grilles, trims, door handles,
+lamp details), `gold_*` and `brass_*` (polished, door frames, plaques, railings), `mirror`,
+`marble_*` (polished stone bases, lobby floors), `glaze_*` (glossy glazed tiles), `lacquer_*`
+(gloss-painted doors, shutters, trim), `carpaint_*` (clearcoat). Glass:
+- `glass_shop`: shopfront panes as separate thin meshes in front of the interior. Godot renders them
+  see-through with a fresnel reflection, so the interior behind must be modelled and lit-looking.
+- `glass_window`: upper-floor panes, reflective, a hint of interior (curtains, a lamp) behind.
+- `glass_car`: car windows, tinted, reflective; model a simple interior (seats, wheel, dash).
+- `window_*` stays the opaque lit-at-night pane for distant or back windows.
+
 The material's base colour, roughness and metallic carry over. Emission strength for `neon` and
 `window` is driven by the time of day in Godot. A base-colour texture is allowed for hero details
 (signage, star plaques, posters); keep it under 1024 px and name it in the material.
@@ -35,7 +46,10 @@ Bake into the colour attribute and export it (glTF "Use Vertex Color: Active"):
 - R: ambient occlusion, 1 = open, 0 = fully occluded (crevices, under ledges, ground contact).
 - G: edge wear / convexity, 1 = worn convex edge (catches a highlight), 0 = flat.
 - B: grime, 1 = dirty (wall bases, under window sills, drip streaks, kerb gutters).
-- A: wind sway weight for foliage (0 at the trunk, 1 at leaf tips), 1 elsewhere is fine.
+- A: on foliage, wind sway weight (0 at the trunk, 1 at leaf tips). On everything else, dryness:
+  1 dry, 0 soaked. Bake damp gutters along the kerb (about 0.4 m of road), puddle hollows in
+  patches and dips, wet rings around tree pits and planters, drip zones under AC units and awnings.
+  Godot turns low A into dark, glossy, reflective wet surface and adds scattered puddles on asphalt.
 Large flat faces need enough vertices for the bake to read (subdivide or add edge loops where
 grime and AO gradients must show). If an asset has no colour attribute Godot treats it as white.
 
@@ -125,5 +139,24 @@ Props for hands: `camera_dslr`, `phone`, `coffee_cup`, `shopping_bags`, `star_ma
 
 ## Budgets (triangles)
 
-Hero character 25k, crowd character 10k, building 25k, road or sidewalk piece 10k, prop 3k,
-vehicle 12k. High-end PC first; LODs come later.
+v3 (2026-10-13), raised for the detail pass: hero character 40k, crowd character 15k, building
+80k, road or sidewalk piece 25k, prop 8k, vehicle 30k. High-end PC first; Godot generates LODs.
+
+## Decals (v3)
+
+RGBA PNGs in `godot/assets/decals/`, 512 or 1024 px, soft alpha edges, optional `<name>_normal.png`.
+Godot projects them onto the street, sidewalks and walls: `decal_oil_1`..`3`, `decal_crack_1`..`3`,
+`decal_gum`, `decal_petals` (fallen magenta bougainvillea), `decal_leaves`, `decal_flyer_1`..`2`,
+`decal_tyre_marks`, `decal_drain_stain`, `decal_puddle` (alpha = water extent), `decal_poster_1`..`4`
+(parody movie and concert posters: "Steelman 4: Retirement Plan", "Aria Vale: Glitter World Tour",
+no real brands or people), `decal_graffiti_1`..`2` (playful tags, nothing offensive).
+
+## Detail pass additions (v3)
+
+Props: `bollard`, `bike_rack` (with two bikes), `scooter_parked`, `sandwich_board`, `flower_stand`
+(a florist's cart), `planter_bird_of_paradise`, `potted_palm`, `palm_skinny` (tall thin Washingtonia,
+20 m, the LA classic), `jacaranda` (purple flowering tree, 7 m), `mailbox`, `phone_booth` (retro),
+`atm`, `cafe_umbrella`, `patio_heater`, `street_sign` (Sunset Bay Blvd), `newsstand_kiosk`,
+`fire_escape_4f` (for apartments), `wall_sconce`, `awning_scalloped_4m`.
+Backdrop: `backdrop_hills`, a ring of low hills and a distant skyline about 400 m out, with a
+parody "SUNSET BAY" sign in big white letters on the hills; seen down the street in the viewfinder.

@@ -57,6 +57,8 @@ public static class Kit
             var inst = scene.Instantiate<Node3D>();
             inst.Name = name;
             Surfaces.Apply(inst, character);
+            // Characters live on visual layer 2 so street decals never land on them.
+            if (character) foreach (var g in inst.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>()) g.Layers = Decals.CharacterLayer;
             return inst;
         }
         var root = new Node3D { Name = name };
