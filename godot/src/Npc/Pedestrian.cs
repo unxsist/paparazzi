@@ -48,7 +48,7 @@ public partial class Pedestrian : CharacterBody3D
         var node = model is not null ? Kit.Instance(model, Vector3.One, character: true) : StandIn.Character(Height, Def.Body, "skin_tan", Def.Hat);
         AddChild(node);
         _anim = node.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
-        if (_anim is not null) { _anim.SpeedScale = Rng.RandfRange(0.9f, 1.1f); }
+
         _face = Face.Find(node);
         _walker = new Walker(this, 0.3f, (float)Def.Speed * 1.5f, priority: 0.4f);
         if (Def.Behaviour == "dogwalk")
@@ -144,7 +144,7 @@ public partial class Pedestrian : CharacterBody3D
             var real = new Vector2(GetRealVelocity().X, GetRealVelocity().Z).Length();
             _stuck = real < 0.25f ? _stuck + delta : 0;
             if (_stuck > 1.5 && _state is State.Walk or State.ToCrossing) { _stuck = 0; PickGoal(); }
-            Play(Def.Behaviour switch { "jog" => "jog", "dogwalk" => "walk_dog", _ => "walk" });
+            _playing = Anim.Move(_anim, new Vector2(Velocity.X, Velocity.Z).Length(), _playing, Def.Behaviour == "dogwalk" ? "walk_dog" : "walk");
         }
         if (_dog is not null) _dog.Position = _dog.Position.Lerp(new Vector3(0.55f, 0, 1.1f), 0.1f);
     }

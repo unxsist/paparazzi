@@ -22,13 +22,34 @@ public static class Anim
         return player.HasAnimation("idle") ? "idle" : null;
     }
 
-    /// <summary>Play with a blend; returns the name actually playing.</summary>
+    /// <summary>Play with a blend at normal speed; returns the name actually playing.</summary>
     public static string Play(AnimationPlayer? player, string name, string current, double blend = 0.2)
     {
         if (player is null) return current;
         var resolved = Resolve(player, name);
-        if (resolved is null || resolved == current) return current;
+        if (resolved is null) return current;
+        player.SpeedScale = 1;
+        if (resolved == current) return current;
         player.Play(resolved, blend);
+        return resolved;
+    }
+
+    /// <summary>
+    /// Locomotion matched to ground speed (the v2 clips: walk about 1.3 m/s, jog 2.9, run 4.9), so feet
+    /// do not slide. Returns the clip playing.
+    /// </summary>
+    public static string Move(AnimationPlayer? player, float speed, string current, string walk = "walk")
+    {
+        if (player is null) return current;
+        string clip; float natural;
+        if (speed < 0.15f) { clip = "idle"; natural = 0; }
+        else if (speed < 2.2f) { clip = walk; natural = 1.3f; }
+        else if (speed < 3.9f) { clip = "jog"; natural = 2.9f; }
+        else { clip = "run"; natural = 4.9f; }
+        var resolved = Resolve(player, clip);
+        if (resolved is null) return current;
+        if (resolved != current) player.Play(resolved, 0.2);
+        player.SpeedScale = natural > 0 ? Mathf.Clamp(speed / natural, 0.55f, 1.7f) : 1f;
         return resolved;
     }
 }

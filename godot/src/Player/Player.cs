@@ -9,8 +9,8 @@ public partial class Player : CharacterBody3D
 {
     public static Player? Instance { get; private set; }
 
-    [Export] public float WalkSpeed = 2.8f;
-    [Export] public float SprintSpeed = 5.2f;
+    [Export] public float WalkSpeed = 1.9f;
+    [Export] public float SprintSpeed = 4.7f;
     [Export] public float BikeMaxSpeed = 9.5f;
     [Export] public float BikeAccel = 4.5f;
     [Export] public float BikeBrake = 9f;
@@ -96,7 +96,8 @@ public partial class Player : CharacterBody3D
                 var wanted = Mathf.Atan2(-wish.X, -wish.Z);
                 Rotation = new Vector3(0, Mathf.LerpAngle(current, wanted, 1 - Mathf.Exp(-14 * dt)), 0);
             }
-            Play(wish.LengthSquared() > 0.001f ? (speed > WalkSpeed + 0.1f ? "run" : "walk") : Aiming ? "aim_camera" : "idle");
+            if (wish.LengthSquared() > 0.001f) _playing = Anim.Move(_anim, speed * Mathf.Min(1, wish.Length()), _playing);
+            else Play(Aiming ? "aim_camera" : "idle");
         }
         Velocity = velocity;
         MoveAndSlide();

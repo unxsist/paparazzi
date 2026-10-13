@@ -91,7 +91,8 @@ public partial class Bodyguard : CharacterBody3D
         else { velocity.X = 0; velocity.Z = 0; _walker.Stop(); FaceToward(face, dt, 6); }
         Velocity = velocity;
         MoveAndSlide();
-        Play(moving ? (velocity.Length() > Speed + 0.1f ? "run" : "walk") : "idle");
+        if (moving) _playing = Anim.Move(_anim, new Vector2(velocity.X, velocity.Z).Length(), _playing);
+        else Play("idle");
     }
 
     private void FaceToward(Vector3 target, float dt, float rate)

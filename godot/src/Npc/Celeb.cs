@@ -165,7 +165,8 @@ public partial class Celeb : CharacterBody3D
         }
         Velocity = velocity;
         MoveAndSlide();
-        Play(moving ? Def.WalkAnimation : Current is not null ? Game.Instance.Content.Moments[Current.MomentId].Animation : "idle");
+        if (moving) _playing = Anim.Move(_anim, new Vector2(Velocity.X, Velocity.Z).Length(), _playing, Def.WalkAnimation);
+        else Play(Current is not null ? Game.Instance.Content.Moments[Current.MomentId].Animation : "idle");
     }
 
     private void NextStep()
@@ -226,7 +227,7 @@ public partial class Celeb : CharacterBody3D
                     Velocity = new Vector3(d.X, IsOnFloor() ? 0 : Velocity.Y - 9.8f * dt, d.Z);
                     if (d.LengthSquared() > 0.01f) FaceToward(GlobalPosition + d, dt, 10);
                     MoveAndSlide();
-                    Play(Def.WalkAnimation);
+                    _playing = Anim.Move(_anim, WalkSpeed, _playing, Def.WalkAnimation);
                     return true;
                 }
                 SetInCar(true);

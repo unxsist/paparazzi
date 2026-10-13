@@ -37,7 +37,7 @@ public partial class RivalPap : CharacterBody3D
         var model = name is not null ? Kit.Instance(name, Vector3.One, character: true) : StandIn.Character(Height, "khaki", "skin_tan", "dark_metal");
         AddChild(model);
         _anim = model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
-        Kit.AttachToBone(model, "camera_hold", "camera_dslr");
+        Kit.AttachToBone(model, "camera_hold", Kit.Exists("camera_telephoto") ? "camera_telephoto" : "camera_dslr");
         _flash = new OmniLight3D { LightEnergy = 0, OmniRange = 8, Position = new Vector3(0, Height * 0.9f, -0.4f), LightColor = new Color(1, 0.97f, 0.9f) };
         AddChild(_flash);
         _say = DevLabels.Make("", Height + 0.45f, new Color("#ffd166"), 48);
@@ -121,7 +121,8 @@ public partial class RivalPap : CharacterBody3D
         }
         Velocity = velocity;
         MoveAndSlide();
-        Play(moving ? "walk" : _target is not null ? "aim_camera" : "idle");
+        if (moving) _playing = Anim.Move(_anim, new Vector2(velocity.X, velocity.Z).Length(), _playing);
+        else Play(_target is not null ? "aim_camera" : "idle");
     }
 
     private void FaceToward(Vector3 target, float dt, float rate)
