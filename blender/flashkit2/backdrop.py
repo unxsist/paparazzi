@@ -27,7 +27,10 @@ def hill_h(theta, rr):
     u = Vector((math.cos(theta) * 3.0, math.sin(theta) * 3.0, 0.0))
     base = 34 + 22 * noise.noise(u * 0.9 + Vector((1.3, 0, 0))) + 12 * noise.noise(u * 2.4 + Vector((0, 4.1, 0)))
     base += 6 * noise.noise(u * 6.0 + Vector((2.2, 1.1, 0.4)))
-    base += 34 * math.exp(-_ang(theta, SIGN_AZ) ** 2 / 0.12)
+    # ridged crags so the skyline reads as hills, not a slab: sharp crests, soft saddles
+    base += 9 * (1.0 - abs(noise.noise(u * 4.5 + Vector((0.7, 3.3, 1.9))))) ** 2
+    base += 3 * abs(noise.noise(u * 14.0 + Vector((5.1, 0.2, 2.6))))
+    base += 52 * math.exp(-_ang(theta, SIGN_AZ) ** 2 / 0.1)      # the peak the sign sits on
     base += 16 * math.exp(-_ang(theta, math.pi) ** 2 / 0.3)
     t = min(1.0, max(0.0, (rr - R_IN) / (R_OUT - R_IN)))
     # concave foothills rising to the crest at about 70 % of the depth, then a gentle back slope
@@ -40,7 +43,7 @@ def backdrop_hills(b):
     b.meta["bake"] = dict(ao_dist=25.0, samples=16, ground=False, drip=False)
     r = rng("backdrop")
     bm = b.bm
-    nt, nr = 256, 16
+    nt, nr = 512, 24
     rows = []
     for j in range(nr + 1):
         rr = R_IN - 20 + (R_OUT + 40 - (R_IN - 20)) * j / nr
@@ -118,20 +121,21 @@ def backdrop_hills(b):
         hgt = r.uniform(14, 24)
         b.cyl(0.35, hgt, (x, y, z - 0.5), "bark_grey", n=4, bevel=0)
         b.blob((x, y, z + hgt), 2.4, "foliage_palmdark", seed=f"bp{k}", subdiv=0, amp=0.5, scale=(1.4, 1.4, 0.6))
-    # the sign: SUNSET BAY in big white letters on struts, set into the slope below the crest
-    rr = R_IN + 0.42 * (R_OUT - R_IN)
+    # the sign: SUNSET BAY in big white letters on struts, high on the slope below the crest so it
+    # clears the median palms seen down the boulevard
+    rr = R_IN + 0.5 * (R_OUT - R_IN)
     th = SIGN_AZ
     gz = hill_h(th, rr)
     sx, sy = math.cos(th) * rr, math.sin(th) * rr
     face_rot = th + math.pi / 2          # the frame's +Y points back at the boulevard
     with b.at((sx, sy, gz + 2.0), rz=face_rot):
         with b.at((0, 0, 0), rx=-0.25):
-            F.text(b, "SUNSET BAY", 17.0, 1.0, "paint_white", at=(0.0, 0.0, 8.5), font=F.FONT_SANS, spacing=1.2)
-            for k in range(24):
-                x = -82 + k * 7.2
-                b.box((0.5, 0.5, 10.0), (x, -0.9, 4.0), "metal_galvdark", bevel=0)
+            F.text(b, "SUNSET BAY", 20.0, 1.2, "paint_white", at=(0.0, 0.0, 10.0), font=F.FONT_SANS, spacing=1.2)
+            for k in range(26):
+                x = -96 + k * 7.6
+                b.box((0.6, 0.6, 12.0), (x, -1.0, 5.0), "metal_galvdark", bevel=0)
         # a scrubby ledge under the letters
-        b.box((180.0, 6.0, 3.0), (0.0, 1.0, -1.0), "foliage_chaparral", bevel=0)
+        b.box((210.0, 7.0, 3.0), (0.0, 1.0, -1.0), "foliage_chaparral", bevel=0)
 
 
 GENERATORS = {
