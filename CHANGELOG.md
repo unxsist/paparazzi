@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-10-13 (3)
+
+- Faces, second pass (the cast looked creepy): the eyes now sit in the face, wrapped by one lid
+  shell with an almond opening and a strong upper lid, so there is no socket rim and no goggles;
+  every character mesh shades with the normals of the shape it was sculpted from, so cheeks show
+  no facets and lenses no shards; softer wrinkles, eye bags and cheekbones; thin flat brows;
+  wider grown-up mouths; Dirk's face is leaner with a tapering square jaw; Vic's nose is smaller
+  and his eyes bigger.
+- Stubble and blush are soft tints in the vertex colours that fade into the skin (Vic's five
+  o'clock shadow was a grey patch).
+- Sunglasses: dark glossy curved lenses (their own mesh island), rounded sturdy frames, placed
+  clear of the face; a lens material in the game that keeps a soft sheen instead of mirroring the
+  sky white. The cat-eye tourist's white frames are red.
+- Kiki's long hair is sculpted into broad locks that flow from a side part and wave together,
+  with a swept fringe, instead of thin noodles. The bodyguard's beard is neatly trimmed.
+- The fine black speckle on every lit surface in the VM's check-in captures is the software
+  Vulkan driver (lavapipe) here, not the game: the same shot in the Compatibility renderer is
+  clean. Harness: `--nofx` switches effects off for A/B captures, `--front m` puts Lou ahead of
+  the `--aim` subject for front portraits.
+- `blender/head_preview.py`: a character's head alone in portrait light in about a minute.
+
 ## 2026-10-13 (2)
 
 - Street mirror: a second camera mirrored in the road plane renders the scene from below every

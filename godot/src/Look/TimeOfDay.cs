@@ -106,6 +106,24 @@ public partial class TimeOfDay : Node
             Env.SdfgiBounceFeedback = 0.4f; Env.SdfgiEnergy = 0.9f; Env.SdfgiReadSkyLight = true;
             Env.SsilIntensity = 0.5f;
         }
+        // harness: --nofx ssr,ssao,ssil,vol,soft,glow,sdfgi switches screen effects off (for A/B captures)
+        var nf = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--nofx");
+        if (nf >= 0 && nf + 1 < OS.GetCmdlineUserArgs().Length)
+            foreach (var fx in OS.GetCmdlineUserArgs()[nf + 1].Split(','))
+                switch (fx)
+                {
+                    case "ssr": Env.SsrEnabled = false; break;
+                    case "ssao": Env.SsaoEnabled = false; break;
+                    case "ssil": Env.SsilEnabled = false; break;
+                    case "vol": Env.VolumetricFogEnabled = false; break;
+                    case "glow": Env.GlowEnabled = false; break;
+                    case "sdfgi": Env.SdfgiEnabled = false; break;
+                    case "soft": Sun.LightAngularDistance = 0; Sun.ShadowBlur = 0; break;
+                    case "sunshadow": Sun.ShadowEnabled = false; break;
+                    case "skyrefl": Env.ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled; break;
+                    case "probes": foreach (var p in Probes) p.Visible = false; break;
+                    case "skyhq": if (Env.Sky is { } sky) sky.ProcessMode = Sky.ProcessModeEnum.Quality; break;
+                }
         RenderingServer.GlobalShaderParameterSet("wet_level", 1f);
         _sky = Env.Sky?.SkyMaterial as ProceduralSkyMaterial;
         if (_sky is not null) { _sky.SunAngleMax = 8; _sky.SunCurve = 0.4f; }

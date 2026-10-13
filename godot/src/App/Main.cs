@@ -13,7 +13,7 @@ namespace Flash.App;
 ///   --shot path.png   save the main viewport after --frames N (default 10) and quit
 ///   --aim celeb_id    raise the viewfinder at that celebrity before the capture
 ///   --snap            take a photo first (prints its score) and save the photo as path.photo.png
-///   --lens mm         focal length for --aim
+///   --lens mm         focal length for --aim;  --front m  Lou that far ahead of the --aim subject
 ///   --time HH:MM      start the clock there
 ///   --aimat x,y,z  raise the viewfinder at a point;  --yaw deg  roaming camera yaw;  --at x,z  Lou's start position
 ///   --flash           flash on for --snap;  --mount  Lou starts on the bike;  --zoom 0..1  roaming camera zoom;  --review  open the album before the capture
@@ -44,6 +44,7 @@ public partial class Main : Node3D
     private Viewfinder _viewfinder = null!;
     private RivalPap? _rival;
     private bool _head; // harness: --aim frames the face, not the body
+    private float _front; // harness: --front m puts Lou that far ahead of the --aim subject (portraits from the front)
 
     public override void _Ready()
     {
@@ -61,6 +62,7 @@ public partial class Main : Node3D
                     break;
                 case "--snap": _snap = true; break;
                 case "--head": _head = true; break;
+                case "--front" when i + 1 < args.Length: _front = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--flash": _flash = true; break;
                 case "--mount": _mount = true; break;
                 case "--review": _review = true; break;
@@ -137,6 +139,7 @@ public partial class Main : Node3D
         if (_viewfinder.Active) ShotBuilder.Track(_viewfinder.Camera, Celeb.All);
         if (_shotPath is null || _done) return;
         _frame++;
+        if (_frame == 2) NoFx();
         if (_aimAt is { } point && _frame == Math.Max(2, _shotFrames / 2))
         {
             if (_lens > 0) _viewfinder.SetLens(_lens);
@@ -151,6 +154,16 @@ public partial class Main : Node3D
                 : _aim == "vic" && _rival is not null ? _rival.GlobalPosition + Vector3.Up * (_head ? 1.5f : 1.0f) : null;
             if (at is { } p)
             {
+                CharacterBody3D? body = target is not null ? target : _aim == "vic" ? _rival : null;
+                if (first && _front > 0 && body is not null)
+                {
+                    // ahead of the subject along its walk (or toward Lou when it stands still)
+                    var v = body.Velocity with { Y = 0 };
+                    var dir = v.Length() > 0.2f ? v.Normalized() : (_player.GlobalPosition - body.GlobalPosition) with { Y = 0 };
+                    var to = body.GlobalPosition + dir.Normalized() * _front;
+                    _player.GlobalPosition = to with { Y = _player.GlobalPosition.Y };
+                    _rig.GlobalPosition = _player.GlobalPosition;
+                }
                 if (first && _lens > 0) _viewfinder.SetLens(_lens);
                 if (first && _flash) _viewfinder.SetFlash(true);
                 _viewfinder.ForceAim(p);
@@ -158,6 +171,20 @@ public partial class Main : Node3D
             else if (first) GD.PushWarning($"--aim: no celeb '{_aim}'");
         }
         if (_frame >= _shotFrames) { _done = true; _ = FinishAsync(); }
+    }
+
+    /// <summary>Harness: --nofx pshadow,msaa,dof switches light shadows, MSAA or the viewfinder's depth of field off (A/B captures; TimeOfDay handles the rest).</summary>
+    private void NoFx()
+    {
+        var args = OS.GetCmdlineUserArgs();
+        var i = Array.IndexOf(args, "--nofx");
+        if (i < 0 || i + 1 >= args.Length) return;
+        var fx = args[i + 1].Split(',');
+        if (fx.Contains("pshadow"))
+            foreach (var l in GetTree().Root.FindChildren("*", "Light3D", true, false).OfType<Light3D>())
+                if (l is not DirectionalLight3D) l.ShadowEnabled = false;
+        if (fx.Contains("msaa")) GetViewport().Msaa3D = Viewport.Msaa.Disabled;
+        if (fx.Contains("dof")) _viewfinder.NoDof = true;
     }
 
     private async Task FinishAsync()

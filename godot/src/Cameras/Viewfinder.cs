@@ -43,6 +43,8 @@ public partial class Viewfinder : Node3D
 
     private readonly FastNoiseLite _noise = new() { NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Frequency = 1f };
     private CameraAttributesPractical _attrs = null!;
+    /// <summary>Harness (--nofx dof): no depth of field.</summary>
+    public bool NoDof { get; set; }
     private OmniLight3D _flashLight = null!;
     private float _afTarget;
     private double _manualUntil;
@@ -114,6 +116,7 @@ public partial class Viewfinder : Node3D
         // Past the hyperfocal distance everything to infinity is sharp: the hills too.
         _attrs.DofBlurFarEnabled = FocusDistance + dof < 150;
         _attrs.DofBlurNearDistance = Mathf.Max(0.2f, FocusDistance - dof); _attrs.DofBlurNearTransition = dof * 0.8f;
+        if (NoDof) { _attrs.DofBlurFarEnabled = false; _attrs.DofBlurNearEnabled = false; }
 
         // Handheld shake grows with focal length, with moving, with cheap lenses.
         var moving = Player.Velocity.Length() > 0.2f;
