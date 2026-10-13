@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-10-13
+
+- Fidelity: quality presets (ultra: SDFGI bounce light; high: SSR, box-projected reflection probes
+  that follow the light, volumetric haze and sun shafts; low: the Compatibility renderer here).
+  Damp glossy asphalt, see-through reflective shop and car glass, mirror chrome, gold, brass,
+  marble, glaze, lacquer, metallic clearcoat paint. Decals, cart steam, tourists' phone flashes.
+  The boulevard continues visually to 184 m each way.
+- v3 environment detail pass: furnished shop interiors, dressed facades (balconies, fire escape,
+  sconces, plaques, posters), chrome-trimmed cars with interiors, 19 new props, jacarandas and
+  skinny Washingtonia palms, hills backdrop with the SUNSET BAY sign, 20 decals, baked wetness.
+- v2 cast: six heroes, 30 crowd variants, a dog; 57-bone rig, animated faces, speed-matched walk,
+  jog and run. Photos are measured on the captured frame; a blocked shot says who blocked it.
+
 ## 2026-10-12
 
 - Milestone 1 scaffold playable in captures: Boulevard test block from the kit (stand-ins where
