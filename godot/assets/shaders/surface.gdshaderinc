@@ -24,6 +24,9 @@ uniform float wear_strength = 0.25;
 uniform vec3 grime_tint : source_color = vec3(0.55, 0.45, 0.36);
 uniform float grime_strength = 0.5;
 uniform float base_grime = 0.0;
+// Character skin: B is a soft tint amount and A picks it (1 grime_tint, a five o'clock shadow; 0 blush_tint).
+uniform bool tint_by_alpha = false;
+uniform vec3 blush_tint : source_color = vec3(1.0, 0.70, 0.68);
 uniform int emission_mode = 0;
 uniform float emission_energy = 1.0;
 uniform bool cutaway = true;
@@ -114,7 +117,8 @@ void fragment() {
 	float wall = 1.0 - abs(n.y);
 	float hgrime = wall * base_grime * (1.0 - smoothstep(0.0, 1.6, v_wpos.y));
 	float grime = clamp(m.b + hgrime, 0.0, 1.0) * clamp(0.55 + 0.7 * (1.0 - detail_lum), 0.0, 1.25);
-	base = mix(base, base * grime_tint, clamp(grime * grime_strength, 0.0, 1.0));
+	vec3 gtint = tint_by_alpha ? mix(blush_tint, grime_tint, m.a) : grime_tint;
+	base = mix(base, base * gtint, clamp(grime * grime_strength, 0.0, 1.0));
 	base = mix(base, base * 1.18 + 0.04, wear * wear_strength);
 	base *= mix(1.0, ao, ao_albedo);
 

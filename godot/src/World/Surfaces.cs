@@ -13,6 +13,10 @@ public static class Surfaces
     private static readonly Shader FarShader = GD.Load<Shader>("res://assets/shaders/surface_far.gdshader");
     private static readonly Shader GlassShader = GD.Load<Shader>("res://assets/shaders/glass.gdshader");
     private static readonly Dictionary<string, ShaderMaterial> Cache = new();
+    // harness: --nofx sss (A/B captures)
+    private static readonly string[] NoFx = OS.GetCmdlineUserArgs() is var a && Array.IndexOf(a, "--nofx") is var i && i >= 0
+        && i + 1 < a.Length ? a[i + 1].Split(',') : Array.Empty<string>();
+    private static readonly bool NoSss = NoFx.Contains("sss");
     // (the glass shader is a ShaderMaterial too, so the cache type stays)
     private static readonly Dictionary<string, (Texture2D Tex, Vector3 Mean)?> Textures = new();
 
@@ -21,7 +25,12 @@ public static class Surfaces
         float Wear = 0.25f, float Grime = 0.5f, float BaseGrime = 0, int Emission = 0, float EmissionEnergy = 1,
         float? Roughness = null, float? Metallic = null, float Specular = 0.5f, float Sss = 0, float Clearcoat = 0, float Rim = 0,
         bool DoubleSided = false, float AoAlbedo = 0.35f,
-        float Wet = 0, float Porosity = 0.5f, float Puddles = 0, float ClearcoatRoughness = 0.08f, float Planar = 0);
+        float Wet = 0, float Porosity = 0.5f, float Puddles = 0, float ClearcoatRoughness = 0.08f, float Planar = 0,
+        Color? GrimeTint = null, bool TintByAlpha = false);
+
+    // Character skin tints from the vertex colours (blender/flashchars2/character.py skin_tints): a cool
+    // five o'clock shadow and a warm blush; the same colours as the Blender previews.
+    private static readonly Color Stubble = new(0.46f, 0.49f, 0.62f);
 
     private static readonly Dictionary<string, Recipe> Recipes = new()
     {
@@ -53,7 +62,10 @@ public static class Surfaces
         ["foliage"] = new(Wear: 0, Grime: 0.1f, Roughness: 0.5f, Specular: 0.45f, DoubleSided: true, Sss: 0.3f, AoAlbedo: 0.5f),
         ["bark"] = new(Wear: 0.2f, Grime: 0.3f, Roughness: 0.85f),
         ["soil"] = new(Wear: 0, Grime: 0.2f, Roughness: 0.95f),
-        ["skin"] = new(Wear: 0, Grime: 0, Sss: 0.22f, Rim: 0.08f, AoAlbedo: 0.45f),
+        // grime 1/0.55: the shader scales B by 0.55 when there is no detail texture, so B is the tint amount
+        ["skin"] = new(Wear: 0, Grime: 1.8f, Sss: 0.22f, Rim: 0.08f, AoAlbedo: 0.45f, GrimeTint: Stubble, TintByAlpha: true),
+        // sunglasses lenses: glossy and dark, a soft sheen instead of a white mirror of the sky
+        ["lens"] = new(Wear: 0, Grime: 0, Roughness: 0.12f, Specular: 0.35f, AoAlbedo: 0f),
         ["hair"] = new(Wear: 0.15f, Grime: 0, Rim: 0.08f),
         ["eye"] = new(Wear: 0, Grime: 0, Specular: 0.45f, AoAlbedo: 0.15f),
         ["neon"] = new(Wear: 0, Grime: 0, Emission: 1, EmissionEnergy: 1.2f, Roughness: 0.3f),
@@ -72,6 +84,7 @@ public static class Surfaces
     public static Material For(Material? source, string name, bool character, bool hasMasks, bool far = false)
     {
         var key = $"{name}|{character}|{hasMasks}|{far}";
+        if (character && NoFx.Contains("plainchar")) return new StandardMaterial3D { AlbedoColor = (source as BaseMaterial3D)?.AlbedoColor ?? Colors.White, Roughness = 0.5f };
         if (Cache.TryGetValue(key, out var cached)) return cached;
         var lower = name.ToLowerInvariant();
         string surface;
@@ -80,7 +93,7 @@ public static class Surfaces
             var k = lower[4..];
             surface = Legacy.TryGetValue(k, out var s) ? s : k.StartsWith("skin") ? "skin" : k.StartsWith("hair") ? "hair" : k.StartsWith("shirt") || k.StartsWith("dress") || k.StartsWith("suit") || k.StartsWith("vest") || k.StartsWith("cap") ? "cloth" : "stucco";
         }
-        else surface = lower.Split('_')[0];
+        else surface = lower.StartsWith("plastic_lens") ? "lens" : lower.Split('_')[0];
         var std = source as BaseMaterial3D;
         if (surface == "glass" && (lower.StartsWith("glass_shop") || lower.StartsWith("glass_window") || lower.StartsWith("glass_car")))
         {
@@ -116,13 +129,15 @@ public static class Surfaces
         m.SetShaderParameter("ao_albedo", recipe.AoAlbedo);
         m.SetShaderParameter("wear_strength", recipe.Wear);
         m.SetShaderParameter("grime_strength", recipe.Grime);
+        if (recipe.GrimeTint is { } gt) m.SetShaderParameter("grime_tint", gt);
+        m.SetShaderParameter("tint_by_alpha", recipe.TintByAlpha && character);
         m.SetShaderParameter("base_grime", character ? 0f : recipe.BaseGrime);
         var emission = recipe.Emission;
         if (surface == "glass" && (lower.Contains("shop") || lower.Contains("window"))) emission = 2;
         m.SetShaderParameter("emission_mode", emission);
         m.SetShaderParameter("emission_energy", recipe.EmissionEnergy);
         m.SetShaderParameter("cutaway", !character);
-        m.SetShaderParameter("sss", recipe.Sss);
+        m.SetShaderParameter("sss", NoSss ? 0f : recipe.Sss);
         m.SetShaderParameter("clearcoat", recipe.Clearcoat);
         m.SetShaderParameter("rim", character ? recipe.Rim : 0f);
         m.SetShaderParameter("alpha_is_sway", surface == "foliage");
