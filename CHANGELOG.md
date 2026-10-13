@@ -3,11 +3,16 @@
 ## 2026-10-13 (2)
 
 - Street mirror: a second camera mirrored in the road plane renders the scene from below every
-  frame (high and ultra), so the wet street shows real reflections from the high game camera:
-  cars, people, lamps and neon streak down from their bases, puddles mirror the sky.
+  frame (high and ultra), so the wet street shows real reflections from the high game camera.
+  For the roaming view it mirrors the street as a lower viewer would see it, so the road carries
+  the shopfronts, signs and neon across it; lights streak down from their bases, puddles mirror
+  the sky. The viewfinder gets the exact mirror.
 - The hills and the SUNSET BAY sign no longer vanish in the golden-hour haze: the backdrop skips
   the scene fog and fades into a cooler lavender instead; the viewfinder keeps everything past
   the hyperfocal distance sharp.
+- Cast polish: Vic is a weathered pap in his fifties (adult proportions, stocky, heavy jaw, big
+  nose, bags, stubble, greying temples), Dirk has a styled silver pompadour instead of a hair cap,
+  Kiki has smaller Pixar eyes (muted sage iris, dark limbal ring, lower lids, short lashes).
 - GitHub Actions: every run on main checks, builds Linux and Windows, tags `v<VERSION>.<run>` and
   publishes a release with both builds. `scripts/export.sh`, `scripts/checkin.sh`.
 

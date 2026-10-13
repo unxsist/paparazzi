@@ -42,6 +42,8 @@ public partial class Main : Node3D
     private Flash.Player.Player _player = null!;
     private TopDownRig _rig = null!;
     private Viewfinder _viewfinder = null!;
+    private RivalPap? _rival;
+    private bool _head; // harness: --aim frames the face, not the body
 
     public override void _Ready()
     {
@@ -58,6 +60,7 @@ public partial class Main : Node3D
                     _aimAt = new Vector3(p3[0], p3.Length > 2 ? p3[1] : 1.2f, p3[^1]);
                     break;
                 case "--snap": _snap = true; break;
+                case "--head": _head = true; break;
                 case "--flash": _flash = true; break;
                 case "--mount": _mount = true; break;
                 case "--review": _review = true; break;
@@ -117,7 +120,8 @@ public partial class Main : Node3D
                 AddChild(guard);
             }
         }
-        AddChild(new RivalPap { Street = _street, Position = _street.RivalStart });
+        _rival = new RivalPap { Street = _street, Position = _street.RivalStart };
+        AddChild(_rival);
 
         if (_mount) _player.SetMounted(true);
         if (_zoom >= 0) _rig.Zoom = _zoom;
@@ -138,16 +142,20 @@ public partial class Main : Node3D
             if (_lens > 0) _viewfinder.SetLens(_lens);
             _viewfinder.ForceAim(point);
         }
-        if (_aim is not null && _frame == Math.Max(2, _shotFrames / 2))
+        // From the middle of the run the viewfinder is up and keeps tracking the subject, who may walk.
+        if (_aim is not null && _frame >= Math.Max(2, _shotFrames / 2))
         {
+            var first = _frame == Math.Max(2, _shotFrames / 2);
             var target = Celeb.All.FirstOrDefault(c => c.Def.Id == _aim);
-            if (target is not null)
+            Vector3? at = target is not null ? target.GlobalPosition + Vector3.Up * target.Height * (_head ? 0.84f : 0.55f)
+                : _aim == "vic" && _rival is not null ? _rival.GlobalPosition + Vector3.Up * (_head ? 1.5f : 1.0f) : null;
+            if (at is { } p)
             {
-                if (_lens > 0) _viewfinder.SetLens(_lens);
-                if (_flash) _viewfinder.SetFlash(true);
-                _viewfinder.ForceAim(target.GlobalPosition + Vector3.Up * target.Height * 0.55f);
+                if (first && _lens > 0) _viewfinder.SetLens(_lens);
+                if (first && _flash) _viewfinder.SetFlash(true);
+                _viewfinder.ForceAim(p);
             }
-            else GD.PushWarning($"--aim: no celeb '{_aim}'");
+            else if (first) GD.PushWarning($"--aim: no celeb '{_aim}'");
         }
         if (_frame >= _shotFrames) { _done = true; _ = FinishAsync(); }
     }
