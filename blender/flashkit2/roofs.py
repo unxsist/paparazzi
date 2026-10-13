@@ -255,8 +255,8 @@ def stair_housing(b, x, y, z, w, l, h, wall, roof="roof_dark", coping="concrete_
             b.box((1.1, 0.12, 2.25), (0, 0.0, 1.12 + 0.02), "metal_dark", bevel=0.015, seg=1)
             b.box((0.9, 0.06, 2.05), (0, 0.05, 1.08), "metal_blue" if seed.endswith("b") else "metal_green",
                   bevel=0.015, seg=1)
-            b.cyl(0.02, 0.12, (0.32, 0.08, 1.05), "chrome", n=6, axis="Y", bevel=0)
-            b.box((0.5, 0.04, 0.3), (0, 0.09, 1.7), "glass_pane", bevel=0)
+            b.cyl(0.02, 0.12, (0.32, 0.08, 1.05), "chrome_bright", n=6, axis="Y", bevel=0)
+            b.box((0.5, 0.04, 0.3), (0, 0.09, 1.7), "glass_window", bevel=0)
             wall_lamp(b, 0.8, 2.4, mat="metal_black", style="cage")
             b.box((1.4, 0.8, 0.1), (0, 0.4, 0.05), "concrete_step", bevel=0.02, seg=1)
         vent_pipe(b, -w / 2 + 0.3, -l / 2 + 0.3, h + 0.12, h=0.4, cap="goose")
@@ -420,7 +420,7 @@ def pool(b, x0, x1, y0, y1, z, seed, coping="terrazzo_cream", tile="terrazzo_poo
     for sy in (-0.25, 0.25):
         yy = (y0 + y1) / 2 + sy
         b.tube([(lx, yy, z + wall_h - 0.5), (lx + 0.12, yy, z + wall_h + 0.05), (lx + 0.28, yy, z + wall_h + 0.35),
-                (lx + 0.5, yy, z + wall_h + 0.2), (lx + 0.55, yy, z + wall_h - 0.2)], 0.022, "chrome", sides=6)
+                (lx + 0.5, yy, z + wall_h + 0.2), (lx + 0.55, yy, z + wall_h - 0.2)], 0.022, "chrome_bright", sides=6)
 
 
 def planter(b, x0, x1, y0, y1, z, h=0.5, mat="wood_planter", seed="pl", greens="shrub", flowers=None, trees=0,
@@ -567,3 +567,28 @@ def roof_extras(b, W, D, z, seed, keep_out=(), n=1.0, ladder=True):
     for sx in ((-0.22, 0.22) if ladder else ()):
         b.tube([(lx + sx, -D / 2 + 0.6, z), (lx + sx, -D / 2 + 0.6, z + 1.4), (lx + sx, -D / 2 + 0.1, z + 1.55),
                 (lx + sx, -D / 2 - 0.15, z + 1.3)], 0.02, "metal_galvdark", sides=4)
+
+
+def wet_patch(b, x, y, z, rad, mat="roof_light", wet=0.85, seed="wp"):
+    """Damp spot on the roof (under a condenser drain, a ponding hollow): roof material a few mm proud with
+    its A (dryness) falling toward the middle."""
+    r = rng(seed)
+    bm = b.bm
+    c = bm.verts.new((x, y, z + 0.004))
+    ring = []
+    n = 12
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        rr = rad * r.uniform(0.7, 1.2)
+        ring.append(bm.verts.new((x + math.cos(a) * rr, y + math.sin(a) * rr * r.uniform(0.6, 1.0), z + 0.004)))
+    mid = [bm.verts.new(c.co.lerp(v.co, 0.55)) for v in ring]
+    for k in range(n):
+        k2 = (k + 1) % n
+        bm.faces.new((c, mid[k], mid[k2]))
+        bm.faces.new((mid[k], ring[k], ring[k2], mid[k2]))
+    vs = b._finish([c] + ring + mid, mat)
+    c[b.l_wet] = wet
+    for v in mid:
+        v[b.l_wet] = wet * 0.7
+    b.decal(vs)
+    return vs

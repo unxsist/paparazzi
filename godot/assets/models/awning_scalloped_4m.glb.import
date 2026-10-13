@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bccch6hpeqxgg"
-path="res://.godot/imported/celeb_pop.glb-051562b14b0d9dd95f1e0a71383238ac.scn"
+uid="uid://d27pd11wmqyqk"
+path="res://.godot/imported/awning_scalloped_4m.glb-d79cbe4437f809419343cc234b520c9b.scn"
 
 [deps]
 
-source_file="res://assets/models/celeb_pop.glb"
-dest_files=["res://.godot/imported/celeb_pop.glb-051562b14b0d9dd95f1e0a71383238ac.scn"]
+source_file="res://assets/models/awning_scalloped_4m.glb"
+dest_files=["res://.godot/imported/awning_scalloped_4m.glb-d79cbe4437f809419343cc234b520c9b.scn"]
 
 [params]
 
@@ -23,7 +23,7 @@ nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
-meshes/ensure_tangents=true
+meshes/ensure_tangents=false
 meshes/generate_lods=true
 meshes/create_shadow_meshes=true
 meshes/light_baking=1

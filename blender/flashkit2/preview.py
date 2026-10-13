@@ -17,22 +17,28 @@ from .core import MATS, hex_to_linear, hierarchy, surface_of
 # per-surface recipe, copied from godot/src/World/Surfaces.cs (detail, repeat, wear, grime, base grime,
 # ao_albedo, bump strength)
 RECIPES = {
-    "asphalt": dict(detail="asphalt", repeat=4, wear=0.0, grime=0.35, bump=0.35),
-    "concrete": dict(detail="sidewalk", repeat=4, wear=0.15, grime=0.4, bump=0.35),
-    "tile": dict(detail="sidewalk", repeat=4, wear=0.15, grime=0.4, bump=0.35),
-    "terrazzo": dict(wear=0.25, grime=0.25, rough=0.35),
-    "stucco": dict(height="stucco", repeat=2, grime=0.55, base_grime=0.45, bump=0.25),
+    "asphalt": dict(detail="asphalt", repeat=4, wear=0.0, grime=0.35, bump=0.35, rough=0.88, spec=0.3, wet=1.0,
+                    poro=0.7),
+    "concrete": dict(detail="sidewalk", repeat=4, wear=0.15, grime=0.4, bump=0.35, rough=0.8, spec=0.4, wet=0.8,
+                     poro=0.55),
+    "tile": dict(detail="sidewalk", repeat=4, wear=0.15, grime=0.4, bump=0.35, rough=0.6, wet=0.8, poro=0.4),
+    "terrazzo": dict(wear=0.25, grime=0.2, rough=0.18, spec=0.6, wet=0.6, poro=0.2),
+    "stucco": dict(height="stucco", repeat=2, grime=0.55, base_grime=0.45, bump=0.25, wet=0.5, poro=0.5),
     "brick": dict(height="stucco", repeat=2, grime=0.55, base_grime=0.45, bump=0.25),
-    "paint": dict(wear=0.0, grime=0.3),
-    "roof": dict(detail="roof", repeat=4, wear=0.1, grime=0.45, bump=0.3),
+    "paint": dict(wear=0.0, grime=0.3, rough=0.7, spec=0.35, wet=1.0, poro=0.3),
+    "roof": dict(detail="roof", repeat=4, wear=0.1, grime=0.45, bump=0.3, rough=0.9, spec=0.35, wet=0.7, poro=0.5),
     "gravel": dict(detail="gravel", repeat=2, wear=0.0, grime=0.3, bump=0.0),
-    "metal": dict(wear=0.35, grime=0.35),
-    "brass": dict(wear=0.4, grime=0.25),
-    "gold": dict(wear=0.4, grime=0.15),
-    "chrome": dict(wear=0.2, grime=0.15),
+    "metal": dict(wear=0.35, grime=0.35, metal=0.65, rough=0.38, wet=0.4, poro=0.1),
+    "brass": dict(wear=0.4, grime=0.2, metal=1.0, rough=0.16),
+    "gold": dict(wear=0.3, grime=0.1, metal=1.0, rough=0.12),
+    "chrome": dict(wear=0.15, grime=0.08, metal=1.0, rough=0.05, ao=0.15),
+    "mirror": dict(wear=0.0, grime=0.05, metal=1.0, rough=0.02, ao=0.1),
+    "marble": dict(wear=0.1, grime=0.15, rough=0.1, spec=0.65, wet=0.3, poro=0.1),
+    "glaze": dict(wear=0.1, grime=0.2, rough=0.07, spec=0.7),
+    "lacquer": dict(wear=0.25, grime=0.2, rough=0.12, spec=0.6, coat=0.6),
     "glass": dict(wear=0.0, grime=0.15, ao=0.1, rough=0.04, spec=0.85),
-    "carpaint": dict(wear=0.15, grime=0.1, coat=1.0),
-    "rubber": dict(wear=0.1, grime=0.3),
+    "carpaint": dict(wear=0.1, grime=0.08, coat=1.0, rough=0.3, metal=0.35, ao=0.3),
+    "rubber": dict(wear=0.1, grime=0.3, rough=0.85, wet=0.5),
     "plastic": dict(wear=0.2, grime=0.2),
     "wood": dict(wear=0.3, grime=0.35),
     "fabric": dict(wear=0.1, grime=0.2),
@@ -75,11 +81,50 @@ def _linear_mean(img):
     return m
 
 
+GLASS_ALPHA = {"glass_shop": 0.1, "glass_window": 0.3, "glass_car": 0.45}
+
+
+def _glass_material(name, spec):
+    """Mimics godot/assets/shaders/glass.gdshader: alpha = mix(base, 0.85, (1 - N.V)^4), tint * 0.15, glossy."""
+    pv = bpy.data.materials.new(name + "__pv")
+    pv.use_nodes = True
+    nt = pv.node_tree
+    N, L = nt.nodes, nt.links
+    for n in list(N):
+        N.remove(n)
+    out = N.new("ShaderNodeOutputMaterial")
+    col = hex_to_linear(spec["color"])
+    gl = N.new("ShaderNodeBsdfPrincipled")
+    gl.inputs["Base Color"].default_value = tuple(c * 0.15 for c in col) + (1.0,)
+    gl.inputs["Roughness"].default_value = 0.02
+    gl.inputs["Specular IOR Level"].default_value = 1.0
+    tr = N.new("ShaderNodeBsdfTransparent")
+    lw = N.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.5
+    pw = N.new("ShaderNodeMath")
+    pw.operation = "POWER"
+    pw.inputs[1].default_value = 4.0
+    L.new(lw.outputs["Facing"], pw.inputs[0])
+    mp = N.new("ShaderNodeMapRange")
+    mp.inputs["To Min"].default_value = GLASS_ALPHA.get(name, 0.2)
+    mp.inputs["To Max"].default_value = 0.85
+    L.new(pw.outputs[0], mp.inputs["Value"])
+    mix = N.new("ShaderNodeMixShader")
+    L.new(mp.outputs[0], mix.inputs[0])
+    L.new(tr.outputs[0], mix.inputs[1])
+    L.new(gl.outputs[0], mix.inputs[2])
+    L.new(mix.outputs[0], out.inputs["Surface"])
+    pv.use_backface_culling = True
+    return pv
+
+
 def preview_material(name):
     pv = bpy.data.materials.get(name + "__pv")
     if pv is not None:
         return pv
     spec = MATS[name]
+    if name in GLASS_ALPHA:
+        return _glass_material(name, spec)
     surf = surface_of(name)
     rec = RECIPES.get(surf, {})
     col = hex_to_linear(spec["color"])
@@ -213,8 +258,28 @@ def preview_material(name):
     rough = rec.get("rough", spec["rough"])
     r = math_node("ADD", math_node("MULTIPLY", gfac, 0.12 / max(gstr, 0.01)), rough)
     r = math_node("SUBTRACT", r, math_node("MULTIPLY", wear, 0.1), clamp=True)
+    wetk = rec.get("wet", 0.0)
+    if wetk > 0 and surf != "foliage":
+        # A is dryness: darken by porosity and go glossy where wet (the Godot wet shader, at full wet level)
+        wet = math_node("MULTIPLY", math_node("SUBTRACT", 1.0, attr.outputs["Alpha"]), wetk * 0.85, clamp=True)
+        dark = math_node("SUBTRACT", 1.0, math_node("MULTIPLY", wet, 0.55 * rec.get("poro", 0.5)))
+        base2 = N.new("ShaderNodeVectorMath")
+        base2.operation = "SCALE"
+        L.new(mul.outputs["Vector"], base2.inputs[0])
+        L.new(dark, base2.inputs["Scale"])
+        L.new(base2.outputs["Vector"], bsdf.inputs["Base Color"])
+        ws = N.new("ShaderNodeMapRange")
+        ws.interpolation_type = "SMOOTHSTEP"
+        ws.inputs["From Max"].default_value = 0.6
+        L.new(wet, ws.inputs["Value"])
+        rm = N.new("ShaderNodeMix")
+        rm.data_type = "FLOAT"
+        L.new(ws.outputs[0], rm.inputs[0])
+        L.new(r, rm.inputs[2])
+        rm.inputs[3].default_value = 0.03
+        r = rm.outputs[0]
     L.new(r, bsdf.inputs["Roughness"])
-    bsdf.inputs["Metallic"].default_value = spec["metal"]
+    bsdf.inputs["Metallic"].default_value = rec.get("metal", spec["metal"])
     if "spec" in rec:
         bsdf.inputs["Specular IOR Level"].default_value = rec["spec"]
     if rec.get("coat"):
@@ -308,7 +373,7 @@ def setup_render(scene, samples=32, size=(960, 540)):
     scene.cycles.diffuse_bounces = 2
     scene.cycles.glossy_bounces = 2
     scene.cycles.transmission_bounces = 2
-    scene.cycles.transparent_max_bounces = 4
+    scene.cycles.transparent_max_bounces = 10
     scene.cycles.light_sampling_threshold = 0.05
     scene.render.resolution_x, scene.render.resolution_y = size
     scene.render.resolution_percentage = 100

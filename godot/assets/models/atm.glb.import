@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ccexlgyhlu7jy"
-path="res://.godot/imported/celeb_influencer.glb-689b3e444d11b6d4235e51f9b3dbbb33.scn"
+uid="uid://c4lmgk0npm5d8"
+path="res://.godot/imported/atm.glb-840b764228499800ac28b0bc9ccf607b.scn"
 
 [deps]
 
-source_file="res://assets/models/celeb_influencer.glb"
-dest_files=["res://.godot/imported/celeb_influencer.glb-689b3e444d11b6d4235e51f9b3dbbb33.scn"]
+source_file="res://assets/models/atm.glb"
+dest_files=["res://.godot/imported/atm.glb-840b764228499800ac28b0bc9ccf607b.scn"]
 
 [params]
 
@@ -23,7 +23,7 @@ nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
-meshes/ensure_tangents=true
+meshes/ensure_tangents=false
 meshes/generate_lods=true
 meshes/create_shadow_meshes=true
 meshes/light_baking=1

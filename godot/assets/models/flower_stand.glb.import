@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://clx6t17ug0nnu"
-path="res://.godot/imported/celeb_action.glb-6faadbe768fe3b62ebe1e684abe3dd99.scn"
+uid="uid://cyy8w4x8b8vf3"
+path="res://.godot/imported/flower_stand.glb-e5276a3da5a4ebc85cf02c59d12b2118.scn"
 
 [deps]
 
-source_file="res://assets/models/celeb_action.glb"
-dest_files=["res://.godot/imported/celeb_action.glb-6faadbe768fe3b62ebe1e684abe3dd99.scn"]
+source_file="res://assets/models/flower_stand.glb"
+dest_files=["res://.godot/imported/flower_stand.glb-e5276a3da5a4ebc85cf02c59d12b2118.scn"]
 
 [params]
 
@@ -23,7 +23,7 @@ nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
-meshes/ensure_tangents=true
+meshes/ensure_tangents=false
 meshes/generate_lods=true
 meshes/create_shadow_meshes=true
 meshes/light_baking=1

@@ -179,13 +179,14 @@ def mass(b, W, D, H, wall, roof, openings=(), z_cuts=(), step=1.2, roof_step=1.1
             bmesh.ops.delete(bm, geom=nfaces, context="FACES_ONLY")
             iw = b.mi(op.opts.get("interior", op.back))
             ifl = b.mi(op.opts.get("interior_floor", "wood_light"))
+            ice = b.mi(op.opts.get("interior_ceiling", op.opts.get("interior", op.back)))
             for v in nv2:
                 for f in v.link_faces:
                     if f in nf2:
                         continue
                     f.normal_update()
-                    f.material_index = ifl if f.normal.z > 0.7 else iw
-                    f.smooth = True
+                    f.material_index = ifl if f.normal.z > 0.7 else (ice if f.normal.z < -0.7 else iw)
+                    f.smooth = False
             for f in nf2:
                 f.material_index = b.mi(op.back)
             nfaces = nf2
@@ -527,7 +528,7 @@ def window_dressing(b, op, seed, trim, frame="metal_white", style=None):
 
 
 def door_unit(b, op, seed, leaf="wood_door", frame="metal_dark", glass="window_shop", double=False, transom=True,
-              handle="brass", step_mat="concrete_step"):
+              handle="brass_polished", step_mat="concrete_step"):
     """Door in a recess: frame, leaf (or two) with glass panes, kick plates, handles, a step."""
     a0, a1, z0, z1, rd = op.a0, op.a1, op.z0, op.z1, op.depth
     w = a1 - a0
@@ -563,7 +564,7 @@ def door_unit(b, op, seed, leaf="wood_door", frame="metal_dark", glass="window_s
 
 def shopfront(b, op, seed, frame="metal_dark", bulkhead="stucco_trimcream", glass=None, mullions=2,
               transom=True, door_at=None, door_w=1.2, door_leaf="wood_door", door_glass="window_shop", double=False,
-              handle="brass", bulk_h=0.5, display=None):
+              handle="brass_polished", bulk_h=0.5, display=None):
     """Glazing set into a shop opening: bulkhead, mullions, transom bar, optional door bay, display props."""
     a0, a1, z0, z1, rd = op.a0, op.a1, op.z0, op.z1, op.depth
     d0, d1 = -rd + 0.01, -rd + 0.1
@@ -658,7 +659,7 @@ def sign_board(b, a, z, w, h, words, board="paint_white", letters="metal_black",
             b.cyl(0.07, 0.08, (xx, y + 0.45, z + h / 2 + 0.12), lamp, n=10, r2=0.04, bevel=0.01, seg=1)
 
 
-def wall_lamp(b, a, z, mat="brass", glass="glass_lamp", style="lantern"):
+def wall_lamp(b, a, z, mat="brass_polished", glass="neon_bulb", style="lantern"):
     """Sconce on the wall (frame space)."""
     b.box((0.14, 0.04, 0.22), (a, 0.02, z), mat, bevel=0.015, seg=1)
     b.tube([(a, 0.03, z), (a, 0.18, z + 0.02)], 0.015, mat, sides=6)
@@ -702,7 +703,7 @@ def balcony(b, a, z, w, depth, slab="stucco_trimwhite", rail="metal_black", styl
             for k in range(1, int(yr / 0.18) + 1):
                 b.cyl(0.012, hr, (a + sx * (w / 2 - 0.06), yr - k * 0.18, z), rail, n=4, bevel=0, cap=False)
     elif style == "glass":
-        b.span(a - w / 2 + 0.07, a + w / 2 - 0.07, yr - 0.01, yr + 0.01, z + 0.1, zt - 0.05, "glass_clear", bevel=0)
+        b.span(a - w / 2 + 0.07, a + w / 2 - 0.07, yr - 0.01, yr + 0.01, z + 0.1, zt - 0.05, "glass_shop", bevel=0)
     if plants_mat:
         for k in range(1):
             px = a + r.uniform(-w / 2 + 0.3, w / 2 - 0.3)
@@ -775,10 +776,10 @@ def display_cafe(depth):
         # counter along the back with a pastry case and an espresso machine
         b.span(a0 + 0.2, a1 - 0.2, yb + 0.25, yb + 0.85, z, z + 1.0, "wood_dark", bevel=0.02, seg=1)
         b.span(a0 + 0.15, a1 - 0.15, yb + 0.2, yb + 0.9, z + 1.0, z + 1.06, "terrazzo_cream", bevel=0.015, seg=1)
-        b.span(a0 + 0.4, a0 + 0.4 + w * 0.4, yb + 0.35, yb + 0.85, z + 1.06, z + 1.45, "glass_clear", bevel=0.01, seg=1)
+        b.span(a0 + 0.4, a0 + 0.4 + w * 0.4, yb + 0.35, yb + 0.85, z + 1.06, z + 1.45, "glass_shop", bevel=0.01, seg=1)
         for k in range(5):
             b.cyl(0.07, 0.08, (a0 + 0.55 + k * w * 0.075, yb + 0.6, z + 1.1), r_choice(k), n=8, bevel=0)
-        b.span(a1 - 1.2, a1 - 0.6, yb + 0.35, yb + 0.75, z + 1.06, z + 1.5, "chrome", bevel=0.02, seg=1)
+        b.span(a1 - 1.2, a1 - 0.6, yb + 0.35, yb + 0.75, z + 1.06, z + 1.5, "chrome_bright", bevel=0.02, seg=1)
         for k in range(3):
             b.cyl(0.04, 0.08, (a1 - 1.05 + k * 0.15, yb + 0.6, z + 1.5), "plastic_white", n=6, bevel=0)
         # shelves with jars and cups on the back wall
@@ -786,7 +787,7 @@ def display_cafe(depth):
             b.span(a0 + 0.3, a1 - 0.3, yb + 0.02, yb + 0.25, zz, zz + 0.04, "wood_light", bevel=0)
             for i in range(int((w - 0.8) / 0.22)):
                 b.cyl(0.05, 0.16, (a0 + 0.45 + i * 0.22, yb + 0.13, zz + 0.04),
-                      ("plastic_white", "brick_terracotta", "glass_clear", "plastic_mustard")[(i + k) % 4], n=6,
+                      ("plastic_white", "brick_terracotta", "glass_shop", "plastic_mustard")[(i + k) % 4], n=6,
                       bevel=0)
         b.span(a0 + w * 0.55, a0 + w * 0.85, yb + 0.005, yb + 0.03, z + 2.5, z + 3.0, "metal_black", bevel=0)
         for k in range(4):
@@ -825,7 +826,7 @@ def display_boutique(depth, fabrics=("fabric_pink", "fabric_black", "fabric_crea
         b.span(a0 + w * 0.35, a0 + w * 0.65, yb + 0.1, yb + 0.6, z, z + 0.7, "terrazzo_cream", bevel=0.02, seg=1)
         for k, m in enumerate(("leather_red", "leather_black", "leather_tan")):
             b.box((0.28, 0.12, 0.22), (a0 + w * 0.4 + k * w * 0.1, yb + 0.35, z + 0.81), m, bevel=0.03, seg=1)
-        b.span(a0 + 0.3, a0 + 0.9, yb + 0.005, yb + 0.03, z + 0.4, z + 2.4, "chrome", bevel=0.01, seg=1)
+        b.span(a0 + 0.3, a0 + 0.9, yb + 0.005, yb + 0.03, z + 0.4, z + 2.4, "chrome_bright", bevel=0.01, seg=1)
         b.span(a0 + 0.26, a0 + 0.94, yb + 0.0, yb + 0.02, z + 0.36, z + 2.44, "gold_trim", bevel=0.01, seg=1)
         cx = (a0 + a1) / 2
         cz = z + 2.75
@@ -835,7 +836,7 @@ def display_boutique(depth, fabrics=("fabric_pink", "fabric_black", "fabric_crea
             a = k * math.pi / 3
             b.ellipsoid(0.04, (cx + math.cos(a) * 0.28, y0 - depth * 0.5 + math.sin(a) * 0.28, cz + 0.1), "neon_bulb",
                         n=6, rings=4)
-            b.ellipsoid(0.025, (cx + math.cos(a) * 0.2, y0 - depth * 0.5 + math.sin(a) * 0.2, cz - 0.1), "glass_clear",
+            b.ellipsoid(0.025, (cx + math.cos(a) * 0.2, y0 - depth * 0.5 + math.sin(a) * 0.2, cz - 0.1), "glass_shop",
                         n=5, rings=3, scale=(1, 1, 2))
     return fn
 

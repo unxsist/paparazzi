@@ -5,7 +5,8 @@
   G  edge wear          (mesh convexity on the bevel bands, broken up with noise)
   B  grime              (crevices from the AO, wall bases, drip streaks below sills and ledges found
                          by ray casts, dirt on ledges and roofs, authored extra grime per vertex)
-  A  foliage sway       (authored on foliage, 1 elsewhere)
+  A  foliage: wind sway (authored); everything else: dryness, 1 dry .. 0 soaked (1 - authored wetness:
+     damp gutters, puddle hollows, wet rings round pits and planters, drip zones under AC units/awnings)
 
 The result is a FLOAT_COLOR point attribute named "Col", made active for the glTF exporter.
 """
@@ -22,7 +23,8 @@ from .core import hierarchy, surface_of
 
 # per-surface multipliers (grime, wear)
 SURF = {
-    "glass": (0.25, 0.0), "neon": (0.0, 0.0), "window": (0.1, 0.0), "chrome": (0.3, 0.3), "gold": (0.3, 0.6),
+    "glass": (0.25, 0.0), "neon": (0.0, 0.0), "window": (0.1, 0.0), "chrome": (0.15, 0.3), "gold": (0.3, 0.6),
+    "mirror": (0.05, 0.0), "marble": (0.4, 0.4), "glaze": (0.4, 0.4), "lacquer": (0.5, 0.7),
     "brass": (0.5, 0.8), "foliage": (0.15, 0.0), "paint": (0.8, 0.4), "carpaint": (0.25, 0.4),
     "asphalt": (1.0, 0.0), "fabric": (0.5, 0.2), "rubber": (0.6, 0.2), "soil": (0.4, 0.0),
     "terrazzo": (0.6, 0.6), "metal": (0.9, 1.0), "stucco": (1.0, 1.0), "concrete": (1.0, 0.9),
@@ -245,11 +247,23 @@ def _masks_for(obj, samples, ground_z, drip, base_height, roof_dirt, wear_k, gri
     if l_gadd:
         grime = np.maximum(grime, np.array([v[l_gadd] for v in bm.verts], np.float32))
     grime = np.clip(grime * gmul * grime_k, 0, 1)
-    sway = np.ones(nv, np.float32)
-    if l_sway and l_sset:
-        for v in bm.verts:
-            if v[l_sset]:
-                sway[v.index] = v[l_sway]
+    # A: sway on foliage, dryness elsewhere
+    alpha = np.ones(nv, np.float32)
+    l_wet = bm.verts.layers.float.get("wet")
+    is_fol = np.zeros(nv, bool)
+    for f in bm.faces:
+        name = mats[f.material_index] if f.material_index < len(mats) else ""
+        if surface_of(name) == "foliage":
+            for v in f.verts:
+                is_fol[v.index] = True
+    for v in bm.verts:
+        i = v.index
+        if is_fol[i]:
+            if l_sway and l_sset and v[l_sset]:
+                alpha[i] = v[l_sway]
+        elif l_wet:
+            alpha[i] = 1.0 - min(1.0, max(0.0, v[l_wet]))
+    sway = alpha
     bm.free()
     data = np.stack([np.clip(ao, 0, 1), np.clip(wear, 0, 1), grime, sway], 1).astype(np.float32)
     if "Col" in me.color_attributes:
@@ -259,7 +273,7 @@ def _masks_for(obj, samples, ground_z, drip, base_height, roof_dirt, wear_k, gri
     me.color_attributes.active_color = attr
     me.color_attributes.render_color_index = me.color_attributes.active_color_index
     # drop the authoring layers so they are not exported as attributes
-    for name in ("gadd", "wadd", "sway", "swayset", "decal"):
+    for name in ("gadd", "wadd", "sway", "swayset", "decal", "wet"):
         a = me.attributes.get(name)
         if a is not None:
             me.attributes.remove(a)

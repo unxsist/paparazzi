@@ -5,13 +5,15 @@ Usage (headless, from the repo root; scripts/gen-environment2.sh wraps this):
         --out godot/assets/models --textures-dir godot/assets/textures \
         [--only name1,name2] [--preview] [--samples 32] [--previews-dir blender/previews/v2]
 
---only takes asset names plus the pseudo names ``textures`` (the tiling textures) and ``blvd_block``
+--only takes asset names plus the pseudo names ``textures`` (the tiling textures), ``decals`` (the decal PNGs in
+godot/assets/decals) and ``blvd_block``
 (the assembled 48 m boulevard renders; it builds whatever kit pieces it needs). Without --only
 everything is built; with --preview every asset gets a Cycles CPU preview and the block is rendered.
 Prints a table (asset, tris, budget, bounds).
 """
 
 import argparse
+import math
 import os
 import sys
 import time
@@ -28,7 +30,7 @@ from flashkit2 import preview as P  # noqa: E402
 from flashkit2 import textures as T  # noqa: E402
 from flashkit2 import vcol  # noqa: E402
 
-BUDGET = {"street": 10000, "building": 25000, "prop": 3000, "vehicle": 12000}
+BUDGET = {"street": 25000, "building": 80000, "prop": 8000, "vehicle": 30000, "backdrop": 60000}
 CACHE = os.path.join(HERE, "..", "build", "tmp", "fk2cache")
 STATE = {}
 
@@ -38,11 +40,15 @@ def parse_args():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default=os.path.join(HERE, "..", "godot", "assets", "models"))
     ap.add_argument("--textures-dir", default=os.path.join(HERE, "..", "godot", "assets", "textures"))
+    ap.add_argument("--decals-dir", default=os.path.join(HERE, "..", "godot", "assets", "decals"))
     ap.add_argument("--only", default="")
     ap.add_argument("--preview", action="store_true")
     ap.add_argument("--previews-dir", default=os.path.join(HERE, "previews", "v2"))
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--no-export", action="store_true", help="build and preview without writing .glb files")
+    ap.add_argument("--block-from-glb", action="store_true",
+                    help="only re-render the blvd_block views from the exported .glb files (fast, no rebuild)")
+    ap.add_argument("--look", default="", help="AgX look for the block renders, e.g. 'AgX - Punchy'")
     return ap.parse_args(argv)
 
 
@@ -56,6 +62,8 @@ def bake_settings(kind, meta):
         s.update(ao_dist=0.6, drip=False, base_height=0.25)
     elif kind == "street":
         s.update(drip=False, base_height=0.1)
+    elif kind == "backdrop":
+        s.update(ao_dist=20.0, samples=16, drip=False, ground=False, base_height=0.1)
     s.update(meta.get("bake", {}))
     return s
 
@@ -77,8 +85,33 @@ def build_asset(name, fn, kind, keep_col):
     return root, col, meta
 
 
-def preview_asset(scene, root, kind, path, samples, meta):
+def _instance(src_root, col, loc, rz):
+    mapping = {}
+    for src in C.hierarchy(src_root):
+        dup = src.copy()
+        col.objects.link(dup)
+        mapping[src] = dup
+    for src, dup in mapping.items():
+        if src.parent in mapping:
+            dup.parent = mapping[src.parent]
+            dup.matrix_parent_inverse = src.matrix_parent_inverse.copy()
+    mapping[src_root].location = loc
+    mapping[src_root].rotation_euler = (0, 0, rz)
+    return list(mapping.values())
+
+
+def preview_asset(scene, root, kind, path, samples, meta, built=None):
     verts, tris, (lo, hi) = C.mesh_stats(root)
+    context = []
+    if kind == "building" and built and "blvd_sidewalk_stars_16m" in built:
+        # judge facades in context: the sidewalk (with stars) in front of the building line
+        tmp = C.new_collection("_pv_context")
+        W = hi.x - lo.x
+        n = max(1, int(math.ceil((W + 4) / 16.0)))
+        for i in range(n):
+            x = (i - (n - 1) / 2) * 16.0
+            context += _instance(built["blvd_sidewalk_stars_16m"][0], tmp, (x, 9.0, 0.0), math.pi)
+        context.append(tmp)
     cam = P.camera(scene)
     view = meta.get("view")
     if view:
@@ -100,6 +133,11 @@ def preview_asset(scene, root, kind, path, samples, meta):
     for i, v in enumerate(views):
         P.look_at(cam, v["eye"], v["target"], lens=v.get("lens", 35))
         P.render(scene, path.replace(".png", "_" + v.get("suffix", f"view{i}") + ".png"), samples=samples)
+    if context:
+        tmp = context.pop()
+        for o in context:
+            bpy.data.objects.remove(o, do_unlink=True)
+        bpy.data.collections.remove(tmp)
 
 
 def main():
@@ -110,19 +148,28 @@ def main():
     cache = os.path.abspath(CACHE)
     os.makedirs(cache, exist_ok=True)
     reg = flashkit2.registry()
-    wanted = [n for n in args.only.split(",") if n] if args.only else ["textures"] + list(reg) + ["blvd_block"]
-    unknown = [n for n in wanted if n not in reg and n not in ("textures", "blvd_block")]
+    wanted = [n for n in args.only.split(",") if n] if args.only else ["textures", "decals"] + list(reg) + ["blvd_block"]
+    unknown = [n for n in wanted if n not in reg and n not in ("textures", "decals", "blvd_block")]
     if unknown:
         print("ERROR unknown asset(s):", ", ".join(unknown))
         print("known:", ", ".join(["textures", "blvd_block"] + list(reg)))
         sys.exit(2)
     t_start = time.time()
     scene = C.reset_scene()
+    if args.block_from_glb:
+        from flashkit2 import block
+        P.set_texture_dirs(tex_dir, cache)
+        block.render_block_from_glb(scene, out_dir, prev_dir, args.samples, look=args.look or "AgX - Punchy")
+        print(f"  blvd_block renders from glb in {time.time() - t_start:.1f}s", flush=True)
+        return
     if "textures" in wanted or not os.path.exists(os.path.join(tex_dir, "asphalt_albedo.png")):
         T.build_all(tex_dir, cache)
     elif not os.path.exists(os.path.join(cache, "asphalt_height.png")):
         T.build_all(tex_dir, cache)
     P.set_texture_dirs(tex_dir, cache)
+    if "decals" in wanted:
+        from flashkit2 import decals
+        decals.build_all(os.path.abspath(args.decals_dir))
     keep = C.new_collection("_kit")
     rig = C.new_collection("_preview_rig")
     STATE["rig"] = rig
@@ -152,7 +199,7 @@ def main():
                 g.location.z = -0.06 if kind == "street" else 0.0
             for other in built.values():
                 C.set_excluded(other[1], True)
-            preview_asset(scene, root, kind, os.path.join(prev_dir, name + ".png"), args.samples, meta)
+            preview_asset(scene, root, kind, os.path.join(prev_dir, name + ".png"), args.samples, meta, built)
         C.set_excluded(col, True)
         built[name] = (root, col)
         rows.append((name, kind, verts, tris, budget, lo, hi, size, time.time() - t0))
@@ -164,7 +211,7 @@ def main():
         g = bpy.data.objects.get("_pv_ground")
         if g is not None:
             g.location.z = -0.07
-        block.render_block(scene, reg, built, keep, prev_dir, args.samples, build_asset)
+        block.render_block(scene, reg, built, keep, prev_dir, args.samples, build_asset, look=args.look or None)
         print(f"  blvd_block renders in {time.time() - t0:.1f}s", flush=True)
 
     print()

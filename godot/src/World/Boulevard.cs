@@ -52,6 +52,7 @@ public partial class Boulevard : Node3D
         BuildRow(Shuffled(SouthRow), 1, Frontage + 18, back: true);
         BuildMedian();
         BuildFurniture();
+        BuildDetail();
         BuildParkedCars();
         BuildWaypoints();
         BuildNavigation();
@@ -78,6 +79,7 @@ public partial class Boulevard : Node3D
                 Place("blvd_sidewalk_16m", new Vector3(x, 0, -(Kerb + Frontage) / 2), Mathf.Pi, new Vector3(Segment, 0.15f, Frontage - Kerb), "sidewalk");
                 Place("blvd_sidewalk_16m", new Vector3(x, 0, (Kerb + Frontage) / 2), 0, new Vector3(Segment, 0.15f, Frontage - Kerb), "sidewalk");
                 Place("palm_tall", new Vector3(x - 2, 0.15f, 0), _rng.RandfRange(0, Mathf.Tau), new Vector3(0.6f, 12, 0.6f), "palm_trunk");
+                Place("palm_skinny", new Vector3(x + 6, 0.15f, 0), _rng.RandfRange(0, Mathf.Tau), new Vector3(0.4f, 20, 0.4f), "palm_trunk");
                 Place("palm_medium", new Vector3(x + 4, 0.15f, dir < 0 ? -(Kerb + 1.2f) : Kerb + 1.2f), _rng.RandfRange(0, Mathf.Tau), new Vector3(0.5f, 8, 0.5f), "palm_trunk");
                 Place("lamp_ornate", new Vector3(x - 6, 0.15f, -(Kerb + 0.6f)), Mathf.Pi, new Vector3(0.3f, 5, 0.3f), "dark_metal");
                 Place("lamp_ornate", new Vector3(x - 6, 0.15f, Kerb + 0.6f), 0, new Vector3(0.3f, 5, 0.3f), "dark_metal");
@@ -367,6 +369,60 @@ public partial class Boulevard : Node3D
         foreach (var (x, z) in new[] { (-46f, -20.3f), (-25f, 20.3f), (12f, -20.3f), (40f, 20.3f) })
             Prop("planter_flowers", new Vector3(x, 0.15f, z), 0, new Vector3(1.4f, 0.8f, 0.6f), "palm_leaf", new Vector3(1.4f, 0.7f, 0.6f));
         Prop("fire_hydrant", new Vector3(-50, 0.15f, -15.6f), 0, new Vector3(0.35f, 0.8f, 0.35f), "red", new Vector3(0.35f, 0.8f, 0.35f));
+    }
+
+    /// <summary>The v3 detail pass: the street furniture, planting and life that make the concept dense.</summary>
+    private void BuildDetail()
+    {
+        const float N = Mathf.Pi; // north-side things face +Z, the road
+        // Backdrop: hills, the distant city and the SUNSET BAY sign, about 560 m out.
+        Place("backdrop_hills", Vector3.Zero, 0, Vector3.One, "palm_leaf");
+        // Cafe Luna's terrace: umbrellas over the tables, a heater, a menu board, lights overhead.
+        foreach (var (x, z) in new[] { (-42f, -18.6f), (-38.5f, -18.9f) }) Place("cafe_umbrella", new Vector3(x, 0.15f, z), 0, new Vector3(2.4f, 2.4f, 2.4f), "white");
+        Prop("patio_heater", new Vector3(-36.8f, 0.15f, -20.2f), 0, new Vector3(0.5f, 2.2f, 0.5f), "dark_metal", new Vector3(0.5f, 2.2f, 0.5f));
+        Prop("sandwich_board", new Vector3(-35.4f, 0.15f, -17.8f), N * 0.95f, new Vector3(0.6f, 1, 0.5f), "wood", new Vector3(0.6f, 1, 0.5f));
+        Place("string_lights_8m", new Vector3(-40, 3.3f, -19.4f), 0, new Vector3(8, 0.1f, 0.1f), "white");
+        // The boutique: a bougainvillea curtain, birds of paradise, the florist's cart.
+        Place("bougainvillea_wall", new Vector3(-26.5f, 0.15f, -20.85f), N, new Vector3(4, 4, 0.5f), "palm_leaf");
+        Prop("planter_bird_of_paradise", new Vector3(-34.8f, 0.15f, -20.25f), N, new Vector3(1, 1.6f, 1), "palm_leaf", new Vector3(0.9f, 0.9f, 0.9f));
+        Prop("planter_bird_of_paradise", new Vector3(-25.2f, 0.15f, -20.25f), N, new Vector3(1, 1.6f, 1), "palm_leaf", new Vector3(0.9f, 0.9f, 0.9f));
+        Prop("flower_stand", new Vector3(-24.6f, 0.15f, -17.2f), N, new Vector3(2.2f, 2, 1.2f), "wood", new Vector3(2.2f, 1.2f, 1.2f));
+        // Records and the alley: the newsstand, bikes, a scooter.
+        Prop("newsstand_kiosk", new Vector3(-18.6f, 0.15f, -17.6f), N, new Vector3(2.4f, 2.6f, 1.6f), "mint", new Vector3(2.4f, 2.6f, 1.6f));
+        Prop("bike_rack", new Vector3(-13.8f, 0.15f, -16.3f), N, new Vector3(2, 1, 0.6f), "chrome", new Vector3(2, 1, 0.6f));
+        Prop("scooter_parked", new Vector3(-11.2f, 0.15f, -15.95f), N * 0.55f, new Vector3(0.6f, 1.1f, 1.6f), "mint", new Vector3(0.5f, 1.1f, 1.5f));
+        // The crosswalk corners: bollards and street signs.
+        foreach (var side in new[] { -1, 1 })
+        {
+            var face = side < 0 ? N : 0f;
+            foreach (var bx in new[] { -3.3f, 3.3f }) Prop("bollard", new Vector3(bx, 0.15f, side * (Kerb + 0.5f)), 0, new Vector3(0.25f, 0.9f, 0.25f), "dark_metal", new Vector3(0.25f, 0.9f, 0.25f));
+            Prop("street_sign", new Vector3(side * -4.2f, 0.15f, side * (Kerb + 0.55f)), face, new Vector3(0.2f, 3, 0.2f), "dark_metal", new Vector3(0.2f, 3, 0.2f));
+        }
+        // Hotel doors, the ATM, a mailbox, a phone booth at the corner.
+        foreach (var x in new[] { 17.5f, 22.5f }) Prop("potted_palm", new Vector3(x, 0.15f, -20.4f), 0, new Vector3(0.8f, 2, 0.8f), "palm_leaf", new Vector3(0.7f, 0.9f, 0.7f));
+        foreach (var x in new[] { 13.5f, 18.5f }) Prop("potted_palm", new Vector3(x, 0.15f, 20.4f), 0, new Vector3(0.8f, 2, 0.8f), "palm_leaf", new Vector3(0.7f, 0.9f, 0.7f));
+        Prop("atm", new Vector3(46.5f, 0.15f, -20.6f), N, new Vector3(0.8f, 1.8f, 0.6f), "dark_metal", new Vector3(0.8f, 1.8f, 0.6f));
+        Prop("mailbox", new Vector3(14, 0.15f, -16.3f), N, new Vector3(0.6f, 1.2f, 0.6f), "sky", new Vector3(0.6f, 1.2f, 0.6f));
+        Prop("phone_booth", new Vector3(-50.5f, 0.15f, -16.5f), N * 1.5f, new Vector3(1, 2.4f, 1), "red", new Vector3(1, 2.4f, 1));
+        // The south side: bikes, a cafe terrace, a menu board.
+        Prop("bike_rack", new Vector3(22, 0.15f, 16.3f), 0, new Vector3(2, 1, 0.6f), "chrome", new Vector3(2, 1, 0.6f));
+        foreach (var (x, z) in new[] { (-13.5f, 18.6f), (-10.5f, 18.8f) })
+        {
+            Prop("cafe_set", new Vector3(x, 0.15f, z), 0.4f, new Vector3(1.6f, 0.8f, 1.6f), "white", new Vector3(1.4f, 0.8f, 1.4f));
+            Place("cafe_umbrella", new Vector3(x, 0.15f, z), 0, new Vector3(2.4f, 2.4f, 2.4f), "white");
+        }
+        Prop("sandwich_board", new Vector3(-8.6f, 0.15f, 17.8f), 0.1f, new Vector3(0.6f, 1, 0.5f), "wood", new Vector3(0.6f, 1, 0.5f));
+        // Jacarandas in the tree pits that have no palm, skinny Washingtonias between the median palms.
+        var i = 0;
+        for (var x = MinX + Segment / 2; x < MaxX; x += Segment, i++)
+            foreach (var side in new[] { -1, 1 })
+                if ((i + (side > 0 ? 1 : 0)) % 2 == 1 && Mathf.Abs(x + 4) > 6)
+                    Prop("jacaranda", new Vector3(x + 4, 0.15f, side * (Kerb + 1.2f)), _rng.RandfRange(0, Mathf.Tau), new Vector3(3, 7, 3), "lilac", new Vector3(0.5f, 3, 0.5f));
+        for (var x = MinX + 12; x < MaxX; x += 12)
+        {
+            if (Mathf.Abs(x - CrosswalkX) < CrosswalkHalf + 3) continue;
+            Prop("palm_skinny", new Vector3(x, 0.15f, 0), _rng.RandfRange(0, Mathf.Tau), new Vector3(0.4f, 20, 0.4f), "palm_trunk", new Vector3(0.5f, 4, 0.5f));
+        }
     }
 
     private void BuildParkedCars()

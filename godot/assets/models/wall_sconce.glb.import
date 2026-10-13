@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cj6gd2mpn523"
-path="res://.godot/imported/rival_pap.glb-ddefe984830931df7937c6216dcc3c39.scn"
+uid="uid://b4xa1mb5yoyj4"
+path="res://.godot/imported/wall_sconce.glb-dfb977941bf586c31b72dfea13547737.scn"
 
 [deps]
 
-source_file="res://assets/models/rival_pap.glb"
-dest_files=["res://.godot/imported/rival_pap.glb-ddefe984830931df7937c6216dcc3c39.scn"]
+source_file="res://assets/models/wall_sconce.glb"
+dest_files=["res://.godot/imported/wall_sconce.glb-dfb977941bf586c31b72dfea13547737.scn"]
 
 [params]
 
@@ -23,7 +23,7 @@ nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
-meshes/ensure_tangents=true
+meshes/ensure_tangents=false
 meshes/generate_lods=true
 meshes/create_shadow_meshes=true
 meshes/light_baking=1

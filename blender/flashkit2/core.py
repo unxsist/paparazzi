@@ -35,6 +35,7 @@ _m("asphalt_patch", "#6e6660", 0.88)
 _m("asphalt_patchold", "#928a82", 0.92)
 _m("asphalt_seal", "#353130", 0.45)
 _m("asphalt_oil", "#4d4846", 0.4)
+_m("asphalt_fresh", "#4f4a47", 0.85)
 _m("concrete_sidewalk", "#d3c7b3", 0.82)
 _m("concrete_kerb", "#cdc3b1", 0.8)
 _m("concrete_gutter", "#b3a998", 0.86)
@@ -52,20 +53,19 @@ _m("paint_whiteworn", "#c9c4b7", 0.75)
 _m("paint_yellow", "#eab43a", 0.62)
 _m("paint_yellowworn", "#c9a659", 0.75)
 _m("paint_blue", "#3f78c0", 0.6)
+_m("paint_red", "#c23a33", 0.6)
 _m("paint_green", "#3f8f5a", 0.6)
 _m("metal_iron", "#433f3b", 0.62, 0.6)
 _m("metal_ironrust", "#6a4a36", 0.8, 0.3)
 _m("soil_median", "#6c513d", 0.96)
 _m("soil_mulch", "#463a31", 0.95)
 _m("soil_pot", "#5a4231", 0.95)
-_m("terrazzo_star", "#e7a09b", 0.3)
+_m("terrazzo_star", "#f09aac", 0.22)
 _m("terrazzo_charcoal", "#3f3b3b", 0.45)
 _m("terrazzo_poolblue", "#7cc9d4", 0.3)
 _m("terrazzo_cream", "#e9dfcc", 0.35)
-_m("brass", "#c99a3e", 0.3, 1.0)
 _m("gold_door", "#d9aa45", 0.24, 1.0)
 _m("gold_trim", "#cf9f3e", 0.3, 1.0)
-_m("chrome", "#e0e3e6", 0.12, 1.0)
 _m("plastic_dish", "#e9e6df", 0.45, double=True)
 
 # facades
@@ -80,6 +80,7 @@ for key, hexc in {
     _m("stucco_" + key, hexc, 0.88)
 _m("brick_terracotta", "#c46a47", 0.8)
 _m("brick_red", "#a8503d", 0.85)
+_m("brick_old", "#a9735c", 0.9)
 _m("roof_light", "#b9b2a8", 0.9)
 _m("roof_warm", "#ab9f90", 0.9)
 _m("roof_grey", "#9b968f", 0.9)
@@ -88,9 +89,6 @@ _m("roof_patch", "#7f776f", 0.9)
 _m("roof_white", "#d6d1c8", 0.85)
 _m("gravel_light", "#bfb5a6", 0.95)
 _m("gravel_warm", "#b0a08a", 0.95)
-_m("glass_pane", "#36505d", 0.04)
-_m("glass_dark", "#24323a", 0.05)
-_m("glass_clear", "#9fc0c8", 0.04)
 _m("glass_water", "#3fb8c8", 0.03)
 _m("glass_skylight", "#7f9fa8", 0.08)
 _m("window_warm", "#6a4f3c", 0.2)
@@ -148,7 +146,7 @@ _m("leather_black", "#262326", 0.5)
 for key, hexc in {
     "palm": "#5e9a3c", "palmdark": "#3f7531", "palmdry": "#b0954f", "shrub": "#4f8a3b", "shrubdark": "#3c6f31",
     "agave": "#7ea98f", "grass": "#76a046", "topiary": "#3f7c34", "boxwood": "#4b8a3a", "ivy": "#3f7f3a",
-    "bougleaf": "#3a7a35", "bougainvillea": "#b3226e", "bougpink": "#d2468e", "flowerred": "#d8433b",
+    "bougleaf": "#2f6e2f", "bougainvillea": "#9c0e82", "bougpink": "#cc2fa4", "flowerred": "#d8433b",
     "flowerorange": "#ff8f2e", "floweryellow": "#f2cf3f", "flowerwhite": "#f4efe6", "flowerpurple": "#8f5ad0",
     "fern": "#5f9a40", "succulent": "#8bb087",
 }.items():
@@ -162,8 +160,55 @@ for key, hexc in {
     "mint": "#93d3bd", "sky": "#7fbfe2", "burgundy": "#7d2236", "orange": "#ec7a2e",
 }.items():
     _m("carpaint_" + key, hexc, 0.3, 0.0)
-_m("glass_car", "#2d3e48", 0.04)
-_m("glass_lamp", "#fff1d0", 0.1)
+
+
+# ---- v3 reflective set (Godot gives these SSR + probe reflections) ----
+_m("chrome_bright", "#eef1f3", 0.04, 1.0)
+_m("chrome_smoked", "#9ea5aa", 0.08, 1.0)
+_m("gold_bright", "#ecc15a", 0.1, 1.0)
+_m("brass_polished", "#d6a74c", 0.15, 1.0)
+_m("brass_aged", "#a9813d", 0.3, 1.0)
+_m("mirror", "#eef0f2", 0.02, 1.0)
+for key, hexc in {"white": "#efebe4", "black": "#232327", "cream": "#e9ddc6", "green": "#2c5c4b", "pink": "#ecc8c0",
+                  "grey": "#bcb8b1", "red": "#8f2f33", "gold": "#d9c08a"}.items():
+    _m("marble_" + key, hexc, 0.08)
+for key, hexc in {"teal": "#2b8d8a", "white": "#f3f1ea", "black": "#1e2125", "cream": "#f0e3c4", "pink": "#ea9db2",
+                  "mint": "#92d5bf", "navy": "#2a3c6b", "yellow": "#f1c541", "red": "#b9332f", "green": "#2f7a52",
+                  "sky": "#78bde0", "coral": "#ec7f6b"}.items():
+    _m("glaze_" + key, hexc, 0.06)
+for key, hexc in {"black": "#1c1c21", "red": "#a52b2b", "green": "#2d5f46", "teal": "#2b807c", "white": "#f3f0e9",
+                  "navy": "#26365a", "cream": "#f0e4c7", "mint": "#6dc0a7", "pink": "#e58aa9", "mustard": "#daa33b",
+                  "coral": "#e17b65", "sky": "#6fb1d7", "burgundy": "#6e1f2e", "yellow": "#f0c43c"}.items():
+    _m("lacquer_" + key, hexc, 0.1)
+# glass: the albedo is the tint (Godot shades glass_* panes with its fresnel glass shader)
+_m("glass_shop", "#d2e3e6", 0.02)
+_m("glass_window", "#b9ccd3", 0.03)
+_m("glass_car", "#6a8691", 0.03)
+# interiors that glow at night (window_* is emissive in Godot by the time of day)
+_m("window_shopwall", "#ecd6b4", 0.6)
+_m("window_room", "#a3876a", 0.6)
+_m("window_roomcool", "#87949c", 0.6)
+_m("window_ceiling", "#f2e6cf", 0.7)
+_m("stucco_interior", "#e7dcc9", 0.85)
+_m("stucco_interiorpink", "#f0d3cc", 0.85)
+_m("wood_floor", "#b07a4c", 0.45)
+_m("wood_cherry", "#7a3f2a", 0.4)
+_m("fabric_carpetred", "#8e2533", 0.95, double=True)
+_m("fabric_rug", "#b9584a", 0.95, double=True)
+_m("rubber_mat", "#2c2a2a", 0.9)
+_m("paint_ghost", "#d9c7a6", 0.9)
+_m("paint_ghostred", "#b86a55", 0.9)
+_m("paint_ghostblue", "#7d97a8", 0.9)
+_m("foliage_jacaranda", "#8a6fd6", 0.6, double=True)
+_m("foliage_jacarandadeep", "#6c4fbd", 0.6, double=True)
+_m("foliage_washingtonia", "#6f9a45", 0.6, double=True)
+_m("foliage_skirt", "#8a7552", 0.8, double=True)
+_m("foliage_birdleaf", "#4a8a52", 0.55, double=True)
+_m("bark_grey", "#8b8178", 0.9)
+_m("soil_hill", "#b49a76", 0.95)
+_m("soil_hilldark", "#8c7a5c", 0.95)
+_m("foliage_chaparral", "#6f7a48", 0.8, double=True)
+_m("concrete_tower", "#cfc6b8", 0.8)
 
 
 def hex_to_linear(hexstr):
@@ -271,6 +316,9 @@ class Builder:
         self.l_swayset = self.bm.verts.layers.int.new("swayset")
         self.l_wear = self.bm.verts.layers.float.new("wadd")      # authored extra wear
         self.l_decal = self.bm.verts.layers.int.new("decal")      # flat overlays: no AO occluders
+        self.l_wet = self.bm.verts.layers.float.new("wet")        # 0 dry .. 1 soaked (COLOR_0.A = 1 - wet)
+        self.l_snrm = self.bm.verts.layers.float_vector.new("snrm")   # soft normal target (foliage cards)
+        self.l_snset = self.bm.verts.layers.int.new("snset")
         self.mats = []
         self.children = []
         self.stack = [Matrix.Identity(4)]
@@ -321,6 +369,69 @@ class Builder:
         for v in verts:
             if v.is_valid:
                 v[self.l_wear] = max(v[self.l_wear], amount)
+
+    def wet(self, verts, amount):
+        """Author wetness (0 dry .. 1 soaked); amount may be a function of the asset-space position."""
+        for v in verts:
+            if v.is_valid:
+                a = amount(v.co) if callable(amount) else amount
+                v[self.l_wet] = max(v[self.l_wet], max(0.0, min(1.0, a)))
+        return verts
+
+    def soft_normals(self, verts, centre, flatten=1.0):
+        """Point the shading normals of a foliage clump away from its centre (soft, volumetric look)."""
+        c = Vector(centre)
+        for v in verts:
+            if v.is_valid:
+                d = v.co - c
+                d.z *= flatten
+                if d.length < 1e-6:
+                    d = Vector((0, 0, 1))
+                v[self.l_snrm] = d.normalized()
+                v[self.l_snset] = 1
+        return verts
+
+    def pane(self, x0, x1, z0, z1, y, mat="glass_shop", sub=None):
+        """Single outward (+Y in the current frame) glass quad: Godot's glass is one-sided."""
+        bm = self.bm
+        nx = max(1, int(math.ceil((x1 - x0) / sub))) if sub else 1
+        nz = max(1, int(math.ceil((z1 - z0) / sub))) if sub else 1
+        rows = [[bm.verts.new((x0 + (x1 - x0) * i / nx, y, z0 + (z1 - z0) * j / nz)) for i in range(nx + 1)]
+                for j in range(nz + 1)]
+        for j in range(nz):
+            for i in range(nx):
+                bm.faces.new((rows[j][i], rows[j + 1][i], rows[j + 1][i + 1], rows[j][i + 1]))
+        vs = [v for r in rows for v in r]
+        return self._finish(vs, mat, smooth=False)
+
+    def card(self, centre, size, mat, rot):
+        """A small double-sided foliage card (petal, bract, leaf) rotated by Euler ``rot``."""
+        m = Euler(rot, "XYZ").to_matrix()
+        c = Vector(centre)
+        bm = self.bm
+        w, h = size if isinstance(size, (tuple, list)) else (size, size)
+        pts = [Vector((-w / 2, 0, -h / 2)), Vector((w / 2, 0, -h / 2)), Vector((w / 2, 0, h / 2)),
+               Vector((-w / 2, 0, h / 2))]
+        vs = [bm.verts.new(c + m @ p) for p in pts]
+        bm.faces.new(vs)
+        return self._finish(vs, mat)
+
+    def card_n(self, centre, size, mat, normal, spin=0.0):
+        """Foliage card whose front face points along ``normal`` (so soft normals and the face agree, which
+        keeps double-sided cards from shading dark when the renderer flips back faces)."""
+        n = Vector(normal).normalized()
+        up = Vector((0, 0, 1)) if abs(n.z) < 0.95 else Vector((1, 0, 0))
+        t1 = up.cross(n).normalized()
+        t2 = n.cross(t1)
+        c, s_ = math.cos(spin), math.sin(spin)
+        t1, t2 = t1 * c + t2 * s_, -t1 * s_ + t2 * c
+        w, h = size if isinstance(size, (tuple, list)) else (size, size)
+        p = Vector(centre)
+        bm = self.bm
+        vs = [bm.verts.new(p - t1 * w / 2 - t2 * h / 2), bm.verts.new(p + t1 * w / 2 - t2 * h / 2),
+              bm.verts.new(p + t1 * w / 2 + t2 * h / 2), bm.verts.new(p - t1 * w / 2 + t2 * h / 2)]
+        bm.faces.new(vs)
+        return self._finish(vs, mat)
 
     def decal(self, verts):
         """Mark flat overlays (paint, patches, stains): they inherit the AO of the surface below and
@@ -793,11 +904,40 @@ class Builder:
             wn.mode = "FACE_AREA"
             with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj]):
                 bpy.ops.object.modifier_apply(modifier=wn.name)
+            _apply_soft_normals(mesh)
         for cb, loc in self.children:
             c = cb.build(collection, location=loc)
             c.parent = obj
             c["fk2_name"] = cb.name           # the exact name the game expects (wheel_fl, red, ...)
         return obj
+
+
+def _apply_soft_normals(mesh):
+    import numpy as np
+    flag = mesh.attributes.get("snset")
+    tgt = mesh.attributes.get("snrm")
+    if flag is None or tgt is None:
+        return
+    nv = len(mesh.vertices)
+    f = np.zeros(nv, np.int32)
+    flag.data.foreach_get("value", f)
+    if f.any():
+        t = np.zeros(nv * 3, np.float32)
+        tgt.data.foreach_get("vector", t)
+        t = t.reshape(-1, 3)
+        nl = len(mesh.loops)
+        cur = np.zeros(nl * 3, np.float32)
+        mesh.corner_normals.foreach_get("vector", cur)
+        cur = cur.reshape(-1, 3)
+        lv = np.zeros(nl, np.int32)
+        mesh.loops.foreach_get("vertex_index", lv)
+        sel = f[lv] == 1
+        cur[sel] = t[lv[sel]]
+        mesh.normals_split_custom_set([tuple(x) for x in cur])
+    for name in ("snset", "snrm"):
+        a = mesh.attributes.get(name)
+        if a is not None:
+            mesh.attributes.remove(a)
 
 
 # --------------------------------------------------------------------------- #

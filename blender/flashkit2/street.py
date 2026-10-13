@@ -306,7 +306,7 @@ def median(b, x0, x1, seed, gap=None):
 # --------------------------------------------------------------------------- #
 
 def _road_surface(b, seed, crosswalk=False):
-    xs = [-HALF + i * 1.0 for i in range(int(L / 1.0) + 1)]
+    xs = [-HALF + i * 0.5 for i in range(int(L / 0.5) + 1)]
     for side in (-1, 1):
         ys = [2.0, 2.15, 2.3, 2.5, 2.75]
         y = 3.0
@@ -402,10 +402,80 @@ def _road_wear(b, seed, avoid=None):
     # manholes and drains
     mx1 = -5.6 if avoid else r.uniform(-5, -2)
     mx2 = 6.1 if avoid else r.uniform(2, 6)
-    manhole(b, mx1, r.choice((-1, 1)) * 7.25, f"{seed}mh1")
+    my1 = r.choice((-1, 1)) * 7.25
+    manhole(b, mx1, my1, f"{seed}mh1")
+    ring = [(mx1 + math.cos(2 * math.pi * k / 14) * r.uniform(0.62, 0.72),
+             my1 + math.sin(2 * math.pi * k / 14) * r.uniform(0.62, 0.72)) for k in range(14)]
+    vs = b.decal(b.poly(ring, "asphalt_patchold"))
+    for v in vs:
+        v.co.z = road_z(v.co.x, v.co.y) + 0.004
     manhole(b, mx2, r.choice((-1, 1)) * r.choice((3.75, 10.75)), f"{seed}mh2", kind="rect")
+    drains = []
     for side in (-1, 1):
-        storm_drain(b, r.uniform(-6, 6) if not avoid else 6.0, side * 14.78, side, f"{seed}sd{side}")
+        dx = r.uniform(-6, 6) if not avoid else 6.0
+        storm_drain(b, dx, side * 14.78, side, f"{seed}sd{side}")
+        drains.append((dx, side * 14.78))
+    # v3: more varied repairs: an L-shaped utility cut, sealed sawcuts, fresh pothole fills, a ring round a manhole
+    lx = -6.5 if not avoid else -7.0
+    ly = r.choice((-1, 1))
+    y0, y1 = sorted((ly * 11.4, ly * 13.9))
+    patch(b, lx, y0, lx + 2.6, y0 + 0.55, f"{seed}L1", "asphalt_fresh")
+    patch(b, lx + 2.05, y0, lx + 2.6, y1, f"{seed}L2", "asphalt_fresh")
+    for i in range(4):
+        px = r.uniform(-7.2, 6.8)
+        if avoid and avoid[0] - 0.8 < px < avoid[1] + 0.3:
+            continue
+        py = r.choice((-1, 1)) * r.uniform(3.0, 13.5)
+        s_ = r.uniform(0.3, 0.55)
+        patch(b, px, py - s_ / 2, px + s_ * r.uniform(0.9, 1.4), py + s_ / 2, f"{seed}ph{i}", "asphalt_fresh", seal=False)
+    for i in range(3):
+        sx = r.uniform(-7.0, 4.0)
+        if avoid and avoid[0] - 3.5 < sx < avoid[1]:
+            continue
+        sy = r.choice((-1, 1)) * r.uniform(3.2, 13.0)
+        L_ = r.uniform(1.5, 3.5)
+        b.decal(b.ribbon([(sx, sy, road_z(sx, sy) + 0.0065), (sx + L_, sy, road_z(sx + L_, sy) + 0.0065)], 0.025,
+                         "asphalt_seal"))
+    for i in range(12):
+        sx = r.uniform(-7.5, 7.0)
+        sy = r.choice((-1, 1)) * r.uniform(2.8, 14.2)
+        if avoid and avoid[0] - 0.5 < sx < avoid[1] + 0.5:
+            continue
+        tar_snake(b, (sx, sy), r.uniform(0, 2 * math.pi), r.uniform(0.8, 2.8), f"{seed}tx{i}",
+                  width=r.uniform(0.04, 0.07), clamp_y=(2.6, 14.4), turn=0.45)
+    return drains
+
+
+def road_wet(x, y, z, seed=0.0):
+    """Wetness on the road (0 dry .. 1 soaked): damp gutters, puddle hollows in the parking lane and by the
+    median kerb, a few in the wheel ruts."""
+    ay = abs(y)
+    w = 0.0
+    if ay > 14.4:
+        w = max(w, 0.85 * min(1.0, (ay - 14.4) / 0.45) ** 0.8)
+    n = _pnoise(x, y, 0.42, 21.0 + seed)
+    if 12.6 < ay < 14.5:
+        w = max(w, 0.9 * max(0.0, n - 0.18) / 0.5)
+    if 2.0 < ay < 3.2:
+        w = max(w, 0.7 * max(0.0, n - 0.25) / 0.5 * (1.0 - (ay - 2.0) / 1.2))
+    for lane_c in (3.75, 7.25, 10.75):
+        for off in (-0.85, 0.85):
+            d = ay - (lane_c + off)
+            if abs(d) < 0.35:
+                w = max(w, 0.55 * max(0.0, _pnoise(x, y, 0.6, 33.0 + seed) - 0.35) / 0.4 * (1 - abs(d) / 0.35))
+    return min(1.0, w)
+
+
+def apply_road_wet(b, seed=0.0, drains=()):
+    for v in b.bm.verts:
+        x, y, z = v.co
+        if abs(y) < MEDIAN or z > 0.05:
+            continue
+        w = road_wet(x, y, z, seed)
+        for dx, dy in drains:
+            d = math.hypot(x - dx, (y - dy) * 1.5)
+            w = max(w, 0.9 * max(0.0, 1.0 - d / 1.4))
+        v[b.l_wet] = max(v[b.l_wet], w)
 
 
 def blvd_road_16m(b):
@@ -414,8 +484,9 @@ def blvd_road_16m(b):
     b.meta["views"] = [dict(eye=(-1.0, -9.5, 4.2), target=(3.5, 0.5, 0.0), lens=28, suffix="close")]
     _road_surface(b, "road")
     _lane_paint(b, "road")
-    _road_wear(b, "road")
+    drains = _road_wear(b, "road")
     median(b, -HALF, HALF, "med")
+    apply_road_wet(b, 0.0, drains)
 
 
 def blvd_road_crosswalk_16m(b):
@@ -435,7 +506,7 @@ def blvd_road_crosswalk_16m(b):
         # stop lines before the crossing
         for sx in (-1, 1):
             paint_bar(b, sx * (cw[1] + 1.0), side * 7.15, 0.45, 9.7, f"stop{side}{sx}", wear=0.3)
-    _road_wear(b, "xwalk", avoid=(cw[0] - 0.4, cw[1] + 0.4))
+    drains = _road_wear(b, "xwalk", avoid=(cw[0] - 0.4, cw[1] + 0.4))
     # median with a paved cut-through at road level
     median(b, -HALF, cw[0] - 0.6, "medw")
     median(b, cw[1] + 0.6, HALF, "mede")
@@ -452,6 +523,7 @@ def blvd_road_crosswalk_16m(b):
     # crosswalk bars through the refuge
     for i, yy in enumerate((-1.5, -0.3, 0.9)):
         paint_bar(b, 0, yy + 0.3, cw[1] - cw[0], 0.6, f"cwm{i}", lift=0.013, wear=0.3)
+    apply_road_wet(b, 5.0, drains)
 
 
 # --------------------------------------------------------------------------- #
@@ -551,6 +623,20 @@ def _sidewalk_base(b, seed, holes, red, extra=None):
             gb += 0.18 * max(0.0, _pnoise(v.co.x, v.co.y, 0.45, 12.0))
             v[b.l_gadd] = gb
     kerb(b, -HALF, HALF, seed + "k", red=red)
+    for v in b.bm.verts:
+        x, y, z = v.co
+        if z < 0.12:
+            continue
+        w = 0.0
+        for px in PIT_X:
+            dd = max(abs(x - px), abs(y - PIT_Y)) - (PIT_HALF + 0.1)
+            if dd < 0.6:
+                w = max(w, 0.6 * (1.0 - max(0.0, dd) / 0.6))
+        n = _pnoise(x, y, 0.55, 41.0)
+        if y > 2.2:
+            w = max(w, 0.45 * max(0.0, n - 0.3) / 0.4)
+        w = max(w, 0.3 * max(0.0, _pnoise(x, y, 0.9, 7.0) - 0.55) / 0.3)
+        v[b.l_wet] = max(v[b.l_wet], min(1.0, w))
     for px in PIT_X:
         tree_grate(b, px, PIT_Y, f"{seed}g{px}")
     # building-line drip strip: a band of darker granite setts against the facades
@@ -600,46 +686,57 @@ def blvd_sidewalk_16m(b):
     _sidewalk_base(b, "sw", holes=[], red=[(-8.0, -1.5), (5.0, 8.0)])
 
 
-def walk_star(b, cx, cy, seed):
-    """Walk-of-fame star: charcoal terrazzo square, coral-pink terrazzo star with a brass rim,
-    a brass emblem disc and a brass name plate, flush with the paving."""
+STAR_NAMES = ['ARIA VALE', 'DIRK STEELMAN', 'KIKI BELMONT', 'LOU MARCONI', 'VIC RAMOS', 'DOLLY SPARKS', 'RAY CORVO', 'GLORIA MAE', 'TEDDY FLASH', 'MONA LUXE']
+
+
+def walk_star(b, cx, cy, seed, idx=0):
+    """Walk-of-fame star (v3): charcoal terrazzo square, a big pink terrazzo star nearly filling it, a raised
+    polished brass rim that catches the light, a brass emblem disc and the honoree's name in brass."""
     r = rng(seed)
     with b.at((cx, cy, SW_TOP)):
         b.box((0.97, 0.97, 0.06), (0, 0, -0.03), "terrazzo_charcoal", bevel=0.012, seg=1)
-        pts = star_points(5, 0.43, 0.18, phase=-math.pi / 2)
-        b.ext(pts, -0.005, 0.0016, "terrazzo_star", axis="Z", bevel=0)
-        # brass rim: a band between the star outline and a slightly larger one
-        outer = star_points(5, 0.455, 0.192, phase=-math.pi / 2)
+        pts = star_points(5, 0.47, 0.2, phase=-math.pi / 2)
+        b.ext(pts, -0.005, 0.0018, "terrazzo_star", axis="Z", bevel=0)
+        outer = star_points(5, 0.5, 0.215, phase=-math.pi / 2)
         bm = b.bm
-        lo = [bm.verts.new((x, y, 0.0026)) for x, y in pts]
-        hi = [bm.verts.new((x, y, 0.0026)) for x, y in outer]
-        for k in range(len(pts)):
-            k2 = (k + 1) % len(pts)
+        # raised rim: inner top, outer top, outer bottom (a little wall that catches grazing light)
+        lo = [bm.verts.new((x, y, 0.005)) for x, y in pts]
+        hi = [bm.verts.new((x, y, 0.005)) for x, y in outer]
+        ob = [bm.verts.new((x, y, -0.002)) for x, y in outer]
+        ib = [bm.verts.new((x, y, -0.0005)) for x, y in pts]
+        n = len(pts)
+        for k in range(n):
+            k2 = (k + 1) % n
             bm.faces.new((lo[k], lo[k2], hi[k2], hi[k]))
-        b._finish(lo + hi, "brass")
-        # emblem disc in the lower part (toward +y here: the star's top points to the building line)
-        b.cyl(0.085, 0.004, (0, 0.1, 0.0), "brass", n=14, bevel=0)
+            bm.faces.new((hi[k], hi[k2], ob[k2], ob[k]))
+            bm.faces.new((ib[k], ib[k2], lo[k2], lo[k]))
+        b._finish(lo + hi + ob + ib, "brass_polished")
+        # emblem disc in the lower point area (the star's top points to the building line)
+        b.cyl(0.1, 0.005, (0, 0.13, 0.0), "brass_polished", n=16, bevel=0)
+        b.ring(0.085, 0.1, 0.004, 0.007, (0, 0.13, 0.0), "brass_aged", n=16)
         icon = r.choice(("camera", "record", "tv", "mask"))
         if icon == "camera":
-            b.box((0.07, 0.045, 0.004), (0, 0.1, 0.004), "terrazzo_charcoal", bevel=0)
-            b.cyl(0.018, 0.004, (0.0, 0.065, 0.004), "terrazzo_charcoal", n=8, bevel=0)
+            b.box((0.08, 0.05, 0.004), (0, 0.13, 0.005), "terrazzo_charcoal", bevel=0)
+            b.cyl(0.02, 0.004, (0.0, 0.09, 0.005), "terrazzo_charcoal", n=8, bevel=0)
         elif icon == "record":
-            b.cyl(0.06, 0.003, (0, 0.1, 0.004), "terrazzo_charcoal", n=16, bevel=0)
-            b.cyl(0.015, 0.003, (0, 0.1, 0.006), "brass", n=8, bevel=0)
+            b.cyl(0.07, 0.003, (0, 0.13, 0.005), "terrazzo_charcoal", n=16, bevel=0)
+            b.cyl(0.018, 0.003, (0, 0.13, 0.007), "brass_polished", n=8, bevel=0)
         elif icon == "tv":
-            b.box((0.075, 0.06, 0.004), (0, 0.1, 0.004), "terrazzo_charcoal", bevel=0)
+            b.box((0.085, 0.065, 0.004), (0, 0.13, 0.005), "terrazzo_charcoal", bevel=0)
         else:
-            b.cyl(0.035, 0.004, (-0.02, 0.1, 0.004), "terrazzo_charcoal", n=10, bevel=0)
-            b.cyl(0.035, 0.004, (0.025, 0.1, 0.004), "terrazzo_charcoal", n=10, bevel=0)
-        # name: two rows of brass letter blocks across the star's upper body
-        for row, yy in enumerate((-0.07, -0.015)):
-            n = r.randint(4, 6) if row == 0 else r.randint(5, 7)
-            w = 0.034
-            x0 = -(n * w) / 2 + w / 2
-            for k in range(n):
-                if r.random() < 0.12:
-                    continue
-                b.box((w * 0.72, 0.035, 0.003), (x0 + k * w, yy, 0.0015), "brass", bevel=0)
+            b.cyl(0.04, 0.004, (-0.022, 0.13, 0.005), "terrazzo_charcoal", n=10, bevel=0)
+            b.cyl(0.04, 0.004, (0.028, 0.13, 0.005), "terrazzo_charcoal", n=10, bevel=0)
+        # the name in raised brass letters, readable from the kerb side
+        name = STAR_NAMES[idx % len(STAR_NAMES)]
+        words = name.split(" ")
+        with b.at((0, 0, 0.0035), rz=math.pi):
+            for i, wd in enumerate(words[:2]):
+                text_flat(b, wd, 0.055, "brass_polished", (0.0, 0.035 - i * 0.07, 0.0))
+
+
+def text_flat(b, word, size, mat, at):
+    from . import facade as F
+    F.text(b, word, size, 0.002, mat, at=at, face_y=False, font=F.FONT_SANS)
 
 
 def blvd_sidewalk_stars_16m(b):
@@ -650,7 +747,7 @@ def blvd_sidewalk_stars_16m(b):
     holes = [(cx - 0.5, cx + 0.5, cy - 0.5, cy + 0.5) for cx, cy in centres]
     _sidewalk_base(b, "sws", holes=holes, red=[(-3.0, 3.0)])
     for i, (cx, cy) in enumerate(centres):
-        walk_star(b, cx, cy, f"star{i}")
+        walk_star(b, cx, cy, f"star{i}", idx=i)
 
 
 GENERATORS = {

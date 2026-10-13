@@ -55,7 +55,7 @@ def loft(b, stations, mat, n=16, p=3.2, cap=True):
     return b._finish(vs, mat)
 
 
-def wheel(b, name, x, y, r, w, rim="chrome", style="spokes", white_wall=False, side=1):
+def wheel(b, name, x, y, r, w, rim="chrome_bright", style="spokes", white_wall=False, side=1):
     """Child wheel object with its origin at the hub; the tyre axis is local X."""
     wb = b.child(name, (x, y, r))
     prof = [(r * 0.62, -w / 2), (r * 0.9, -w / 2), (r * 0.98, -w * 0.4), (r, -w * 0.15), (r, w * 0.15),
@@ -73,8 +73,10 @@ def wheel(b, name, x, y, r, w, rim="chrome", style="spokes", white_wall=False, s
             a = k * 2 * math.pi / 5
             wb.box((0.02, r * 0.5, 0.05), (sx * (w / 2 + 0.008), math.cos(a) * r * 0.32, math.sin(a) * r * 0.32),
                    "metal_galvdark", bevel=0, rot=(a, 0, 0))
-    wb.cyl(r * 0.16, 0.03, (sx * (w / 2 + 0.005), 0, 0), "chrome", n=10, axis="X",
-           rot=(0, 0, 0) if sx > 0 else (0, 0, math.pi), bevel=0.005, seg=1)
+    wb.lathe([(0.0, w / 2 + 0.03), (r * 0.22, w / 2 + 0.028), (r * 0.42, w / 2 + 0.012), (r * 0.5, w / 2 - 0.005)],
+             (0, 0, 0), "chrome_bright", n=14, rot=(0, math.pi / 2 * sx, 0), close_bottom=False)
+    wb.cyl(r * 0.1, 0.02, (sx * (w / 2 + 0.03), 0, 0), "chrome_smoked", n=8, axis="X",
+           rot=(0, 0, 0) if sx > 0 else (0, 0, math.pi), bevel=0)
     return wb
 
 
@@ -82,11 +84,11 @@ def lights(b, y_front, y_rear, hw, z_head, z_tail, head="round", tail_w=0.32, sp
     for sx in (-1, 1):
         x = sx * hw * spread
         if head == "round":
-            b.ring(0.085, 0.11, -0.02, 0.02, (x, y_front - 0.01, z_head), "chrome", n=14, rot=(-math.pi / 2, 0, 0))
+            b.ring(0.085, 0.11, -0.02, 0.02, (x, y_front - 0.01, z_head), "chrome_bright", n=14, rot=(-math.pi / 2, 0, 0))
             b.cyl(0.088, 0.03, (x, y_front - 0.035, z_head), "neon_white", n=14, axis="Y", bevel=0.01, seg=1)
         else:
             b.box((0.3, 0.06, 0.12), (x, y_front - 0.02, z_head), "neon_white", bevel=0.025, seg=2)
-            b.box((0.34, 0.05, 0.16), (x, y_front - 0.035, z_head), "chrome", bevel=0.02, seg=1)
+            b.box((0.34, 0.05, 0.16), (x, y_front - 0.035, z_head), "chrome_bright", bevel=0.02, seg=1)
         b.box((tail_w, 0.06, 0.12), (sx * hw * 0.68, y_rear + 0.015, z_tail), "neon_red", bevel=0.025, seg=2)
         b.box((0.08, 0.05, 0.06), (sx * hw * 0.82, y_front - 0.01, z_head - 0.14), "neon_orange", bevel=0.01, seg=1)
 
@@ -118,7 +120,7 @@ def arch(b, x, y, r, mat, side, z=None):
 
 
 def car_common(b, paint, L, hw, lower, cabin, wheel_y, r_wheel, track, z_head, z_tail, head="round", white_wall=False,
-               mirrors_y=None, rim="chrome", tw=0.24, bumper="chrome", chassis_z=(0.16, 0.42)):
+               mirrors_y=None, rim="chrome_bright", tw=0.24, bumper="chrome_bright", chassis_z=(0.16, 0.42)):
     """Shared body building: lower body loft, greenhouse, roof cap, chassis, arches, wheels, bumpers."""
     loft(b, lower, paint, n=18, p=3.0)
     if cabin:
@@ -140,17 +142,49 @@ def car_common(b, paint, L, hw, lower, cabin, wheel_y, r_wheel, track, z_head, z
     plate(b, y1 + 0.06, zb + 0.06, True)
     plate(b, y0 - 0.06, zb + 0.12, False)
     if mirrors_y is not None:
+        zb_ = max(st[3] for st in lower)
         for sx in (-1, 1):
-            b.box((0.16, 0.05, 0.03), (sx * (hw + 0.04), mirrors_y, lower[0][3] + 0.1), "metal_black", bevel=0)
-            b.box((0.12, 0.08, 0.1), (sx * (hw + 0.12), mirrors_y, lower[0][3] + 0.15), paint, bevel=0.03, seg=2)
+            b.box((0.16, 0.05, 0.03), (sx * (hw + 0.04), mirrors_y, zb_ + 0.04), "chrome_bright", bevel=0)
+            b.box((0.12, 0.08, 0.1), (sx * (hw + 0.12), mirrors_y, zb_ + 0.09), "chrome_bright", bevel=0.03, seg=2)
+            b.box((0.1, 0.01, 0.08), (sx * (hw + 0.12), mirrors_y - 0.045, zb_ + 0.09), "mirror", bevel=0)
     # door handles and a chrome belt line
     for sx in (-1, 1):
         for yy in (0.1, -0.9):
-            b.box((0.02, 0.14, 0.03), (sx * (hw + 0.004), yy, z_head + 0.12), "chrome", bevel=0)
+            b.box((0.02, 0.14, 0.03), (sx * (hw + 0.004), yy, z_head + 0.12), "chrome_bright", bevel=0)
 
 
-def greenhouse(b, paint, y_rear, y_front, y_top0, y_top1, hw_b, hw_t, z_belt, z_roof, pillars=True):
-    """Glass cabin with a body-coloured roof and pillars (A, B, C)."""
+def cabin_interior(b, y_rear, y_front, hw, z_belt, seat="leather_black", dash="plastic_black", rows=2, driver_x=-0.4):
+    """What you see through glass_car: a dark cabin floor at the belt line, seat backs with headrests,
+    the dash with gauges and a steering wheel."""
+    b.span(-hw + 0.05, hw - 0.05, y_rear + 0.1, y_front - 0.05, z_belt + 0.003, z_belt + 0.012, "rubber_dark", bevel=0)
+    L = y_front - y_rear
+    ys = [y_front - 0.75 - k * 0.85 for k in range(rows)]
+    for yy in ys:
+        if yy < y_rear + 0.25:
+            continue
+        for sx in ((-1, 1) if hw > 0.75 else (0,)):
+            x = sx * hw * 0.45
+            with b.at((x, yy, z_belt), rx=-0.2):
+                b.box((hw * 0.78, 0.14, 0.42), (0, 0, 0.18), seat, bevel=0.05, seg=2)
+                b.box((hw * 0.42, 0.1, 0.16), (0, 0.01, 0.48), seat, bevel=0.04, seg=1)
+    b.span(-hw + 0.06, hw - 0.06, y_front - 0.32, y_front - 0.05, z_belt, z_belt + 0.13, dash, bevel=0.03, seg=1)
+    for k in range(2):
+        b.cyl(0.04, 0.01, (driver_x - 0.06 + k * 0.12, y_front - 0.33, z_belt + 0.09), "neon_white", n=8, axis="Y",
+              bevel=0, rot=(0, 0, math.pi))
+    with b.at((driver_x, y_front - 0.45, z_belt + 0.12), rx=-1.0):
+        b.ring(0.15, 0.18, -0.012, 0.012, (0, 0, 0), "plastic_black", n=14)
+        b.box((0.3, 0.02, 0.02), (0, 0, 0), "plastic_black", bevel=0)
+    b.cyl(0.02, 0.2, (driver_x, y_front - 0.4, z_belt), "plastic_black", n=5, bevel=0, rot=(-0.9, 0, 0))
+
+
+def greenhouse(b, paint, y_rear, y_front, y_top0, y_top1, hw_b, hw_t, z_belt, z_roof, pillars=True,
+               seat="leather_black"):
+    """Glass cabin (see-through glass_car) with a body-coloured roof, pillars (A, B, C), chrome window trim
+    and a simple interior."""
+    cabin_interior(b, y_rear, y_front, hw_b, z_belt, seat=seat)
+    for sx in (-1, 1):
+        b.box((0.012, y_front - y_rear - 0.1, 0.025), (sx * (hw_b + 0.005), (y_front + y_rear) / 2, z_belt + 0.02),
+              "chrome_bright", bevel=0)
     st = [(y_rear, hw_b, z_belt, z_belt + 0.06, hw_b), (y_top0, hw_b, z_belt, z_roof, hw_t),
           ((y_top0 + y_top1) / 2, hw_b, z_belt, z_roof + 0.02, hw_t), (y_top1, hw_b, z_belt, z_roof, hw_t),
           (y_front, hw_b, z_belt, z_belt + 0.05, hw_b)]
@@ -174,7 +208,7 @@ def greenhouse(b, paint, y_rear, y_front, y_top0, y_top1, hw_b, hw_t, z_belt, z_
         b.box((0.45, 0.02, 0.015), (sx, y_front - 0.05, z_belt + 0.06), "metal_black", bevel=0, rot=(0.3, 0, 0.25))
 
 
-def sedan_body(b, paint, L=4.6, hw=0.9, roof=1.42, extras=None, head="square", rim="chrome", z_belt=0.92):
+def sedan_body(b, paint, L=4.6, hw=0.9, roof=1.42, extras=None, head="square", rim="chrome_bright", z_belt=0.92):
     yr, yf = -L / 2, L / 2
     lower = [(yr, hw * 0.82, 0.4, 0.78), (yr + 0.08, hw * 0.95, 0.32, 0.88), (yr + 0.5, hw, 0.28, z_belt + 0.03),
              (-0.5, hw, 0.27, z_belt + 0.02), (0.6, hw, 0.27, z_belt), (yf - 0.6, hw * 0.99, 0.28, z_belt - 0.06),
@@ -183,7 +217,7 @@ def sedan_body(b, paint, L=4.6, hw=0.9, roof=1.42, extras=None, head="square", r
                head=head, mirrors_y=0.55, rim=rim)
     greenhouse(b, paint, yr + 0.75, yf - 1.35, yr + 1.4, 0.35, hw - 0.05, hw - 0.2, z_belt, roof)
     # grille
-    b.box((hw * 0.9, 0.04, 0.16), (0, yf + 0.0, z_belt - 0.3), "chrome", bevel=0.02, seg=1)
+    b.box((hw * 0.9, 0.04, 0.16), (0, yf + 0.0, z_belt - 0.3), "chrome_bright", bevel=0.02, seg=1)
     for k in range(4):
         b.box((hw * 0.84, 0.02, 0.018), (0, yf + 0.015, z_belt - 0.36 + k * 0.04), "metal_black", bevel=0)
     if extras:
@@ -235,20 +269,20 @@ def car_convertible(b):
             b.box((hw * 0.78, 0.04, 0.36), (sx * hw * 0.43, yy - 0.2, zb + 0.15), "leather_tan", bevel=0.02, seg=1,
                   rot=(-0.22, 0, 0))
     b.box((hw * 1.75, 0.3, 0.16), (0, 0.85, zb + 0.06), paint, bevel=0.06, seg=2)
-    b.ring(0.16, 0.19, -0.012, 0.012, (0.4, 0.6, zb + 0.25), "chrome", n=14, rot=(1.2, 0, 0))
+    b.ring(0.16, 0.19, -0.012, 0.012, (0.4, 0.6, zb + 0.25), "chrome_bright", n=14, rot=(1.2, 0, 0))
     # windshield with a chrome frame
     b.box((hw * 1.75, 0.03, 0.42), (0, 1.0, zb + 0.28), "glass_car", bevel=0.01, seg=1, rot=(-0.45, 0, 0))
     b.tube([(-hw * 0.88, 0.95, zb + 0.02), (-hw * 0.88, 1.1, zb + 0.48), (hw * 0.88, 1.1, zb + 0.48),
-            (hw * 0.88, 0.95, zb + 0.02)], 0.025, "chrome", sides=6)
+            (hw * 0.88, 0.95, zb + 0.02)], 0.025, "chrome_bright", sides=6)
     # tail fins and the chrome spear
     for sx in (-1, 1):
         with b.at((sx * (hw - 0.07), 0, zb + 0.02)):
             b.ext([(yr - 0.02, 0.0), (yr + 1.6, 0.0), (yr + 0.9, 0.06), (yr + 0.1, 0.17)], -0.06, 0.06, paint,
                   axis="X", bevel=0.025, seg=2)
-        b.box((0.03, 2.6, 0.04), (sx * (hw + 0.012), 0.2, zb - 0.2), "chrome", bevel=0.01, seg=1)
+        b.box((0.03, 2.6, 0.04), (sx * (hw + 0.012), 0.2, zb - 0.2), "chrome_bright", bevel=0.01, seg=1)
         b.box((0.06, 0.1, 0.18), (sx * hw * 0.7, yr - 0.0, zb + 0.15), "neon_red", bevel=0.02, seg=1)
     # big chrome grille
-    b.box((hw * 1.6, 0.06, 0.2), (0, yf + 0.01, zb - 0.35), "chrome", bevel=0.03, seg=1)
+    b.box((hw * 1.6, 0.06, 0.2), (0, yf + 0.01, zb - 0.35), "chrome_bright", bevel=0.03, seg=1)
     for k in range(6):
         b.box((0.02, 0.03, 0.17), (-hw * 0.7 + k * hw * 0.28, yf + 0.03, zb - 0.35), "metal_black", bevel=0)
 
@@ -270,7 +304,7 @@ def car_suv(b):
     b.cyl(0.36, 0.22, (0, yr - 0.02, 0.95), "rubber_black", n=16, axis="Y", rot=(0, 0, math.pi), bevel=0.04, seg=1)
     b.box((hw * 1.3, 0.04, 0.22), (0, yf + 0.0, zb - 0.32), "metal_black", bevel=0.02, seg=1)
     for k in range(3):
-        b.box((hw * 1.2, 0.02, 0.02), (0, yf + 0.02, zb - 0.4 + k * 0.07), "chrome", bevel=0)
+        b.box((hw * 1.2, 0.02, 0.02), (0, yf + 0.02, zb - 0.4 + k * 0.07), "chrome_bright", bevel=0)
 
 
 def car_limo(b):
@@ -284,13 +318,13 @@ def car_limo(b):
              (0.0, hw, 0.27, zb + 0.02), (yf - 0.7, hw, 0.28, zb - 0.04), (yf - 0.12, hw * 0.95, 0.32, zb - 0.12),
              (yf, hw * 0.84, 0.4, zb - 0.18)]
     car_common(b, paint, L, hw, lower, None, (yf - 0.95, yr + 0.9), 0.35, hw * 1.72, zb - 0.28, zb - 0.16,
-               head="square", mirrors_y=1.65)
-    greenhouse(b, paint, yr + 0.85, yf - 1.6, yr + 1.5, 1.1, hw - 0.05, hw - 0.18, zb, 1.42)
-    b.box((hw * 1.0, 0.05, 0.18), (0, yf + 0.0, zb - 0.3), "chrome", bevel=0.02, seg=1)
+               head="square", mirrors_y=1.65, white_wall=True)
+    greenhouse(b, paint, yr + 0.85, yf - 1.6, yr + 1.5, 1.1, hw - 0.05, hw - 0.18, zb, 1.42, seat="leather_cream")
+    b.box((hw * 1.0, 0.05, 0.18), (0, yf + 0.0, zb - 0.3), "chrome_bright", bevel=0.02, seg=1)
     for k in range(5):
         b.box((0.02, 0.03, 0.15), (-hw * 0.4 + k * hw * 0.2, yf + 0.02, zb - 0.3), "metal_black", bevel=0)
     for sx in (-1, 1):
-        b.box((0.025, L * 0.8, 0.03), (sx * (hw + 0.01), 0, zb - 0.12), "chrome", bevel=0)
+        b.box((0.025, L * 0.8, 0.03), (sx * (hw + 0.01), 0, zb - 0.12), "chrome_bright", bevel=0)
 
 
 def van_delivery(b):
@@ -318,7 +352,7 @@ def van_delivery(b):
     b.box((hw * 1.9, 0.04, 1.8), (0, yr - 0.01, 1.42), paint, bevel=0.02, seg=1)
     b.box((0.02, 0.05, 1.7), (0, yr - 0.02, 1.42), "metal_dark", bevel=0)
     for sx in (-1, 1):
-        b.box((0.03, 0.06, 0.3), (sx * 0.12, yr - 0.03, 1.3), "chrome", bevel=0)
+        b.box((0.03, 0.06, 0.3), (sx * 0.12, yr - 0.03, 1.3), "chrome_bright", bevel=0)
 
 
 def bus_tour(b):
@@ -329,13 +363,14 @@ def bus_tour(b):
     L, hw = 10.5, 1.25
     yr, yf = -L / 2, L / 2
     b.box((hw * 2, L - 0.3, 2.0), (0, 0, 0.4 + 1.0), paint, bevel=0.15, seg=3, sub=(1.2, 1.0, 1.0))
-    b.box((hw * 2 + 0.02, L - 0.5, 0.75), (0, 0.0, 1.55), "glass_car", bevel=0.06, seg=1, sub=(0, 1.5, 0))
+    b.box((hw * 2 + 0.02, L - 0.5, 0.75), (0, 0.0, 1.55), "window_dim", bevel=0.06, seg=1, sub=(0, 1.5, 0))
     for k in range(9):
         y = yr + 0.9 + k * 1.05
         for sx in (-1, 1):
             b.box((0.04, 0.08, 0.8), (sx * (hw + 0.01), y, 1.55), paint, bevel=0)
     # windshield + destination sign
-    b.box((hw * 1.8, 0.05, 1.0), (0, yf - 0.1, 1.45), "glass_car", bevel=0.05, seg=1, rot=(-0.12, 0, 0))
+    b.box((hw * 1.8, 0.05, 1.0), (0, yf - 0.1, 1.45), "window_dim", bevel=0.05, seg=1, rot=(-0.12, 0, 0))
+    b.pane(-hw * 0.88, hw * 0.88, 1.0, 1.95, yf - 0.05, "glass_car")
     b.box((hw * 1.6, 0.06, 0.3), (0, yf - 0.12, 2.2), "metal_black", bevel=0.02, seg=1)
     F.text(b, "STAR TOURS", 0.18, 0.01, "neon_orange", at=(0, yf - 0.08, 2.2))
     # upper deck: floor, low wall, seats, railing, a little canopy at the front
@@ -343,9 +378,9 @@ def bus_tour(b):
     b.box((hw * 2 - 0.1, L - 0.5, 0.06), (0, 0, zd), "wood_deck", bevel=0.02, seg=1, sub=(0, 1.5, 0))
     for sx in (-1, 1):
         b.box((0.08, L - 0.4, 0.6), (sx * (hw - 0.04), 0, zd + 0.3), paint, bevel=0.03, seg=2, sub=(0, 1.5, 0))
-        b.tube([(sx * (hw - 0.04), yr + 0.3, zd + 1.0), (sx * (hw - 0.04), yf - 0.3, zd + 1.0)], 0.03, "chrome", sides=6)
+        b.tube([(sx * (hw - 0.04), yr + 0.3, zd + 1.0), (sx * (hw - 0.04), yf - 0.3, zd + 1.0)], 0.03, "chrome_bright", sides=6)
         for k in range(8):
-            b.cyl(0.02, 0.4, (sx * (hw - 0.04), yr + 0.4 + k * 1.35, zd + 0.6), "chrome", n=5, bevel=0)
+            b.cyl(0.02, 0.4, (sx * (hw - 0.04), yr + 0.4 + k * 1.35, zd + 0.6), "chrome_bright", n=5, bevel=0)
     for k in range(7):
         y = yr + 1.0 + k * 1.2
         for sx in (-1, 1):
@@ -353,7 +388,7 @@ def bus_tour(b):
             b.box((0.9, 0.1, 0.45), (sx * 0.6, y - 0.24, zd + 0.7), "leather_cream", bevel=0.04, seg=1,
                   rot=(-0.15, 0, 0))
             for k2 in range(2):
-                b.box((0.05, 0.05, 0.45), (sx * (0.25 + k2 * 0.7), y, zd + 0.2), "chrome", bevel=0)
+                b.box((0.05, 0.05, 0.45), (sx * (0.25 + k2 * 0.7), y, zd + 0.2), "chrome_bright", bevel=0)
     b.box((hw * 2 - 0.1, 0.06, 0.6), (0, yr + 0.15, zd + 0.3), paint, bevel=0.03, seg=1)
     b.box((hw * 2 - 0.1, 0.06, 0.6), (0, yf - 0.15, zd + 0.3), paint, bevel=0.03, seg=1)
     # headline banner on both sides
