@@ -65,6 +65,19 @@ bodyguard (huge, bald, beard, black suit, sunglasses), Vic the rival (khaki vest
 Heroes get animated faces (blink, smile, shock, anger, sad, talk, kiss); crowds get a few simpler
 expressions.
 
+Faces must be appealing, never uncanny. What that took:
+- Eyes sit in the face, not on it: the eyeball's front stands only slightly proud of the face, and
+  one lid shell wraps it with an almond opening and a strong upper lid line. No socket rim, no
+  goggles.
+- Smooth, simple forms: every mesh is shaded with the normals of the shape it was sculpted from,
+  so decimated cheeks show no facets. Wrinkles, bags and cheekbones are soft and few.
+- Brows are thin, crisp, tapered shapes lying flat on the brow, darker than the skin. Grown-ups
+  get wide mouths.
+- Stubble is a soft cool tint that fades into the skin, not a grey patch.
+- Sunglasses read as dark glossy lenses in sturdy frames, set clear of the face. Never white or
+  skin-coloured lenses or frames.
+- Long hair is a few broad sculpted locks that flow from the part and wave together, not strands.
+
 ## UI
 
 Diegetic mix: Lou's phone holds the feed, messages and map; the viewfinder shows the camera's own

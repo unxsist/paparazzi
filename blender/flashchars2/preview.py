@@ -16,6 +16,10 @@ from mathutils import Vector
 from . import util as U
 
 COLOR_ATTR = "Col"
+# skin tints, the same as the game's skin material (Surfaces.cs): five o'clock shadow and blush
+SKIN_STUBBLE = (0.46, 0.49, 0.62)
+SKIN_BLUSH = (1.0, 0.70, 0.68)
+SKIN_TINT_GAIN = 1.0
 
 
 def setup_cycles(scene, samples=32, size=(960, 540), threads=2, transparent=False):
@@ -275,7 +279,35 @@ def upgrade_materials():
         mix.inputs["Factor"].default_value = 1.0
         mix.inputs[6].default_value = b.inputs["Base Color"].default_value
         nt.links.new(mr.outputs["Result"], mix.inputs[7])
-        nt.links.new(mix.outputs[2], b.inputs["Base Color"])
+        if surf == "skin" and name not in ("skin_mouth", "skin_tongue"):
+            # soft stubble / blush from the vertex colours (B amount, A stubble or blush), as in the game
+            tint = nt.nodes.new("ShaderNodeMix")
+            tint.data_type = "RGBA"
+            tint.inputs[6].default_value = SKIN_BLUSH + (1.0,)
+            tint.inputs[7].default_value = SKIN_STUBBLE + (1.0,)
+            sep_a = nt.nodes.new("ShaderNodeAttribute")
+            sep_a.attribute_type = "GEOMETRY"
+            sep_a.attribute_name = COLOR_ATTR
+            nt.links.new(sep_a.outputs["Alpha"], tint.inputs["Factor"])
+            tinted = nt.nodes.new("ShaderNodeMix")
+            tinted.data_type = "RGBA"
+            tinted.blend_type = "MULTIPLY"
+            tinted.inputs["Factor"].default_value = 1.0
+            nt.links.new(mix.outputs[2], tinted.inputs[6])
+            nt.links.new(tint.outputs[2], tinted.inputs[7])
+            amt = nt.nodes.new("ShaderNodeMath")
+            amt.operation = "MULTIPLY"
+            amt.use_clamp = True
+            amt.inputs[1].default_value = SKIN_TINT_GAIN
+            nt.links.new(sep.outputs[2], amt.inputs[0])
+            out_mix = nt.nodes.new("ShaderNodeMix")
+            out_mix.data_type = "RGBA"
+            nt.links.new(amt.outputs[0], out_mix.inputs["Factor"])
+            nt.links.new(mix.outputs[2], out_mix.inputs[6])
+            nt.links.new(tinted.outputs[2], out_mix.inputs[7])
+            nt.links.new(out_mix.outputs[2], b.inputs["Base Color"])
+        else:
+            nt.links.new(mix.outputs[2], b.inputs["Base Color"])
 
 
 def render(scene, path):

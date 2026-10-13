@@ -41,7 +41,7 @@ class FaceParams:
     cheekbone: float = 0.0
     eye_r: float = 0.100
     eye_x: float = 0.172
-    eye_fwd: float = 0.0         # extra forward offset of the eyes
+    eye_fwd: float = 0.0         # how much further the eyeballs stand out of the face (hh; negative: deeper set)
     lid_up: float = 31.0         # degrees: front elevation of the upper lid margin
     lid_low: float = -33.0       # front elevation of the lower lid margin
     lid_corner: float = 62.0     # azimuth of the eye corners
@@ -81,6 +81,7 @@ class FaceParams:
     brow_gap: float = 1.0
     brow_z: float = 0.0          # extra brow height (hh); negative sits the brows lower over the eyes
     brow_colour: str = "hair_brown"
+    brow_paint: bool = False     # brows painted onto the skin (flush) instead of thin raised sheets
     skin: str = "light"
     lipstick: str = ""
 
@@ -120,6 +121,14 @@ class Head:
     def add(self, node, k):
         self.parts.append((node, self.L(k)))
 
+    def front(self, x, z, default=0.30):
+        """Head-local y of the front-most surface of the parts so far at (x, z)."""
+        face = S.Union(list(self.parts))
+        ys = np.linspace(0.0, 0.75, 301)
+        v = S.eval_points(face, np.array([self.P(x, y, z) for y in ys]))
+        inside = np.nonzero(v < 0)[0]
+        return float(ys[inside.max()]) if len(inside) else default
+
     def cut(self, node, k):
         self.cuts.append((node, self.L(k)))
 
@@ -151,13 +160,20 @@ class Head:
         # --- face mass, cheeks, jaw, chin ------------------------------
         fw = f.face_w * 0.5
         self.add(self.E((0, 0.12, -0.15), (fw, 0.30, 0.24)), 0.10)
-        self.add(self.E((0, 0.165, -0.035), (0.415 * f.cranium_w / 0.8, 0.235, 0.20)), 0.08)   # front face plane
+        self.add(self.E((0, 0.165, -0.035), (0.39 * f.cranium_w / 0.8, 0.235, 0.20)), 0.08)   # front face plane
         jw = f.jaw_w * 0.5
         jz = chin + 0.14 - 0.04 * f.jaw_drop
         if f.jaw_square > 0:
+            # a square jaw that tapers toward the chin (a block reads as a marshmallow)
             sq = f.jaw_square
-            self.add(S.RoundBox(self.P(0, 0.10, jz + 0.01), [self.L(jw * 0.98), self.L(0.24), self.L(0.10 + 0.03 * f.jaw_drop)],
-                                self.L(0.095 - 0.035 * sq)), 0.07)
+            box = S.RoundBox(self.P(0, 0.10, jz + 0.01), [self.L(jw * 0.98), self.L(0.24), self.L(0.10 + 0.03 * f.jaw_drop)],
+                             self.L(0.095 - 0.035 * sq))
+            ox_, cy_, hy_ = self.o[0], self.o[1] + self.L(0.10), self.L(0.24)
+
+            def taper(X, Y, Z, ox_=ox_, cy_=cy_, hy_=hy_):
+                u = np.clip((Y - cy_) / hy_, -1.0, 1.0) * 0.5 + 0.5
+                return ox_ + (X - ox_) / (1.0 - 0.30 * u * u), Y, Z
+            self.add(S.Warp(box, taper, self.L(0.06)), 0.07)
         self.add(self.E((0, 0.10, jz), (jw, 0.25, 0.13 + 0.03 * f.jaw_drop)), 0.08)
         for sx in (-1, 1):   # jaw angles under the ears
             self.add(self.E((sx * jw * 0.85, -0.02, jz + 0.07), (0.09, 0.11, 0.11)), 0.08)
@@ -165,17 +181,27 @@ class Head:
         self.add(self.E((0, 0.285 + f.chin_fwd * 0.05, chin + 0.07 - 0.015 * f.jaw_drop),
                         (f.chin_w * 0.55 * cs, 0.08 * cs, 0.07 * cs)), 0.06)
         if f.chin_cleft > 0:
-            cy_ = 0.36 + f.chin_fwd * 0.05
-            self.cut(self.RC((0, cy_, chin + 0.04), (0, cy_, chin + 0.11), 0.008 * f.chin_cleft, 0.004 * f.chin_cleft), 0.02)
+            # a shallow vertical groove just under the chin's surface (deeper, it reads as a hole)
+            chin_y = self.front(0.0, chin + 0.07)
+            self.cut(self.RC((0, chin_y + 0.004, chin + 0.035), (0, chin_y + 0.003, chin + 0.10),
+                             0.010 * f.chin_cleft, 0.006 * f.chin_cleft), 0.010)
         ck = f.cheek
         for sx in (-1, 1):
             self.add(self.E((sx * 0.185, 0.275, -0.165), (0.12 * ck, 0.10 * ck, 0.10 * ck)), 0.07)
             if f.cheekbone > 0:
-                self.add(self.E((sx * 0.25, 0.22, -0.05), (0.085, 0.08, 0.05 * f.cheekbone)), 0.06)
+                self.add(self.E((sx * 0.25, 0.22, -0.05), (0.085, 0.08, 0.03 + 0.025 * f.cheekbone)), 0.07)
 
         # --- eyes: sockets, then lids -------------------------------
+        # The eye depth follows the face: the eyeball's front stands a little proud of the face
+        # (eye_fwd adds to that), but never so far that the face falls away behind its outer
+        # corner (that is what shows a socket rim, or the lids as goggles).
         er = f.eye_r
-        ey = 0.33 + f.eye_fwd
+        front = self.front
+        ca = math.radians(f.lid_corner)
+        ey_centre = front(f.eye_x, 0.0) + 0.022 + f.eye_fwd - er
+        ey_corner = front(f.eye_x + er * math.sin(ca), 0.0) - 0.004 - er * math.cos(ca)
+        ey = min(ey_centre, ey_corner)
+        self.lm["eye_y"] = ey
         self.lm["eye_rad"] = self.L(er)
         for side, sx in (("l", -1), ("r", 1)):
             c = self.P(sx * f.eye_x, ey, 0.0)
@@ -187,8 +213,8 @@ class Head:
         if f.brow_ridge > 0.5:
             br = f.brow_ridge - 0.5
             for sx in (-1, 1):
-                self.add(self.E((sx * (f.eye_x + 0.01), ey + 0.06 + 0.03 * f.brow_fwd, er + 0.05),
-                                (0.15, 0.07, 0.045 * br + 0.01)), 0.06)
+                self.add(self.E((sx * (f.eye_x + 0.005), ey + 0.06 + 0.03 * f.brow_fwd, er + 0.05),
+                                (0.12, 0.07, 0.045 * br + 0.01)), 0.08)
             self.add(self.E((0, ey + 0.08, er * 0.6), (0.06, 0.05, 0.06 * br + 0.02)), 0.06)
 
         # --- nose ----------------------------------------------------
@@ -259,16 +285,20 @@ class Head:
 
         # --- age ------------------------------------------------------
         if f.eye_bags > 0:
+            # soft pouches under the lower lids, blended wide so they never read as a ledge
             for sx in (-1, 1):
-                self.add(self.E((sx * f.eye_x, ey + 0.035, -er - 0.035), (0.075, 0.035, 0.022 * f.eye_bags)), 0.02)
+                self.add(self.E((sx * (f.eye_x + 0.01), ey + er * 0.62, -er - 0.030), (0.070, 0.034, 0.012 + 0.016 * f.eye_bags)), 0.04)
 
         # --- eyelid shells ---------------------------------------------
+        # one lid shell wraps each eyeball except for the almond opening, and the face in front
+        # of the opening is cut away, so the socket edge never shows (no crater rim)
         self.lids = {}
         for side, sx in (("l", -1), ("r", 1)):
             lid = EyeLids(self, side)
             self.lids[side] = lid
+            self.cuts.append((lid.aperture(), self.L(0.004)))
             for n in lid.nodes():
-                self.adds.append((n, self.L(0.03)))
+                self.adds.append((n, self.L(0.018)))
 
     # ------------------------------------------------------------------
     def wrinkle_field(self):
@@ -283,17 +313,17 @@ class Head:
             lz = (Z - ez_eye) / hh
             lx = (X - o[0]) / hh
             ly = (Y - o[1]) / hh
-            # forehead: 3 horizontal lines between z 0.20 and 0.36, front only
-            front = U.smoothstep(0.20, 0.32, ly) * U.smoothstep(0.42, 0.25, np.abs(lx))
-            band = U.smoothstep(0.17, 0.22, lz) * U.smoothstep(0.40, 0.34, lz)
-            lines = np.maximum(0.0, np.cos((lz - 0.20) * 2 * math.pi / 0.065)) ** 6
-            d = lines * band * front * (0.0035 * hh * w)
+            # forehead: two or three soft creases between z 0.20 and 0.34, front and centre only
+            front = U.smoothstep(0.20, 0.32, ly) * U.smoothstep(0.34, 0.16, np.abs(lx))
+            band = U.smoothstep(0.17, 0.23, lz) * U.smoothstep(0.37, 0.30, lz)
+            lines = np.maximum(0.0, np.cos((lz - 0.20) * 2 * math.pi / 0.060)) ** 2.5
+            d = lines * band * front * (0.0020 * hh * w)
             # crow's feet: rays at the outer eye corners
             ex = np.abs(lx) - (f.eye_x + f.eye_r * 0.95)
             ang = np.arctan2(lz, np.maximum(ex, 1e-4))
             near = U.smoothstep(0.10, 0.02, np.sqrt(ex ** 2 + lz ** 2)) * U.smoothstep(-0.01, 0.02, ex)
             rays = np.maximum(0.0, np.cos(ang * 7.0)) ** 8
-            d = d + rays * near * U.smoothstep(0.15, 0.30, ly) * (0.0025 * hh * w)
+            d = d + rays * near * U.smoothstep(0.15, 0.30, ly) * (0.0016 * hh * w)
             return d.astype(np.float32)
         return fn
 
@@ -355,32 +385,58 @@ class EyeLids:
     def from_local(self, q):
         return q @ self.R.T + self.c
 
+    def _cover(self, qx, qy, qz, rr):
+        """> 0 where a lid covers the eye (above the upper margin plane or below the lower one),
+        < 0 inside the almond opening; both margins meet at the corners, so everything behind
+        the corners is covered."""
+        nu, du = self.plane(self.up, True, r=1.0)
+        nl, dl = self.plane(self.low, False, r=1.0)
+        mu = (qx * nu[0] + qy * nu[1] + qz * nu[2]) / rr - du
+        ml = (qx * nl[0] + qy * nl[1] + qz * nl[2]) / rr - dl
+        return mu, ml
+
     def nodes(self):
-        """Lid shells: thin at the margin, thickening away from it so the
-        lids flow into the brow and the cheek."""
-        out = []
+        """The lid shell: a sphere shell over the eyeball, open at the almond, thin at the
+        margins and thickening away from them so the lids flow into the brow and the cheek; the
+        upper lid is the heavier one."""
         rin = self.r + 0.0004
         t0 = self.t
         hh = self.head.hh
-        f = self.head.fp
-        for upper, phi, A, mmax in ((True, self.up, 0.006 * hh, 0.75), (False, self.low, 0.004 * hh, 0.55)):
-            n_loc, d = self.plane(phi, upper, r=1.0)
-            c, R = self.c, self.R
-            kr = t0 * 0.8
+        c, R = self.c, self.R
+        kr = t0 * 0.8
+        up_t, low_t = t0 * 1.3, t0 * 0.75           # margin thickness: a strong upper lid line
+        far_t = t0 * 1.1 + 0.002 * hh               # away from the margins both lids end the same (no step behind the corners)
+        up_a = far_t - up_t
 
-            def lid_f(X, Y, Z, n_loc=n_loc, d=d, A=A, c=c, R=R, mmax=mmax):
-                qx, qy, qz = S._local(X, Y, Z, c, R)
-                rr = np.sqrt(qx * qx + qy * qy + qz * qz) + 1e-9
-                m = (qx * n_loc[0] + qy * n_loc[1] + qz * n_loc[2]) / rr - d
-                thick = t0 + A * U.smoothstep(0.02, 0.30, m)
-                shell = np.maximum(rr - (rin + thick), rin - rr)
-                g = S.smax(shell, -m * rin, kr)                    # rounded margin
-                g = S.smax(g, (m - mmax) * rin, 4 * t0)             # angular window
-                back = -(qy - 0.30 * rin)                          # keep the front
-                return S.smax(g, back, 4 * t0)
-            ext = rin + t0 + A
-            out.append(S.Func(lid_f, lo=self.c - ext * 1.15, hi=self.c + ext * 1.15))
-        return out
+        def lid_f(X, Y, Z):
+            qx, qy, qz = S._local(X, Y, Z, c, R)
+            rr = np.sqrt(qx * qx + qy * qy + qz * qz) + 1e-9
+            mu, ml = self._cover(qx, qy, qz, rr)
+            w = U.smoothstep(-0.06, 0.06, mu - ml)
+            tu = up_t + (far_t - up_t) * U.smoothstep(0.02, 0.35, mu)
+            tl = low_t + (far_t - low_t) * U.smoothstep(0.02, 0.35, ml)
+            thick = tl + (tu - tl) * w
+            shell = np.maximum(rr - (rin + thick), rin - rr)
+            cover = np.maximum(mu, ml)
+            return S.smax(shell, -cover * rin, kr).astype(np.float32)   # the opening, with rounded margins
+        ext = rin + max(up_t, far_t)
+        return [S.Func(lid_f, lo=self.c - ext * 1.15, hi=self.c + ext * 1.15)]
+
+    def aperture(self):
+        """Cutter: the cone from the eye centre through the almond opening (out to twice the eye
+        radius), so no face mass sits in front of the open eye."""
+        c, R, r = self.c, self.R, self.r
+
+        def ap_f(X, Y, Z):
+            qx, qy, qz = S._local(X, Y, Z, c, R)
+            rr = np.sqrt(qx * qx + qy * qy + qz * qz) + 1e-9
+            mu, ml = self._cover(qx, qy, qz, rr)
+            # a touch narrower than the lids' opening, so it never runs out of the corners as a slit
+            return np.maximum((np.maximum(mu, ml) + 0.05) * rr, rr - reach).astype(np.float32)
+        # only as far out as the lids reach (further, it would carve slits toward the nose)
+        reach = self.r + max(1.6 * self.t, self.head.L(0.03))
+        ext = reach * 1.05
+        return S.Func(ap_f, lo=self.c - ext, hi=self.c + ext)
 
 
 # ---------------------------------------------------------------------------
@@ -512,13 +568,13 @@ def _iris_depth(th, beta_i):
 # ---------------------------------------------------------------------------
 # eyebrows and lashes
 # ---------------------------------------------------------------------------
-def brow_nodes(head, side, skin_node):
-    """Chunky sculpted eyebrow: a tapered flat chain sitting on the brow,
-    with strand grooves.  Returns an SDF node."""
+def brow_nodes(head, side, skin_node, painted=True):
+    """Eyebrow: a crisp, flat, tapered shape on the brow. Painted (the default): a volume the skin
+    passes through, whose footprint is painted onto the skin (_classify_head), flush like a drawn
+    brow; otherwise a thin raised sheet. Returns an SDF node."""
     f = head.fp
     sx = -1.0 if side == "l" else 1.0
-    ex = f.eye_x
-    n = 7
+    n = 11
     pts = []
     rad = []
     gap = 0.045 * f.brow_gap
@@ -529,29 +585,21 @@ def brow_nodes(head, side, skin_node):
         arch = f.brow_arch * 0.05 * math.sin(math.pi * min(1.0, u * 1.25))
         z = f.eye_r + 0.045 + f.brow_z + arch + f.brow_tilt * 0.03 * (1 - u) - 0.022 * u * u
         pts.append((sx * x, 0.52, z))
-        thick = (0.024 - 0.016 * u ** 1.2) * f.brow_thick
+        # full at the inner third, tapering to a point at the tail
+        thick = (0.021 * (1.0 - 0.15 * u) * (1.0 - U.smoothstep(0.35, 1.0, u) * 0.78)) * f.brow_thick
         rad.append(thick)
     # project the curve onto the skin from the front
     P = np.array([head.P(*p) for p in pts])
     P[:, 1] += head.L(0.15)
     P = _project_along(skin_node, P, np.array([0, -1.0, 0]), head.L(0.4))
     nrm = S.gradient(skin_node, P)
-    P = P + nrm * head.L(0.001)
+    if not painted:
+        P = P - nrm * head.L(0.0015)
+    flat = 0.6 if painted else 0.20
     chain = []
     for i in range(n - 1):
-        chain.append((S.FlatCone(P[i], P[i + 1], head.L(rad[i]), head.L(rad[i + 1]), nrm[i], 0.26), head.L(0.012)))
-    brow = S.Union(chain)
-    # strand grooves running along the brow, tilted upward at the inner end
-    o, hh = head.o, head.hh
-
-    def grooves(X, Y, Z):
-        lx = (X - o[0]) / hh * sx
-        lz = (Z - o[2]) / hh
-        u = (lz - 0.6 * (lx - gap) * 0.25) * 140.0 + lx * 30.0
-        return (0.0006 * hh * (np.abs(np.sin(u)) - 0.5)).astype(np.float32)
-    if f.female:
-        return brow
-    return S.Displace(brow, grooves, head.L(0.002))
+        chain.append((S.FlatCone(P[i], P[i + 1], head.L(rad[i]), head.L(rad[i + 1]), nrm[i], flat), head.L(0.003)))
+    return S.Union(chain)
 
 
 def _project_along(node, P, d, dist, steps=40):
@@ -582,7 +630,7 @@ def lash_nodes(head, side):
     (fuller and longer toward the outer corner for female characters)."""
     f = head.fp
     lid = head.lids[side]
-    r = lid.r + lid.t + head.L(0.002)
+    r = lid.r + lid.t * 1.3 + head.L(0.0012)
     n = 9
     pts, nrm = [], []
     a0, a1 = -lid.corner * 0.92, lid.corner * 0.98

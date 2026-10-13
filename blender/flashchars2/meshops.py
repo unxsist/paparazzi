@@ -134,8 +134,10 @@ def triangulate(obj):
     bm.free()
 
 
-def from_sdf(name, node, lo, hi, voxel, target_tris, log=None, vgroup_fn=None, factor=1.0, cache=None, key=None):
-    """Mesh an SDF node, decimate to the target, smooth shade."""
+def from_sdf(name, node, lo, hi, voxel, target_tris, log=None, vgroup_fn=None, factor=1.0, cache=None, key=None,
+             normals=True):
+    """Mesh an SDF node, decimate to the target, smooth shade, and keep the field's normals
+    (store_normals) for apply_normals once the mesh is final."""
     from . import sdf as S
     if cache is not None and key in cache:
         v, t, q = cache[key]
@@ -155,7 +157,46 @@ def from_sdf(name, node, lo, hi, voxel, target_tris, log=None, vgroup_fn=None, f
     else:
         U.decimate(obj, target_tris)
     U.shade_smooth(obj)
+    if normals:
+        store_normals(obj, node, h=min(0.0004, voxel * 0.5))
     return obj
+
+
+NORMAL_ATTR = "sdf_n"
+
+
+def store_normals(obj, node, h=0.0004):
+    """The field's gradient at every vertex: the normal of the smooth surface the decimated mesh
+    approximates. Kept as a point attribute so cuts, splits and joins carry it along (new vertices
+    interpolate it); apply_normals turns it into the shading normals at the end."""
+    from . import sdf as S
+    V = U.mesh_verts(obj)
+    if len(V) == 0:
+        return
+    N = S.gradient(node, V, h=h)
+    me = obj.data
+    a = me.attributes.get(NORMAL_ATTR) or me.attributes.new(NORMAL_ATTR, "FLOAT_VECTOR", "POINT")
+    a.data.foreach_set("vector", N.astype(np.float32).ravel())
+
+
+def apply_normals(obj, min_dot=-0.3):
+    """Custom normals from the stored field normals, so a decimated surface shades as smoothly as
+    the field it came from: no facets on cheeks, no shards on lenses. Vertices without a stored
+    normal (eyeballs, bridges) or where it disagrees with the mesh keep the mesh normal."""
+    me = obj.data
+    a = me.attributes.get(NORMAL_ATTR)
+    if a is None:
+        return 0
+    n = np.empty(len(me.vertices) * 3, np.float32)
+    a.data.foreach_get("vector", n)
+    n = n.reshape(-1, 3)
+    vn = U.vertex_normals(obj)
+    ln = np.linalg.norm(n, axis=1)
+    ok = (ln > 0.5) & (np.einsum("ij,ij->i", n, vn) > min_dot * np.maximum(ln, 1e-9))
+    N = np.where(ok[:, None], n / np.maximum(ln, 1e-9)[:, None], vn)
+    me.attributes.remove(me.attributes[NORMAL_ATTR])
+    me.normals_split_custom_set_from_vertices([tuple(v) for v in N.astype(float)])
+    return int(ok.sum())
 
 
 def _set_weights(vg, w):

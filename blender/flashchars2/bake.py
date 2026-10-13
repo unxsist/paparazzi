@@ -1,5 +1,6 @@
 """Vertex colours (COLOR_0, ASSET_SPEC.md): R = baked ambient occlusion,
-G = edge wear / convexity, B = grime (low on characters), A = 1."""
+G = edge wear / convexity, B = grime (on character skin: the stubble or blush amount), A = 1
+(on character skin: 1 stubble, 0 blush)."""
 import bpy
 import numpy as np
 
@@ -54,14 +55,14 @@ def bake_ao(objs, samples=48, distance=0.25):
     return out
 
 
-def write_colours(obj, ao, grime=None, wear_gain=3.0):
+def write_colours(obj, ao, grime=None, wear_gain=3.0, alpha=None):
     n = len(obj.data.vertices)
     cv = convexity(obj)
     wear = np.clip(cv * wear_gain, 0.0, 1.0)
     # AO: lift the floor a little and gamma it so crevices read but nothing goes black
     a = np.clip(ao, 0.0, 1.0) ** 0.85
     g = np.full(n, 0.04, np.float32) if grime is None else grime
-    col = np.stack([a, wear, g, np.ones(n)], axis=1).astype(np.float32)
+    col = np.stack([a, wear, g, np.ones(n) if alpha is None else alpha], axis=1).astype(np.float32)
     attr = U.ensure_color(obj, (1, 1, 1, 1), ATTR)
     attr.data.foreach_set("color", col.ravel())
     return col

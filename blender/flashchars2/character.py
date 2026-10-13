@@ -32,7 +32,8 @@ class CharSpec:
     hero: bool = True
     budget: int = 25000
     style: dict = field(default_factory=dict)        # animation personality
-    skin_regions: list = field(default_factory=list) # [(fn(head) -> sdf, material)] stubble, shaved scalp, blush
+    skin_regions: list = field(default_factory=list) # [(fn(head) -> sdf, material)] hard-edged skin materials
+    tints: list = field(default_factory=list)        # [(fn(head) -> sdf, amount, soft hh, "stubble"|"blush")] soft skin tints
     budgets: dict = field(default_factory=dict)      # scale factors for head / body / hand mesh budgets
     anims: list = None                               # clip names (None = every clip but ride)
     shape_keys: str = "all"                          # all | crowd
@@ -214,7 +215,7 @@ def mesh_skin(built, budgets, log=_log):
     head = MO.from_sdf(spec.name + "_headcomp", head_field, hlo, hhi, vox_head, budgets["head"], log=log,
                        vgroup_fn=protect, factor=1.5, cache=built.cache, key="head")
     _keep_largest(head)
-    _classify_head(head, Hh, spec)
+    _classify_head(head, Hh, spec, built.skin_node)
     if mode == "stitch":
         MO.cut(head, neck_co + ndir * gap_n, ndir, keep="pos", radius=neck_r, axis_pt=neck_co, axis_dir=ndir)
         _keep_largest(head)
@@ -460,7 +461,7 @@ def _split_layers(obj, field_node, names):
         MO.contour_split(obj, f)
 
 
-def _classify_head(obj, Hh, spec):
+def _classify_head(obj, Hh, spec, skin_node=None):
     lips = S.Union(Hh.lips)
     MO.contour_split(obj, lambda V: S.eval_points(lips, V) - Hh.L(0.004))
     cav = S.Union(Hh.mouth_cav)
@@ -482,6 +483,14 @@ def _classify_head(obj, Hh, spec):
         mats = np.array(U.face_material_names(obj), dtype=object)
         inside = (S.eval_points(reg, C) < 0) & (mats == skin_mat(spec))
         mats[inside] = mat
+    if fp.brow_paint and skin_node is not None:
+        # painted brows: the brow volumes' footprints on the skin, split along their outline
+        brows = S.Union([HD.brow_nodes(Hh, side, skin_node, painted=True) for side in ("l", "r")])
+        U.set_face_materials(obj, list(mats))
+        MO.contour_split(obj, lambda V: S.eval_points(brows, V))
+        C = U.face_centers(obj)
+        mats = np.array(U.face_material_names(obj), dtype=object)
+        mats[(S.eval_points(brows, C) < 0) & (mats == skin_mat(spec))] = fp.brow_colour
     U.set_face_materials(obj, list(mats))
 
 
@@ -631,9 +640,9 @@ def face_parts(built, log=_log):
         if co is not None:
             tag(co, "cornea")
             out.append((co, SKN.rigid(len(co.data.vertices), bone)))
-    # brows
-    for side in ("l", "r"):
-        bn = HD.brow_nodes(Hh, side, built.skin_node)
+    # brows (raised sheets; painted brows are skin, see _classify_head)
+    for side in ("l", "r") if not fp.brow_paint else ():
+        bn = HD.brow_nodes(Hh, side, built.skin_node, painted=False)
         o = MO.from_sdf(spec.name + "_brow_" + side, bn, bn.lo - 0.003, bn.hi + 0.003, 0.00045 / q,
                         int(260 * U.ps(spec, 0.6)))
         U.assign_material(o, fp.brow_colour)
@@ -871,6 +880,8 @@ def assemble(spec, log=_log, quality=1.0):
     main = U.join([main] + [o for o, _ in pieces], spec.name + "_mesh")
     _cleanup(main)
     U.shade_smooth(main)
+    for o in [main] + [o for o, _ in eyewear]:
+        MO.apply_normals(o)
     built.main = main
     tags = get_tags(main)
     # shape keys
@@ -885,11 +896,12 @@ def assemble(spec, log=_log, quality=1.0):
     objs = [main] + [o for o, _ in eyewear]
     ao = BK.bake_ao(objs)
     for o in objs:
-        grime = None
+        grime, alpha = None, None
         if o is main:
             V = U.mesh_verts(o)
             grime = (0.03 + 0.30 * (1 - U.smoothstep(0.0, 0.06, V[:, 2]))).astype(np.float32)
-        BK.write_colours(o, ao[o.name], grime)
+            grime, alpha = skin_tints(built, V, tags == PART["skin"], grime)
+        BK.write_colours(o, ao[o.name], grime, alpha=alpha)
     bind(main, arm)
     for o, _ in eyewear:
         bind(o, arm)
@@ -897,6 +909,23 @@ def assemble(spec, log=_log, quality=1.0):
     built.tris = U.tri_count(main) + sum(U.tri_count(o) for o, _ in eyewear)
     log("  assembled %s: %d tris (%.1fs)" % (spec.name, built.tris, time.time() - t0))
     return built
+
+
+def skin_tints(built, V, on_skin, grime):
+    """Soft tints in the vertex colours of the skin (ASSET_SPEC.md): B is the amount, A picks
+    the colour (1 a cool five o'clock shadow, 0 a warm blush). The shader multiplies the skin by
+    it, so stubble and blush fade into the skin instead of ending at a material edge."""
+    alpha = np.ones(len(V), np.float32)
+    best = np.zeros(len(V), np.float32)
+    for fn, amount, soft, kind in getattr(built.spec, "tints", []):
+        d = S.eval_points(fn(built.head), V)
+        w = (amount * U.smoothstep(soft * built.head.hh, -soft * built.head.hh, d)).astype(np.float32)
+        w = np.where(on_skin, w, 0.0)
+        take = w > best
+        best = np.where(take, w, best)
+        if kind == "blush":
+            alpha = np.where(take, 0.0, alpha).astype(np.float32)
+    return np.maximum(grime, best).astype(np.float32), alpha
 
 
 def lite(spec):

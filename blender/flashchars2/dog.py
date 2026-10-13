@@ -194,6 +194,7 @@ def build(name="dog", scale=1.0, fur="tan"):
                 vg.add(ids, float(val) / 1000.0, "REPLACE")
     mesh = U.join(allp, name + "_mesh")
     U.shade_smooth(mesh)
+    MO.apply_normals(mesh)
     ao = BK.bake_ao([mesh], samples=32, distance=0.08)
     BK.write_colours(mesh, ao[mesh.name], np.full(len(mesh.data.vertices), 0.06, np.float32))
     # armature

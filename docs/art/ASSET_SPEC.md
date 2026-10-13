@@ -50,6 +50,9 @@ Bake into the colour attribute and export it (glTF "Use Vertex Color: Active"):
   1 dry, 0 soaked. Bake damp gutters along the kerb (about 0.4 m of road), puddle hollows in
   patches and dips, wet rings around tree pits and planters, drip zones under AC units and awnings.
   Godot turns low A into dark, glossy, reflective wet surface and adds scattered puddles on asphalt.
+- On character skin, B and A are a soft tint instead: B the amount, A which one (1 a cool five
+  o'clock shadow or shaved scalp, 0 a warm blush). Stubble and blush fade into the skin this way
+  instead of ending at a material edge (`tints` in blender/flashchars2/cast.py).
 Large flat faces need enough vertices for the bake to read (subdivide or add edge loops where
 grime and AO gradients must show). If an asset has no colour attribute Godot treats it as white.
 

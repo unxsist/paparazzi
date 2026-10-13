@@ -550,7 +550,7 @@ class Beard(Style):
             lx = (X - o[0]) / hh
             n = S.noise3(X, Y, Z * 0.3, 60.0 / hh * 0.29, self.seed)
             u = lx * 70.0 + n * 2.5 + ((Z - o[2]) / hh) * 8.0 * np.sign(lx)
-            g = g + 0.0055 * hh * (np.abs(np.sin(u)) - 0.3) + 0.003 * hh * np.abs(n)
+            g = g + 0.0022 * hh * (np.abs(np.sin(u)) - 0.3) + 0.0012 * hh * np.abs(n)
             return S.smax(g, region(X, Y, Z), 0.012 * hh)
         lo = o + hh * np.array([-0.5, -0.25, -f.eye_line - 0.25])
         hi = o + hh * np.array([0.5, 0.65, 0.10])
@@ -558,11 +558,12 @@ class Beard(Style):
         # chin clumps
         items = [node]
         rng = np.random.default_rng(self.seed)
-        for i in range(0 if self.moustache_only else 7):
-            x = (i - 3) * 0.05 + rng.uniform(-0.01, 0.01)
-            a = Hh.P(x, 0.30 - abs(x) * 0.5, -f.eye_line - 0.02)
-            b = a + hh * np.array([x * 0.15, 0.04, -0.10 * Lz - rng.uniform(0, 0.03)])
-            items.append((S.FlatCone(a, b, 0.045 * hh, 0.012 * hh, (0, 1.0, 0.2), 0.55), 0.02 * hh))
+        # a neatly trimmed, rounded chin (a few broad soft lobes, not spikes)
+        for i in range(0 if self.moustache_only else 3):
+            x = (i - 1) * 0.07 + rng.uniform(-0.005, 0.005)
+            a = Hh.P(x, 0.30 - abs(x) * 0.5, -f.eye_line - 0.01)
+            b = a + hh * np.array([x * 0.10, 0.03, -0.055 * Lz])
+            items.append((S.FlatCone(a, b, 0.070 * hh, 0.040 * hh, (0, 1.0, 0.2), 0.60), 0.03 * hh))
         node = S.Union(items)
         q = 1.0 if built.spec.hero else 0.75
         obj = MO.from_sdf(built.spec.name + "_beard", node, lo, hi, 0.0011 * (hh / 0.3) / q, int(self.budget * U.ps(built.spec, 0.4)))
@@ -821,7 +822,7 @@ class Pompadour(Style):
             phi = np.arctan2(X - o[0], Z - cz)
             n1 = S.noise3(X, Y * 0.25, Z, 40.0 / hh * 0.29, seed)
             u = phi * 46.0 + n1 * 0.9
-            return (0.0022 * hh * (np.abs(np.sin(u)) ** 0.6 - 0.55)).astype(np.float32)
+            return (0.0012 * hh * (np.abs(np.sin(u)) ** 0.6 - 0.55)).astype(np.float32)
         node = S.Displace(node, comb, 0.0025 * hh)
         lo = ctx.center - hh * np.array([0.62, 0.62, 0.62])
         hi = ctx.center + hh * np.array([0.62, 0.70, 0.74])
@@ -852,11 +853,13 @@ def _sideburn(Hh, skin, sx, top=0.06, bottom=-0.115, thick=0.010):
 
 
 class LongWavy(Style):
-    """Long wavy hair with a middle part: a scalp mass and tapered wavy
-    clumps falling past the shoulders, kept outside the body (Kiki)."""
+    """Long styled waves (Kiki), sculpted the Pixar way: a full scalp volume with a side part, a
+    swept fringe across the forehead, and broad overlapping locks that merge into one sheet near
+    the head and only separate toward the ends, all waving together (no separate noodles). Kept
+    outside the body; side locks frame the face and fall in front of the shoulders."""
 
-    def __init__(self, mat="hair_blonde", length=1.5, seed=5, wave=1.0, part=0.0, n=30):
-        self.mat, self.length, self.seed, self.wave, self.part, self.n = mat, length, seed, wave, part, n
+    def __init__(self, mat="hair_blonde", length=1.5, seed=5, wave=1.0, part=-22.0, n=18, sweep=True):
+        self.mat, self.length, self.seed, self.wave, self.part, self.n, self.sweep = mat, length, seed, wave, part, n, sweep
 
     def build(self, built):
         ctx = Ctx(built.head)
@@ -864,62 +867,127 @@ class LongWavy(Style):
         L = built.layout
         H = L.H
         rng = np.random.default_rng(self.seed)
-        region = hairline_region(ctx, front_z=0.32, temple_z=0.16, side_z=0.02, nape_z=-0.20)
-        base = mass(ctx, region, lambda lz, lx, ly: 0.030 + 0.012 * U.smoothstep(0.1, 0.4, lz), k_round=0.012)
-        # middle part: a groove over the top of the head
-        pts = [ctx.root(self.part, el, 0.034)[0] for el in np.linspace(38, 105, 9)]
-        part = S.Union([(S.Capsule(pts[i], pts[i + 1], 0.009 * hh), 0.0) for i in range(len(pts) - 1)])
-        base = S.Subtract(base, part, 0.010 * hh)
+        region = hairline_region(ctx, front_z=0.31, temple_z=0.16, side_z=0.02, nape_z=-0.20)
+        th_p = self.part
+        # volume: full on top and at the crown, lifting off the part
+        base = mass(ctx, region, lambda lz, lx, ly: 0.032 + 0.020 * U.smoothstep(0.05, 0.40, lz)
+                    + 0.010 * U.smoothstep(-0.2, 0.2, -ly), k_round=0.016)
+        pts = [ctx.root(th_p, el, 0.045)[0] for el in np.linspace(42, 100, 9)]
+        part = S.Union([(S.Capsule(pts[i], pts[i + 1], 0.010 * hh), 0.0) for i in range(len(pts) - 1)])
+        base = S.Subtract(base, part, 0.016 * hh)
+        on = _Over(built.head, S.Union([(ctx.scalp, 0.0), (base, 0.004 * hh)]))
         # body collision: torso, neck and shoulders offset a little
         body = S.Union([(p.node, p.k) for p in L.parts if p.label in ("torso", "neck", "arm_l", "arm_r")])
-        collide = S.Union([(ctx.scalp, 0.0), (S.Offset(body, 0.012 * H), 0.03 * H)])
-        clumps = []
+        collide = S.Union([(ctx.scalp, 0.0), (S.Offset(body, 0.014 * H), 0.03 * H)])
+        locks = []
         Lmax = self.length
-        for i in range(self.n):
-            th = -175 + 350 * (i + 0.5) / self.n + rng.uniform(-4, 4)
+        n = self.n
+        for i in range(n):
+            th = -180 + 360 * (i + 0.5) / n + rng.uniform(-3, 3)
             ath = abs(th)
-            el = 8 + 30 * max(0.0, math.cos(math.radians(th))) + rng.uniform(-3, 3)
-            if ath < 35:
-                continue   # the face stays free; the side clumps frame it
-            p, n = ctx.root(th, el, 0.03)
-            # comb away from the part, then fall
+            if ath < 48:
+                continue   # the face stays free; the framing locks come next
             side = 1.0 if th > 0 else -1.0
-            tang = np.array([side * 0.6, -0.3 if ath > 100 else 0.15, -1.0])
-            length = Lmax * (0.75 + 0.25 * rng.random()) * (1.0 if ath > 60 else 0.85)
-            clumps.append(self._fall(ctx, collide, p, n, tang, length, 0.075 + 0.02 * rng.random(), rng))
-        items = [base] + [(c, 0.012 * hh) for c in clumps]
+            el = 4 + 26 * max(0.0, math.cos(math.radians(th))) + rng.uniform(-2, 2)
+            length = Lmax * (0.90 + 0.10 * rng.random()) * (1.0 if ath > 75 else 0.92)
+            tang = np.array([side * 0.35, -0.35 if ath > 110 else 0.05, -1.0])
+            locks.append(self._lock(ctx, on, collide, th, el, tang, length, 0.115 + 0.015 * rng.random(), side, rng))
+        # framing locks from the temples, falling in front of the shoulders
+        for side in (-1.0, 1.0):
+            for th, r0, fwd in ((side * 50.0, 0.100, 0.30), (side * 62.0, 0.110, 0.15)):
+                locks.append(self._lock(ctx, on, collide, th, 16.0, np.array([side * 0.25, fwd, -1.0]), Lmax * 0.86, r0, side, rng))
+        items = [base] + [(c, 0.010 * hh) for c in locks]
+        if self.sweep:
+            items.append((self._fringe(ctx, on), 0.014 * hh))
         node = S.Union(items)
-        lo = ctx.center - np.array([hh * 0.9, hh * 0.9, hh * 0.6 + Lmax * hh])
-        hi = ctx.center + hh * 0.8
-        hair = finish(built.spec.name + "_hair", node, ctx, self.mat, _voxel(built, 0.0012), _budget(built, 3400), grooves=0.0015, lo=lo, hi=hi)
+        lo = ctx.center - np.array([hh * 0.95, hh * 0.95, hh * 0.6 + Lmax * hh])
+        hi = ctx.center + hh * 0.85
+        hair = finish(built.spec.name + "_hair", node, ctx, self.mat, _voxel(built, 0.0012), _budget(built, 3600),
+                      grooves=0.0, lo=lo, hi=hi)
         return [(hair, "hair")]
 
-    def _fall(self, ctx, collide, p, n, tang, length_hh, r0, rng):
+    def _fringe(self, ctx, on):
+        """The side-swept fringe: from the part over the top of the forehead, sweeping down past
+        the opposite temple into the framing locks."""
         hh = ctx.hh
-        steps = 14
+        th_p = self.part
+        far = -math.copysign(1.0, th_p) if th_p else 1.0
+        # (elevations from the skull centre: 0 is about brow height, 22 the hairline)
+        path = [(th_p, 40.0, 0.020), (th_p * 0.3 + far * 8.0, 25.0, 0.030), (far * 24.0, 17.0, 0.034),
+                (far * 44.0, 11.0, 0.030), (far * 60.0, 0.0, 0.022), (far * 70.0, -14.0, 0.014)]
+        pts, rad, nrm = [], [], []
+        m = len(path)
+        for i, (th, el, lift) in enumerate(path):
+            p, nn = on.root_dir(ctx.dir(th, el), lift)
+            s_ = i / (m - 1)
+            pts.append(p)
+            nrm.append(nn)
+            rad.append(hh * (0.075 + 0.040 * math.sin(math.pi * min(1.0, s_ * 1.4))) * (1.0 - 0.35 * s_ ** 2))
+        # smooth the path: a few Chaikin passes so the sweep is one continuous curve
+        for _ in range(3):
+            P2, R2, N2 = [pts[0]], [rad[0]], [nrm[0]]
+            for j in range(len(pts) - 1):
+                for t in (0.25, 0.75):
+                    P2.append(pts[j] * (1 - t) + pts[j + 1] * t)
+                    R2.append(rad[j] * (1 - t) + rad[j + 1] * t)
+                    N2.append(nrm[j] * (1 - t) + nrm[j + 1] * t)
+            P2.append(pts[-1]); R2.append(rad[-1]); N2.append(nrm[-1])
+            pts, rad, nrm = P2, R2, N2
+        return clump_node((pts, rad, nrm, 0.42), k=0.006 * hh)
+
+    def _lock(self, ctx, on, collide, th, el, tang, length_hh, r0, side, rng):
+        """One lock: laid over the scalp volume from the part down to (th, el), so the hair flows
+        from the parting with soft grooves between the locks, then falling (_fall)."""
+        hh = ctx.hh
+        th_p = self.part
+        start = ctx.dir(th_p + (th - th_p) * 0.08, 74.0)
+        end = ctx.dir(th, el)
+        pts, rad, nrm = [], [], []
+        m = 8
+        for i in range(m):
+            s_ = i / m
+            d = _n(start * (1 - s_) + end * s_)
+            p, nn = on.root_dir(d, 0.004 + 0.008 * s_)
+            pts.append(p)
+            nrm.append(nn)
+            rad.append(hh * r0 * (0.55 + 0.45 * U.smoothstep(0.0, 0.6, s_)))
+        p, nn = on.root_dir(end, 0.012)
+        f_pts, f_rad, f_nrm = self._fall(ctx, collide, p, nn, tang, length_hh, r0, side, th, rng)
+        return clump_node((pts + f_pts, rad + f_rad, nrm + f_nrm, 0.42), k=0.008 * hh)
+
+    def _fall(self, ctx, collide, p, n, tang, length_hh, r0, side, th, rng):
+        hh = ctx.hh
+        steps = 18
         seg = length_hh * hh / steps
         t = _n(np.asarray(tang) - n * (np.asarray(tang) @ n))
         pts, rad, nrm = [p.copy()], [r0 * hh], [n.copy()]
-        ph = rng.uniform(0, 2 * math.pi)
+        # one shared wave for the whole head (a touch of phase drift around it), so the locks wave
+        # together like a set style instead of each doing its own thing
+        ph = 0.6 + math.radians(th) * 0.25 * side + rng.uniform(-0.15, 0.15)
         for i in range(steps):
             s = (i + 1) / steps
-            t = _n(t + np.array([0, 0, -0.35]))
+            t = _n(t + np.array([0, 0, -0.30]))
             q = pts[-1] + t * seg
             d = S.eval_points(collide, q[None])[0]
-            if d < 0.012 * hh:
+            if d < 0.014 * hh:
                 g = S.gradient(collide, q[None].astype(np.float32))[0].astype(np.float64)
-                q = q + g * (0.012 * hh - d)
+                q = q + g * (0.014 * hh - d)
                 t = _n(t - g * min(0.0, t @ g))
-            # waves perpendicular to the fall, growing toward the tips
-            side = np.cross(t, nrm[-1])
-            if np.linalg.norm(side) > 1e-6:
-                side = _n(side)
-                q = q + side * (0.018 * hh * self.wave * s * math.sin(ph + s * 9.0))
-            pts.append(q)
-            rad.append(hh * r0 * (1 - 0.75 * s ** 1.4))
             g = S.gradient(collide, q[None].astype(np.float32))[0].astype(np.float64)
+            # waves outward from the body (S-curves), growing toward the ends
+            amp = 0.045 * hh * self.wave * U.smoothstep(0.10, 0.6, s)
+            q = q + g * amp * math.sin(ph + s * 2.0 * math.pi * 1.25)
+            pts.append(q)
+            # broad at the root, narrowing to a chunky rounded end
+            rad.append(hh * r0 * (1.0 - 0.45 * s ** 1.5))
             nrm.append(g)
-        return clump_node((pts, rad, nrm, 0.55), k=0.006 * hh)
+        # the ends turn under a little, toward the body, and finish round
+        inward = _n(-nrm[-1] * 0.5 + t)
+        for j, a in enumerate((0.4, 0.8)):
+            pts.append(pts[-1] + _n(t * (1 - a) + inward * a) * seg * 0.45)
+            rad.append(hh * r0 * (0.52 - 0.08 * j))
+            nrm.append(nrm[-1])
+        return pts[1:], rad[1:], nrm[1:]
 
 
 # ---------------------------------------------------------------------------

@@ -228,9 +228,51 @@ class Heels:
 # ---------------------------------------------------------------------------
 # glasses
 # ---------------------------------------------------------------------------
+WRAP = math.radians(6.0)      # lens yaw: the outer edges a little further back than the inner
+
+
+def _lens_frame(sx):
+    yaw = -sx * WRAP
+    return np.array([[math.cos(yaw), -math.sin(yaw), 0], [math.sin(yaw), math.cos(yaw), 0], [0, 0, 1.0]])
+
+
+def _clear_face(built, W, Hgt, bulge, lift, clearance=0.014, slope=0.20):
+    """World y of the glasses' front plane so that both lenses (their centres set back by
+    `slope` toward the temples, yawed by WRAP, curved by `bulge`) clear the skin everywhere inside
+    their outline: brow, cheekbones and the nose."""
+    Hh = built.head
+    hh = Hh.hh
+    skin = built.skin_node
+    need = -1e9
+    ys = Hh.o[1] + hh * np.linspace(0.0, 0.85, 171)
+    for side, sx in (("l", -1.0), ("r", 1.0)):
+        e = Hh.lm["eye_" + side]
+        cx, cz = e[0] + sx * 0.012 * hh, e[2] + lift
+        R = _lens_frame(sx)
+        for u in np.linspace(-1.0, 1.0, 9):
+            for v in np.linspace(-1.0, 1.0, 7):
+                qx, qz = u * W, v * Hgt
+                qy = -bulge * (qx * qx + qz * qz)
+                d = R @ np.array([qx, qy, qz])
+                x, z = cx + d[0], cz + d[2]
+                P = np.stack([np.full_like(ys, x), ys, np.full_like(ys, z)], axis=1)
+                inside = np.nonzero(S.eval_points(skin, P) < 0)[0]
+                if not len(inside):
+                    continue
+                # lens point y = front - |cx - ox| * slope + d_y; it must stay `clearance` in front of the skin
+                need = max(need, ys[inside.max()] + clearance * hh + abs(cx - Hh.o[0]) * slope - d[1])
+    if need < -1e8:
+        need = max(Hh.lm["eye_l"][1], Hh.lm["eye_r"][1]) + Hh.lm["eye_rad"] + 0.06 * hh
+    return need
+
+
 class Sunglasses:
     """Separate eyewear object (so the game can take them off).
-    kind: round | cateye | wayfarer | aviator."""
+    kind: round | cateye | wayfarer | aviator.
+
+    The lenses are their own mesh island, gently curved, so they shade as one clean glossy dark
+    sheet (the field normals of a flat slab, no shards), and sturdy frames keep the glasses
+    readable against any skin."""
 
     def __init__(self, kind="round", frame="plastic_black", lens="plastic_lens_black", size=1.0, name="sunglasses"):
         self.kind, self.frame, self.lens, self.size, self.name = kind, frame, lens, size, name
@@ -238,7 +280,6 @@ class Sunglasses:
     def build(self, built):
         Hh = built.head
         hh = Hh.hh
-        f = Hh.fp
         k = self.kind
         sz = self.size
         er = Hh.lm["eye_rad"]
@@ -248,22 +289,24 @@ class Sunglasses:
         elif k == "cateye":
             hw, hht, rr = 0.150 * sz, 0.112 * sz, 0.09 * sz
         elif k == "wayfarer":
-            hw, hht, rr = 0.132 * sz, 0.092 * sz, 0.030 * sz
+            hw, hht, rr = 0.134 * sz, 0.096 * sz, 0.030 * sz
         else:   # aviator
-            hw, hht, rr = 0.128 * sz, 0.110 * sz, 0.07 * sz
-        items, lens_nodes = [], []
-        front_y = max(Hh.lm["eye_l"][1], Hh.lm["eye_r"][1]) + er + 0.060 * hh
+            hw, hht, rr = 0.132 * sz, 0.116 * sz, 0.07 * sz
+        frame_items, lens_nodes, lens_faces = [], [], []
+        bulge = 1.6 * (0.30 / hh)          # lens curvature: ~3 mm forward at the centre of an adult lens
+        lift = (0.012 if k != "aviator" else -0.005) * hh
+        front_y = _clear_face(built, hw * hh, hht * hh, bulge, lift)
         for side, sx in (("l", -1.0), ("r", 1.0)):
             c = Hh.lm["eye_" + side].copy()
             c[0] += sx * 0.012 * hh
             c[1] = front_y - abs(c[0] - Hh.o[0]) * 0.20
-            c[2] += 0.012 * hh if k != "aviator" else -0.005 * hh
-            yaw = sx * math.radians(10.0)
-            R = np.array([[math.cos(yaw), -math.sin(yaw), 0], [math.sin(yaw), math.cos(yaw), 0], [0, 0, 1.0]])
+            c[2] += lift
+            R = _lens_frame(sx)
             W, Hgt, Rr = hw * hh, hht * hh, rr * hh
 
             def outline(X, Y, Z, c=c, R=R, W=W, Hgt=Hgt, Rr=Rr, sx=sx):
                 qx, qy, qz = S._local(X, Y, Z, c, R)
+                qy = qy + bulge * (qx * qx + qz * qz)
                 if k == "aviator":
                     # teardrop: wider at the top, lower outer point
                     Hz = Hgt * (1.0 - 0.18 * np.clip(-qz / Hgt, 0, 1))
@@ -280,42 +323,52 @@ class Sunglasses:
 
             def lens_f(X, Y, Z, outline=outline):
                 d2, qy = outline(X, Y, Z)
-                return np.maximum(d2 + 0.004 * hh, np.abs(qy) - depth * 0.35).astype(np.float32)
-            rim_t = (0.010 if k in ("wayfarer", "cateye") else 0.006) * hh
+                return np.maximum(d2 + 0.003 * hh, np.abs(qy) - depth * 0.30).astype(np.float32)
+
+            def lens_face(X, Y, Z, outline=outline):
+                return (np.abs(outline(X, Y, Z)[1]) - depth * 0.30).astype(np.float32)
+            rim_t = (0.012 if k in ("wayfarer", "cateye") else 0.0085 if k == "round" else 0.0075) * hh
+
+            rim_d = depth * (1.0 if k != "aviator" else 0.6)
 
             def rim_f(X, Y, Z, outline=outline):
+                # a rounded cross-section: sharp box edges shade as squiggles under the field normals
                 d2, qy = outline(X, Y, Z)
-                ring = np.abs(d2) - rim_t
-                return np.maximum(ring, np.abs(qy) - depth * (1.0 if k != "aviator" else 0.5)).astype(np.float32)
+                ring = np.abs(d2 + rim_t * 0.25) - rim_t
+                return S.smax(ring, np.abs(qy) - rim_d, min(rim_t, rim_d) * 1.2).astype(np.float32)
             ext = np.array([W, depth * 3, Hgt]) * 1.6 + 0.01
-            ln = S.Func(lens_f, lo=c - ext, hi=c + ext)
-            rm = S.Func(rim_f, lo=c - ext, hi=c + ext)
-            lens_nodes.append(ln)
-            items += [(ln, 0.0), (rm, 0.002 * hh)]
+            lens_nodes.append(S.Func(lens_f, lo=c - ext, hi=c + ext))
+            lens_faces.append(S.Func(lens_face, lo=c - ext, hi=c + ext))
+            frame_items.append((S.Func(rim_f, lo=c - ext, hi=c + ext), 0.002 * hh))
             # temple arm from the outer corner back to over the ear
             outer = c + np.array([sx * W * 0.98, -0.01 * hh, Hgt * 0.30])
             ear = Hh.lm["ear_" + side] + np.array([sx * 0.010 * hh, 0.02 * hh, 0.06 * hh])
-            items.append((S.FlatCone(outer, ear, 0.012 * hh, 0.010 * hh, (0, 0, 1.0), 0.45), 0.004 * hh))
-            items.append((S.Sphere(outer, 0.016 * hh), 0.004 * hh))
-            self._c = getattr(self, "_c", []) + [c]
+            frame_items.append((S.FlatCone(outer, ear, 0.013 * hh, 0.010 * hh, (0, 0, 1.0), 0.45), 0.004 * hh))
+            frame_items.append((S.Sphere(outer, 0.017 * hh), 0.004 * hh))
         cl, cr = Hh.lm["eye_l"], Hh.lm["eye_r"]
         bmid = np.array([Hh.o[0], front_y + 0.004 * hh, (cl[2] + cr[2]) * 0.5 + 0.035 * hh])
         bl = np.array([cl[0] + hw * hh * 0.85, front_y - 0.012 * hh, bmid[2]])
         br = np.array([cr[0] - hw * hh * 0.85, front_y - 0.012 * hh, bmid[2]])
-        bt = 0.009 * hh if k != "aviator" else 0.005 * hh
-        items.append((S.FlatCone(bl, bmid, bt, bt, (0, 1.0, 0.3), 0.6), 0.003 * hh))
-        items.append((S.FlatCone(bmid, br, bt, bt, (0, 1.0, 0.3), 0.6), 0.003 * hh))
+        bt = 0.010 * hh if k != "aviator" else 0.0065 * hh
+        frame_items.append((S.FlatCone(bl, bmid, bt, bt, (0, 1.0, 0.3), 0.6), 0.003 * hh))
+        frame_items.append((S.FlatCone(bmid, br, bt, bt, (0, 1.0, 0.3), 0.6), 0.003 * hh))
         if k == "aviator":
-            top = bmid + np.array([0, -0.004 * hh, 0.05 * hh])
-            items.append((S.FlatCone(bl + np.array([0, 0, 0.05 * hh]), br + np.array([0, 0, 0.05 * hh]), bt, bt, (0, 1.0, 0), 0.7), 0.003 * hh))
-        node = S.Union(items)
-        o = MO.from_sdf("%s_%s" % (built.spec.name, self.name), node, node.lo - 0.01, node.hi + 0.01,
-                        0.0006 * (hh / 0.3) / (1.0 if built.spec.hero else 0.7), int(640 * U.ps(built.spec, 0.45)))
-        lens_u = S.Union(lens_nodes)
-        C = U.face_centers(o)
-        d = S.eval_points(lens_u, C)
-        mats = np.where(d < 0.0003, self.lens, self.frame)
-        U.set_face_materials(o, list(mats))
+            items_top = (S.FlatCone(bl + np.array([0, 0, 0.05 * hh]), br + np.array([0, 0, 0.05 * hh]), bt, bt, (0, 1.0, 0), 0.7),
+                         0.003 * hh)
+            frame_items.append(items_top)
+        vox = 0.0006 * (hh / 0.3) / (1.0 if built.spec.hero else 0.7)
+        frame_node = S.Union(frame_items)
+        frame = MO.from_sdf("%s_%s" % (built.spec.name, self.name), frame_node, frame_node.lo - 0.01, frame_node.hi + 0.01,
+                            vox, int(1400 * U.ps(built.spec, 0.25)))
+        U.assign_material(frame, self.frame)
+        lens_node = S.Union(lens_nodes)
+        lens = MO.from_sdf("%s_%s_lens" % (built.spec.name, self.name), lens_node, lens_node.lo - 0.01, lens_node.hi + 0.01,
+                           vox, int(260 * U.ps(built.spec, 0.45)), normals=False)
+        # shade the lenses from their curved faces only: the rim hides behind the frame, and its
+        # sideways normals would smear across the big lens triangles as shards of highlight
+        MO.store_normals(lens, S.Union(lens_faces), h=0.0002)
+        U.assign_material(lens, self.lens)
+        o = U.join([frame, lens], "%s_%s" % (built.spec.name, self.name))
         return [(o, "eyewear", "Head")]
 
 

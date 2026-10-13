@@ -66,7 +66,7 @@ def bodyguard():
     fp = FaceParams(eye_line=0.42, cranium_w=0.80, face_w=0.72, jaw_w=0.64, jaw_square=0.8, jaw_drop=0.5, chin_w=0.26,
                     chin_size=1.15, cheek=0.9, cheekbone=0.6, eye_r=0.080, eye_x=0.170, lid_up=16.0, lid_low=-26.0,
                     lid_tilt=0.0, brow_ridge=1.5, brow_fwd=0.6, nose_size=1.05, nose_w=1.25, nose_bridge=1.3,
-                    mouth_w=0.95, lip_up=0.85, lip_low=1.0, mouth_curve=-0.02, ear=0.95, nasolabial=0.5,
+                    mouth_w=1.04, lip_up=0.90, lip_low=1.05, mouth_curve=-0.02, ear=0.95, nasolabial=0.5,
                     iris="darkbrown", iris_size=0.50, brow_thick=1.4, brow_arch=0.12, brow_tilt=-0.4, brow_colour="hair_black")
     return CharSpec(
         name="bodyguard", body=bp, face=fp, skin="brown",
@@ -74,7 +74,8 @@ def bodyguard():
                 OF.Jeans(mat="cloth_suit_black", cuff=False, pockets=False, loose=1.15, name="trousers"),
                 OF.Jacket(mat="cloth_suit_black", v_depth=0.62, buttons="plastic_black", n_buttons=2)],
         hair=HR.Combo(HR.Bald(), HR.Beard(mat="hair_black", thick=0.030, chin=0.062)),
-        skin_regions=[(lambda Hh: HR.stubble_region(Hh, "scalp"), "skin_shadow_brown")],
+        tints=[(lambda Hh: HR.stubble_region(Hh, "scalp"), 0.55, 0.03, "stubble"),
+               (lambda Hh: HR.stubble_region(Hh, "beard", cheek_hi=-0.02), 0.35, 0.03, "stubble")],
         wear=[oxford(), WR.Sunglasses(kind="wayfarer", frame="plastic_black", lens="plastic_lens_black", size=1.0),
               WR.Earpiece(mat="plastic_skin", side="r")],
         hero=True, budget=40000,
@@ -91,12 +92,14 @@ def celeb_dirk():
                     hand_len=0.102, arm_r=0.032, fore_r=0.027, wrist_r=0.0175, thigh_r=0.054, knee_r=0.033,
                     calf_r=0.035, ankle_r=0.020, neck_r=0.036, foot_len=0.150, foot_w=0.043, arm_angle=38.0,
                     muscle=0.6, finger_r=1.30, knuckles=1.2)
-    fp = FaceParams(eye_line=0.43, cranium_w=0.80, face_w=0.70, jaw_w=0.62, jaw_square=0.55, jaw_drop=0.7, chin_w=0.28,
-                    chin_size=1.20, chin_fwd=0.4, chin_cleft=1.0, cheek=0.85, cheekbone=0.8, eye_r=0.082, eye_x=0.168,
-                    lid_up=17.0, lid_low=-24.0, lid_tilt=-2.0, brow_ridge=1.4, brow_fwd=0.4, nose_size=1.10, nose_w=1.1,
-                    nose_bridge=1.2, nose_hook=0.3, nose_up=0.0, mouth_w=0.95, lip_up=0.80, lip_low=0.95,
-                    mouth_curve=0.05, ear=1.0, nasolabial=0.9, eye_bags=0.6, wrinkles=0.9, iris="blue", iris_size=0.48,
-                    brow_thick=1.2, brow_arch=0.2, brow_tilt=-0.2, brow_colour="hair_steel")
+    # an ageing action star: lean chiselled face, high cheekbones, a square jaw with a cleft chin,
+    # a straight strong nose, a confident half-smirk, dark brows that read on tan skin
+    fp = FaceParams(eye_line=0.43, cranium_w=0.78, face_w=0.63, jaw_w=0.58, jaw_square=0.70, jaw_drop=0.6, chin_w=0.30,
+                    chin_size=1.15, chin_fwd=0.35, chin_cleft=1.0, cheek=0.60, cheekbone=0.95, eye_r=0.080, eye_x=0.166,
+                    lid_up=15.0, lid_low=-22.0, lid_tilt=-2.0, brow_ridge=1.3, brow_fwd=0.35, nose_size=1.0, nose_w=0.95,
+                    nose_bridge=1.35, nose_hook=0.15, nose_up=-0.2, mouth_w=1.08, lip_up=0.85, lip_low=1.0,
+                    mouth_curve=0.07, ear=0.95, nasolabial=0.6, eye_bags=0.4, wrinkles=0.7, iris="blue", iris_size=0.48,
+                    brow_thick=1.0, brow_arch=0.25, brow_tilt=-0.25, brow_colour="hair_pepper")
     return CharSpec(
         name="celeb_dirk", body=bp, face=fp, skin="tan",
         outfit=[OF.TShirt(mat="cloth_white", rib="cloth_white", loose=0.7, tucked=True, crop=-0.012, name="tee"),
@@ -105,7 +108,7 @@ def celeb_dirk():
                 OF.Jacket(mat="leather_jacket_brown", open_front=True, lapel=True, lapel_w=0.050, buttons=None,
                           pockets=True, zip_mat="metal_silver", hem=0.05, sleeve_len=0.86, thick=0.012, open_w=0.060)],
         hair=HR.Pompadour(mat="hair_steel", height=1.0, part=-1.0, budget=2.4),
-        skin_regions=[(lambda Hh: HR.stubble_region(Hh, "beard"), "skin_greystubble_tan")],
+        tints=[(lambda Hh: HR.stubble_region(Hh, "beard", cheek_hi=-0.01), 0.45, 0.035, "stubble")],
         wear=[WR.Sneaker(upper="leather_brown", sole="rubber", cap="leather_brown", lace="leather_brown", stripe=None,
                          high=True, scale=1.06, chunk=0.6, collar="leather_brown", budget=760),
               WR.Sunglasses(kind="aviator", frame="gold", lens="plastic_lens_brown", size=1.0),
@@ -127,11 +130,11 @@ def celeb_kiki():
     fp = FaceParams(eye_line=0.42, cranium_w=0.78, face_w=0.60, jaw_w=0.35, chin_w=0.14, chin_size=0.92, chin_fwd=0.15,
                     # Pixar, not anime: smaller eyes, a smaller iris in more sclera, upper lids over the top
                     # of the iris, a muted iris with a wide dark limbal ring, short lash flicks at the outer half
-                    cheek=1.05, cheekbone=0.5, eye_r=0.092, eye_x=0.170, eye_fwd=0.010, lid_up=22.0, lid_low=-25.0,
+                    cheek=1.05, cheekbone=0.5, eye_r=0.092, eye_x=0.170, eye_fwd=0.0, lid_up=22.0, lid_low=-25.0,
                     lid_corner=62.0, lid_tilt=5.0, brow_ridge=0.25, nose_size=0.66, nose_up=1.0, nose_w=0.9, mouth_w=0.86,
                     mouth_z=-0.230, lip_up=1.05, lip_low=1.20, lip_fwd=0.05, mouth_curve=0.28, ear=0.80, female=True,
                     lashes=0.32, lash_from=0.45, iris="sage", iris_size=0.46, pupil=0.40, limbal=0.80,
-                    brow_thick=0.55, brow_arch=0.8, brow_len=0.95, brow_tilt=0.1, brow_z=-0.010,
+                    brow_thick=0.62, brow_arch=0.8, brow_len=0.95, brow_tilt=0.1, brow_z=-0.010,
                     brow_colour="hair_honey", lipstick="coral", nasolabial=0.0)
     return CharSpec(
         name="celeb_kiki", body=bp, face=fp, skin="peach",
@@ -139,7 +142,7 @@ def celeb_kiki():
                           crop=0.040, name="croptop"),
                 OF.Jeans(mat="cloth_denim", cuff=True, cuff_mat="cloth_denim", loose=0.9, wb=-0.008)],
         hair=HR.LongWavy(mat="hair_blonde", length=1.55),
-        skin_regions=[(lambda Hh: _blush(Hh), "skin_blush_peach")],
+        tints=[(lambda Hh: _blush(Hh), 0.55, 0.05, "blush")],
         wear=[WR.Sneaker(upper="leather_white", sole="rubber_white", cap="leather_white", lace="fabric_white",
                          stripe="fabric_pink", high=False, scale=1.02, chunk=0.9, collar="leather_white", budget=700),
               WR.Earrings(kind="stud", mat="gold", size=0.9), WR.SelfieStick(side="r", case="plastic_pink"),
@@ -152,7 +155,7 @@ def celeb_kiki():
 
 def _blush(Hh):
     from . import sdf as S
-    return S.Union([S.Ellipsoid(Hh.P(sx * 0.20, 0.30, -0.13), [Hh.L(0.075), Hh.L(0.12), Hh.L(0.050)]) for sx in (-1, 1)])
+    return S.Union([S.Ellipsoid(Hh.P(sx * 0.19, 0.36, -0.12), [Hh.L(0.065), Hh.L(0.10), Hh.L(0.042)]) for sx in (-1, 1)])
 
 
 def rival_vic():
@@ -167,11 +170,11 @@ def rival_vic():
                     knee_r=0.033, calf_r=0.035, ankle_r=0.0195, neck_r=0.034, neck_fwd=0.024, foot_len=0.152,
                     foot_w=0.043, arm_angle=40.0, finger_r=1.32, knuckles=1.35)
     fp = FaceParams(eye_line=0.44, cranium_w=0.80, face_w=0.74, jaw_w=0.64, jaw_square=0.55, jaw_drop=0.45, chin_w=0.24,
-                    chin_size=1.10, chin_fwd=0.1, cheek=1.05, cheekbone=0.35, eye_r=0.072, eye_x=0.160, eye_fwd=0.022,
+                    chin_size=1.10, chin_fwd=0.1, cheek=1.05, cheekbone=0.35, eye_r=0.077, eye_x=0.160, eye_fwd=-0.004,
                     lid_up=16.0, lid_low=-23.0, lid_corner=60.0, lid_tilt=-7.0, lid_t=0.014, brow_ridge=1.15, brow_fwd=0.15,
-                    nose_size=1.42, nose_len=1.20, nose_w=1.30, nose_hook=0.25, nose_bridge=1.35, nose_up=0.0,
-                    mouth_w=0.98, mouth_z=-0.235, lip_up=0.72, lip_low=0.92, mouth_curve=-0.07, ear=1.15, ear_out=1.2,
-                    nasolabial=1.35, eye_bags=1.3, wrinkles=2.1, iris="hazel", iris_size=0.50, brow_thick=1.35,
+                    nose_size=1.24, nose_len=1.12, nose_w=1.15, nose_hook=0.2, nose_bridge=1.25, nose_up=0.0,
+                    mouth_w=1.08, mouth_z=-0.235, lip_up=0.80, lip_low=0.98, mouth_curve=-0.07, ear=1.15, ear_out=1.2,
+                    nasolabial=0.85, eye_bags=1.0, wrinkles=1.3, iris="hazel", iris_size=0.50, brow_thick=1.2,
                     brow_arch=0.18, brow_tilt=-0.15, brow_len=1.0, brow_z=0.006, brow_colour="hair_pepper")
     return CharSpec(
         name="rival_vic", body=bp, face=fp, skin="olive",
@@ -181,10 +184,8 @@ def rival_vic():
                 OF.Vest(mat="cloth_khaki", flap="cloth_khaki_dark", snap="metal_dark", thick=0.012)],
         hair=HR.CapShaggy(mat="hair_darkbrown", cap_mat="fabric_khaki_faded", cap_under="fabric_olive", messy=0.55, seed=9,
                           budget=0.8, front=False, length=0.70, grey_mat="hair_steel", grey=1.0),
-        # five o'clock shadow: a ragged core and a lighter ring so it fades into the cheek
-        skin_regions=[(lambda Hh: HR.stubble_region(Hh, "beard", cheek_hi=0.0, ragged=1.0), "skin_stubble_olive"),
-                      (lambda Hh: HR.stubble_region(Hh, "beard", cheek_hi=0.0, grow=0.035, ragged=1.0),
-                       "skin_shadow_olive")],
+        # five o'clock shadow, fading into the cheek
+        tints=[(lambda Hh: HR.stubble_region(Hh, "beard", cheek_hi=-0.02, ragged=0.3), 0.95, 0.05, "stubble")],
         wear=[WR.Sneaker(upper="leather_tan", sole="rubber_gum", cap="leather_tan", lace="fabric_brown", stripe=None,
                          high=False, scale=1.08, chunk=0.8, collar="leather_tan", budget=760),
               WR.Bracelet(side="l", watch=True, face_mat="metal_dark", strap_mat="leather_black")],

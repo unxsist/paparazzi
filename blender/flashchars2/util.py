@@ -123,8 +123,8 @@ MATERIALS = {
     "rubber_white": ("EFEDE6", 0.75, 0.0),
     "rubber_gum": ("B07A48", 0.75, 0.0),
     "plastic_black": ("141416", 0.18, 0.0),
-    "plastic_lens_black": ("0C0C10", 0.04, 0.0),
-    "plastic_lens_brown": ("4A2A16", 0.04, 0.0),
+    "plastic_lens_black": ("0A0B0E", 0.05, 0.0),
+    "plastic_lens_brown": ("2A170C", 0.05, 0.0),
     "plastic_white": ("F2F0EA", 0.30, 0.0),
     "plastic_pink": ("F07AB4", 0.25, 0.0),
     "plastic_red": ("C8302C", 0.30, 0.0),
@@ -532,7 +532,9 @@ def export_glb(root, path, animations=True, morph=True):
         export_normals=True,
         export_tangents=False,
         export_morph=morph,
-        export_morph_normal=True,
+        # no morph normals: the meshes carry custom normals from their fields, and Blender's
+        # shape-key normals ignore those, so every key would revert the shading to the facets
+        export_morph_normal=False,
         export_morph_tangent=False,
         export_morph_animation=False,
         export_try_sparse_sk=True,

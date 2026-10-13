@@ -65,6 +65,7 @@ def _mesh(name, parts, voxel, budget, default, limit=7900):
     from .character import _cleanup
     _cleanup(o)
     U.shade_smooth(o)
+    MO.apply_normals(o)
     return o
 
 

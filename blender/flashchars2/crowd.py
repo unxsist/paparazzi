@@ -66,13 +66,14 @@ def face(seed, female=False, age="adult", skin_iris=None, **kw):
     return FaceParams(**p)
 
 
-def spec(name, b, f, skin, outfit, hair, wear, anims, style=None, regions=None, seed=0):
+def spec(name, b, f, skin, outfit, hair, wear, anims, style=None, regions=None, seed=0, tints=None):
     st = dict(energy=1.0, weight=1.0 + (b.belly * 4.0), age="adult")
     if b.female:
         st["fem"] = 0.7
     st.update(style or {})
     return CharSpec(name=name, body=b, face=f, skin=skin, outfit=outfit, hair=hair, wear=wear, hero=False, budget=15000,
-                    style=st, shape_keys="crowd", skin_regions=regions or [], seed=seed, anims=COMMON + anims)
+                    style=st, shape_keys="crowd", skin_regions=regions or [], tints=tints or [], seed=seed,
+                    anims=COMMON + anims)
 
 
 def sneaker(upper="fabric_white", sole="rubber_white", stripe="fabric_red", high=False):
@@ -117,7 +118,7 @@ def tourist_f(v):
         return spec("crowd_tourist_f_a", body("avg_f"), face(21, True), "fair",
                     [OF.Dress(mat="cloth_coral", hem=0.17, flare=1.30, belt=None, straps=True, name="sundress")],
                     HR.Styled("bob", "hair_auburn", hat="sunhat", hat_mat="fabric_straw", band_mat="fabric_pink", seed=21),
-                    [sneaker("fabric_white", stripe=None), WR.Sunglasses(kind="cateye", frame="plastic_white", size=0.95)],
+                    [sneaker("fabric_white", stripe=None), WR.Sunglasses(kind="cateye", frame="plastic_red", size=0.95)],
                     ["carry_bags", "selfie"], seed=21)
     if v == "b":
         return spec("crowd_tourist_f_b", body("curvy_f"), face(22, True, age="middle"), "peach",
@@ -194,7 +195,7 @@ def hustler(v):
                                zip_mat="metal_silver", hem=0.06, thick=0.012)],
                     HR.Styled("short", "hair_black", seed=52),
                     [oxford("leather_black"), WR.Necklace(mat="gold", pendant=False, chain=0.003, thick=True)],
-                    ["phone_argue"], style=dict(swagger=0.9), regions=[(stubble, "skin_stubble_light")], seed=52)
+                    ["phone_argue"], style=dict(swagger=0.9), tints=[(stubble, 0.6, 0.03, "stubble")], seed=52)
     return spec("crowd_hustler_c", body("avg_m"), face(53), "brown",
                 [OF.Hoodie(mat="cloth_black", rib="cloth_black"), OF.Jeans(mat="cloth_grey", cuff=False, pockets=False, loose=1.3, name="sweatpants")],
                 HR.Styled("curly", "hair_black", hat="cap", hat_mat="fabric_navy", seed=53),
