@@ -200,12 +200,13 @@ public partial class Viewfinder : Node3D
                 LastFlashAt = Time.GetTicksMsec() / 1000.0;
                 foreach (var c in Celeb.All) c.OnFlash(Camera.GlobalPosition);
             }
-            // Measure first: what was in the frame at the shutter.
-            var shot = ShotBuilder.Build(this, Celeb.All);
+            // Hide the overlay, let that frame render, then read the picture and measure the scene in the
+            // same state: the physics step for the next frame has not run yet, so they always agree.
             Capturing?.Invoke();
             DevLabels.SetVisible(false);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             var img = GetViewport().GetTexture().GetImage();
+            var shot = ShotBuilder.Build(this, Celeb.All);
             Captured?.Invoke();
             DevLabels.SetVisible(!Active);
             img.Resize(960, 540, Image.Interpolation.Bilinear);

@@ -31,3 +31,4 @@ review.sold_stamp,SOLD,VERKOCHT
 review.tagline,Sunset Bay's favourite gossip,Sunset Bay's favoriete roddels
 review.offers,Offers,Biedingen
 review.sell_short,Sell,Verkoop
+review.blocked,"Blocked! {0} got in the way.","Geblokkeerd! {0} stond in de weg."

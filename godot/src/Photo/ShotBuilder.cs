@@ -14,6 +14,9 @@ public static class ShotBuilder
 {
     private static readonly Dictionary<string, (Vector2 Pos, double Time)> LastScreen = new();
 
+    /// <summary>After a shot with nobody usable in it: who stood in the way of an on-screen celebrity.</summary>
+    public static string? BlockedBy { get; private set; }
+
     /// <summary>Call every frame while aiming so motion blur can use screen-space speed.</summary>
     public static void Track(Camera3D cam, IEnumerable<Celeb> celebs)
     {
@@ -34,6 +37,8 @@ public static class ShotBuilder
         var subjects = new List<SubjectInShot>();
         var player = vf.Player;
         var pxPerDeg = size.Y / cam.Fov;
+        BlockedBy = null;
+        string? blocker = null;
         foreach (var c in celebs)
         {
             if (c.InCar) continue;
@@ -53,9 +58,17 @@ public static class ShotBuilder
             {
                 var s = screen[i];
                 if (s is null || s.Value.X < 0 || s.Value.Y < 0 || s.Value.X > size.X || s.Value.Y > size.Y) continue;
-                if (Los.Clear(vf, cam.GlobalPosition, points[i], player, c)) visibleCount++;
+                var q = PhysicsRayQueryParameters3D.Create(cam.GlobalPosition, points[i], 1 | 2 | Walker.Bystanders);
+                q.Exclude = new Godot.Collections.Array<Rid> { player.GetRid(), c.GetRid() };
+                var hit = vf.GetWorld3D().DirectSpaceState.IntersectRay(q);
+                if (hit.Count == 0) visibleCount++;
+                else if (hit["collider"].AsGodotObject() is Node n)
+                    blocker = n is Bodyguard g ? $"{g.Principal.Def.Name.Get(App.Game.Instance.Locale)}'s bodyguard" : n is Pedestrian ? "a tourist" : n is RivalPap ? "Vic" : null;
             }
             var visible = visibleCount / (double)points.Length;
+            if (visible < 0.3 && blocker is not null) BlockedBy = blocker;
+            if (OS.GetCmdlineUserArgs().Contains("--trace"))
+                GD.Print($"shot: {c.Def.Id} inFrame={inFrame.Count} coverage={coverage:0.00} offCentre={offCentre:0.00} visible={visible:0.00} moment={c.Current?.MomentId}");
             if (visible <= 0) continue;
             var toCam = cam.GlobalPosition - basePos; toCam.Y = 0;
             var facing = toCam.LengthSquared() > 0.0001f ? c.Facing.Dot(toCam.Normalized()) : 0;

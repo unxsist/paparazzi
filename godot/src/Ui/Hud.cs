@@ -134,7 +134,8 @@ public partial class Hud : CanvasLayer
         var entry = g.Album.Photos.First(p => p.Id == id);
         var best = Sim.Economy.PriceModel.EstimateAll(entry.Score, g.Content, g.Clock.Now).FirstOrDefault();
         _toastTitle.Text = entry.Score.HasSubject ? $"{best.Outlet?.Name.Get(g.Locale).ToUpperInvariant()} WOULD PAY ${best.Dollars}" : "PHOTOS";
-        _toastBody.Text = entry.Score.HasSubject ? Caption.For(entry.Score, g.Content, g.Locale) : Tr("review.nobody");
+        _toastBody.Text = entry.Score.HasSubject ? Caption.For(entry.Score, g.Content, g.Locale)
+            : Flash.Photo.ShotBuilder.BlockedBy is { } who ? Tr("review.blocked").Replace("{0}", who) : Tr("review.nobody");
         _toast.Visible = true;
         _toastUntil = Time.GetTicksMsec() / 1000.0 + 3;
     }
