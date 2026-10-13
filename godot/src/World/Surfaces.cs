@@ -64,8 +64,8 @@ public static class Surfaces
         ["soil"] = new(Wear: 0, Grime: 0.2f, Roughness: 0.95f),
         // grime 1/0.55: the shader scales B by 0.55 when there is no detail texture, so B is the tint amount
         ["skin"] = new(Wear: 0, Grime: 1.8f, Sss: 0.22f, Rim: 0.08f, AoAlbedo: 0.45f, GrimeTint: Stubble, TintByAlpha: true),
-        // sunglasses lenses: glossy and dark, a soft sheen instead of a white mirror of the sky
-        ["lens"] = new(Wear: 0, Grime: 0, Roughness: 0.12f, Specular: 0.35f, AoAlbedo: 0f),
+        // sunglasses lenses: glossy and dark; near-mirror smooth so a low sun shows as a small glint, not a lens-wide glow
+        ["lens"] = new(Wear: 0, Grime: 0, Roughness: 0.04f, Specular: 0.1f, AoAlbedo: 0f),
         ["hair"] = new(Wear: 0.15f, Grime: 0, Rim: 0.08f),
         ["eye"] = new(Wear: 0, Grime: 0, Specular: 0.45f, AoAlbedo: 0.15f),
         ["neon"] = new(Wear: 0, Grime: 0, Emission: 1, EmissionEnergy: 1.2f, Roughness: 0.3f),

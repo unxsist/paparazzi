@@ -35,7 +35,7 @@ public partial class Pedestrian : CharacterBody3D
     private Node3D? _dog;
     private Face? _face;
     private Walker _walker = null!;
-    private OmniLight3D? _phoneFlash;
+    private SpotLight3D? _phoneFlash;
     private double _flashIn = 1;
 
     public override void _Ready()
@@ -158,10 +158,12 @@ public partial class Pedestrian : CharacterBody3D
         _flashIn = Rng.RandfRange(1.5f, 5f);
         if (_phoneFlash is null)
         {
-            _phoneFlash = new OmniLight3D { Position = new Vector3(0.1f, Height * 0.85f, -0.45f), OmniRange = 3.5f, LightColor = new Color(0.95f, 0.97f, 1f), ShadowEnabled = false, LightVolumetricFogEnergy = 0 };
+            // A spot from the phone, pointing away from the photographer: an omni light here blew out
+            // their own face and sunglasses into glowing white eyes.
+            _phoneFlash = new SpotLight3D { Position = new Vector3(0.1f, Height * 0.82f, -0.55f), SpotRange = 6f, SpotAngle = 38f, SpotAttenuation = 1.2f, LightColor = new Color(0.95f, 0.97f, 1f), ShadowEnabled = false, LightVolumetricFogEnergy = 0 };
             AddChild(_phoneFlash);
         }
-        _phoneFlash.LightEnergy = 5;
+        _phoneFlash.LightEnergy = 6;
     }
 
     private void Arrive()
