@@ -303,12 +303,15 @@ class CapShaggy(Style):
     under the brim, tufts over the ears and flicking out at the nape."""
 
     def __init__(self, mat="hair_brown", cap_mat="fabric_blue", backwards=False, cap_puff=0.050, messy=1.0,
-                 front=True, seed=1, cap_front=0.24, cap_back=-0.02, cap_under=None, budget=1.0):
+                 front=True, seed=1, cap_front=0.24, cap_back=-0.02, cap_under=None, budget=1.0,
+                 grey_mat=None, grey=0.0, length=1.0):
         self.mat, self.cap_mat, self.backwards, self.cap_puff, self.messy, self.front = mat, cap_mat, backwards, cap_puff, messy, front
         self.seed = seed
         self.cap_front, self.cap_back = cap_front, cap_back
         self.cap_under = cap_under or cap_mat
         self.budget = budget
+        self.grey_mat, self.grey = grey_mat, grey      # greying temples (salt and pepper streaks)
+        self.length = length                           # clump length scale (shorter for a grown-up cut)
 
     def build(self, built):
         ctx = Ctx(built.head)
@@ -327,7 +330,7 @@ class CapShaggy(Style):
             th = th + rng.uniform(-5, 5)
             el = band_el(ctx, th, band, 0.010)
             tang = np.array([0, 0, -1.0]) + ctx.dir(th, 0) * 0.1
-            clumps.append(grow(ctx, th, el, tang, 0.13 + rng.uniform(0, 0.05) * m,
+            clumps.append(grow(ctx, th, el, tang, (0.13 + rng.uniform(0, 0.05) * m) * self.length,
                                0.064 + 0.012 * rng.random(), r1=0.18, flat=0.50, steps=7, gravity=0.5,
                                hug=0.034, hug_until=0.55, out=0.9 * m, lift=0.01))
         # sides: from under the cap over the ear tops, swept back and down
@@ -336,7 +339,7 @@ class CapShaggy(Style):
                 t2 = sgn * (th + rng.uniform(-3, 3))
                 el = band_el(ctx, t2, band, 0.008)
                 tang = np.array([0, -0.45, -1.0])
-                clumps.append(grow(ctx, t2, el, tang, 0.10 + 0.03 * rng.random(), 0.058,
+                clumps.append(grow(ctx, t2, el, tang, (0.10 + 0.03 * rng.random()) * self.length, 0.058,
                                    r1=0.22, flat=0.45, steps=6, gravity=0.35, hug=0.030, hug_until=0.8, out=0.5 * m, lift=0.01))
         # fringe under the brim, swept to one side
         if self.front and not self.backwards:
@@ -351,6 +354,8 @@ class CapShaggy(Style):
         lo = ctx.center - hh * 0.62
         hi = ctx.center + hh * 0.62
         hair = finish(built.spec.name + "_hair", node, ctx, self.mat, _voxel(built), _budget(built, int(2200 * self.budget)), grooves=0.0018, lo=lo, hi=hi)
+        if self.grey_mat and self.grey > 0:
+            _grey_temples(hair, ctx, self.mat, self.grey_mat, self.grey, self.seed)
         capn, info = baseball_cap(ctx, mat=self.cap_mat, band=band, puff=self.cap_puff, backwards=self.backwards,
                                   under_mat=self.cap_under)
         cap = MO.from_sdf(built.spec.name + "_cap", capn, capn.lo - 0.01, capn.hi + 0.01, _voxel(built, 0.0012),
@@ -361,6 +366,23 @@ class CapShaggy(Style):
 
     def hide(self, built):
         return getattr(self, "_hide", [])
+
+
+def _grey_temples(hair, ctx, mat, grey_mat, amount, seed):
+    """Salt-and-pepper: grey streaks running down the hair, strongest at the
+    temples and over the ears, thinning toward the back and the crown."""
+    hh, o = ctx.hh, ctx.o
+
+    def g(V):
+        lx, ly, lz = (V[:, 0] - o[0]) / hh, (V[:, 1] - o[1]) / hh, (V[:, 2] - o[2]) / hh
+        side = U.smoothstep(0.20, 0.34, np.abs(lx)) * (0.35 + 0.65 * U.smoothstep(-0.32, 0.02, ly))
+        side = side * (1.0 - 0.6 * U.smoothstep(0.20, 0.40, lz))
+        n = S.noise3(V[:, 0] * 3.0, V[:, 1] * 3.0, V[:, 2] * 0.8, 55.0, seed + 17)
+        return (amount * side + 0.42 * n - 0.48).astype(np.float64)
+    MO.contour_split(hair, g)
+    C = U.face_centers(hair)
+    v = g(C)
+    U.set_face_materials(hair, [grey_mat if x > 0 else mat for x in v])
 
 
 def _cap_materials(cap, info):
@@ -548,9 +570,10 @@ class Beard(Style):
         return [(obj, "beard")]
 
 
-def stubble_region(Hh, kind="beard", cheek_hi=0.0):
+def stubble_region(Hh, kind="beard", cheek_hi=0.0, grow=0.0, ragged=0.0, seed=21):
     """SDF (negative inside) of a stubble/shadow region on the head skin:
-    'beard' for jaw stubble, 'scalp' for a shaved head."""
+    'beard' for jaw stubble, 'scalp' for a shaved head.  grow raises the
+    cheek line (hh), ragged breaks it into an irregular growth edge."""
     f = Hh.fp
     hh, o = Hh.hh, Hh.o
     mz = f.mouth_z
@@ -564,6 +587,9 @@ def stubble_region(Hh, kind="beard", cheek_hi=0.0):
         lx, ly, lz = (X - o[0]) / hh, (Y - o[1]) / hh, (Z - o[2]) / hh
         ax = np.abs(lx)
         cheek = np.interp(ax, [0.0, cx + 0.03, 0.22, 0.30, 0.40], [mz + 0.07, mz + 0.06, -0.15 + cheek_hi, -0.08 + cheek_hi, 0.02])
+        cheek = cheek + grow * U.smoothstep(cx, cx + 0.08, ax)
+        if ragged > 0:
+            cheek = cheek + ragged * 0.022 * S.noise3(X, Y, Z, 22.0 / hh, seed) * U.smoothstep(cx, cx + 0.06, ax)
         v = lz - cheek
         v = np.maximum(v, -(ly + 0.10))
         v = np.maximum(v, (-f.eye_line - 0.14) - lz)
@@ -592,7 +618,7 @@ def scalp_clump(ctx, d0, d1, r0, r1=0.4, flat=0.42, n=10, lift=lambda s: 0.03, b
 class Slick(Style):
     """Slicked-back hair: thick swept-back clumps rising off the forehead in
     a pompadour and combed over the top to the back; short faded sides
-    (Dirk)."""
+    (Dirk's first hair; it read as a cap, so he now wears Pompadour)."""
 
     def __init__(self, mat="hair_grey", lift=1.0, seed=11, sides=0.6):
         self.mat, self.lift, self.seed, self.sides = mat, lift, seed, sides
@@ -624,6 +650,205 @@ class Slick(Style):
         hair = finish(built.spec.name + "_hair", node, ctx, self.mat, _voxel(built, 0.0010), _budget(built, 2200), grooves=0.0022,
                       lo=lo, hi=hi)
         return [(hair, "hair")]
+
+
+def hairline_table(ctx, tab_th, tab_z, ear_clear=True):
+    """Like hairline_region, but with a free (azimuth deg, local z) table, for
+    receding temples and the like."""
+    hh, o = ctx.hh, ctx.o
+    ears = [ctx.H.lm["ear_l"], ctx.H.lm["ear_r"]]
+    tth = np.radians(np.asarray(tab_th, np.float64))
+    tz = np.asarray(tab_z, np.float64)
+
+    def f(X, Y, Z):
+        lx, ly, lz = (X - o[0]) / hh, (Y - (o[1] - 0.04 * hh)) / hh, (Z - o[2]) / hh
+        th = np.abs(np.arctan2(lx, ly))
+        v = (np.interp(th, tth, tz) - lz) * hh
+        if ear_clear:
+            for e in ears:
+                de = np.sqrt((X - e[0]) ** 2 + (Y - e[1]) ** 2 + ((Z - e[2]) * 0.8) ** 2) - 0.12 * hh
+                v = np.maximum(v, -de)
+        return v.astype(np.float32)
+    return S.Func(f)
+
+
+def el_at_z(ctx, th, z_local):
+    """Elevation (deg) of the scalp point at azimuth th whose head-local z is z_local."""
+    lo, hi = -70.0, 89.0
+    for _ in range(30):
+        m = (lo + hi) * 0.5
+        p, _ = ctx.root(th, m, 0.0)
+        if ctx.local(p)[2] < z_local:
+            lo = m
+        else:
+            hi = m
+    return (lo + hi) * 0.5
+
+
+class _Over(Ctx):
+    """A Ctx whose 'scalp' is another surface (the hair volume), so clumps can
+    be laid onto it."""
+
+    def __init__(self, Hh, surface):
+        super().__init__(Hh)
+        self.scalp = surface
+
+
+class Pompadour(Style):
+    """A swept-back pompadour (Dirk): a high quiff rising off a visible,
+    slightly receding hairline and rolling back over the crown, short
+    combed-back sides, sideburns and a tapered nape.  A smooth volume gives
+    the shape; strand groups (overlapping flat ribbons) laid onto it break the
+    surface into clumps with grooves, and fine comb lines run along the flow,
+    so the hair reads as styled hair instead of a smooth dome."""
+
+    def __init__(self, mat="hair_steel", seed=11, height=1.0, part=-1.0, budget=1.0, voxel=0.0009):
+        self.mat, self.seed, self.height, self.part, self.budget, self.vox = mat, seed, height, part, budget, voxel
+
+    # hairline: (azimuth, local z) -- an M with gently receding temples
+    TAB_TH = [0, 16, 28, 40, 52, 64, 76, 90, 112, 140, 165, 180]
+    TAB_Z = [0.335, 0.345, 0.365, 0.320, 0.230, 0.130, 0.060, 0.030, 0.000, -0.080, -0.135, -0.145]
+
+    def build(self, built):
+        ctx = Ctx(built.head)
+        hh, o = ctx.hh, ctx.o
+        Hh = built.head
+        rng = np.random.default_rng(self.seed)
+        hz = lambda th: float(np.interp(abs(th), self.TAB_TH, self.TAB_Z))  # noqa: E731
+        region = hairline_table(ctx, self.TAB_TH, self.TAB_Z)
+        Hc = 0.20 * self.height           # quiff height over the scalp (hh)
+
+        tth, tz = np.radians(self.TAB_TH), np.asarray(self.TAB_Z)
+
+        def pad_t(lz, lx, ly):
+            # the volume: nothing at the hairline (the hair grows out of the skin, no ledge),
+            # rising steeply to the quiff just behind it (leaning forward a touch as it rises),
+            # flattening over the crown, short at the sides and the nape
+            edge = U.smoothstep(0.0, 0.06, lz - np.interp(np.abs(np.arctan2(lx, ly + 0.04)), tth, tz))
+            lean = 0.12 * np.clip(lz - 0.33, 0.0, 0.35)
+            rise = U.smoothstep(0.38 + lean, 0.23 + lean, ly)
+            fall = 0.18 + 0.82 * U.smoothstep(-0.10, 0.26, ly)          # the front stands highest: a roll
+            across = 1.0 - 0.72 * U.smoothstep(0.06, 0.36, np.abs(lx))
+            top = U.smoothstep(0.10, 0.40, lz)
+            return 0.002 + (0.008 + Hc * rise * fall * across * top + 0.012 * top) * edge
+        pad = mass(ctx, region, pad_t, k_round=0.014)
+        form = S.Union([(ctx.scalp, 0.0), (pad, 0.006 * hh)])
+        on = _Over(built.head, form)
+        up = np.array([0, 0, 1.0])
+        P = self.part
+        th_part = 40.0 * P                                    # side part on the left (P = -1)
+        ribbons = []
+
+        def lay(d0, d1, r0, r1, flat, n, lift, bulge, warp=1.0):
+            """A ribbon laid on the hair volume from direction d0 to d1 (from the
+            skull centre), arching up by bulge; lift(s) is its height over the volume."""
+            d0, d1 = _n(d0), _n(d1)
+            pts, nrm, rad = [], [], []
+            for i in range(n + 1):
+                s_ = (i / n) ** warp                                  # warp > 1: denser near the root
+                d = _n(d0 * (1 - s_) + d1 * s_ + up * bulge * math.sin(math.pi * s_))
+                p, nn = on.root_dir(d, lift(s_))
+                pts.append(p)
+                nrm.append(nn)
+                ramp = 0.30 + 0.70 * U.smoothstep(0.0, 0.16, s_)     # roots grow out of the volume thin
+                rad.append(hh * (r0 * (1 - s_) ** 0.6 + r0 * r1 * s_) * ramp)
+            return pts, rad, nrm, flat
+
+        # top: strand groups from the front hairline over the quiff to the back,
+        # fanning away from the part
+        n_top = 14
+        for i in range(n_top):
+            th0 = -50.0 + 102.0 * i / (n_top - 1) + rng.uniform(-2.5, 2.5)
+            if abs(th0 - th_part) < 4.5:
+                continue
+            el0 = el_at_z(ctx, th0, hz(th0) + 0.035)          # rooted just behind the hairline
+            right = (th0 - th_part) * (-P)                    # >0 on the swept side
+            if right >= 0:
+                th1 = 180.0 + P * (14.0 + 0.62 * right)      # over the top to the back, fanning to the swept side
+            else:
+                th1 = P * (150.0 - 0.5 * abs(right))          # the short side of the part: back along that side
+            el1 = -18.0 + 26.0 * min(1.0, abs(th0) / 55.0) + rng.uniform(-4, 4)
+            jit = rng.uniform(0.004, 0.022)
+            pk = rng.uniform(0.10, 0.22)
+            lf = lambda s_, jit=jit, pk=pk: (-0.012 + 0.020 * U.smoothstep(0.0, 0.14, s_)  # noqa: E731
+                                              + jit * math.exp(-((s_ - pk) / 0.22) ** 2))
+            r0 = 0.044 + 0.012 * rng.random()
+            ribbons.append((lay(ctx.dir(th0, el0), ctx.dir(th1, el1), r0, 0.45, 0.50, 22, lf, 0.30, warp=1.4), 0.0030))
+        # a finer layer between them (separate strands on top of the quiff)
+        for i in range(10):
+            th0 = -34.0 + 70.0 * (i + 0.5) / 10 + rng.uniform(-3, 3)
+            if abs(th0 - th_part) < 6.0:
+                continue
+            el0 = el_at_z(ctx, th0, hz(th0) + 0.06)
+            right = (th0 - th_part) * (-P)
+            th1 = 180.0 + P * (18.0 + 0.55 * max(right, 0.0))
+            el1 = -5.0 + rng.uniform(-6, 6)
+            jit = rng.uniform(0.016, 0.032)
+            pk = rng.uniform(0.10, 0.22)
+            lf = lambda s_, jit=jit, pk=pk: (-0.008 + 0.020 * U.smoothstep(0.0, 0.14, s_)  # noqa: E731
+                                              + jit * math.exp(-((s_ - pk) / 0.18) ** 2))
+            ribbons.append((lay(ctx.dir(th0, el0), ctx.dir(th1, el1), 0.028 + 0.008 * rng.random(), 0.40, 0.50, 18, lf,
+                                0.30, warp=1.4), 0.0022))
+        # sides: short, combed straight back, above and behind the ears
+        for sgn in (-1, 1):
+            for th, el_off, L_ in ((58, 0.035, 1.0), (70, 0.06, 0.95), (84, 0.10, 0.9), (98, 0.12, 0.85), (114, 0.16, 0.8)):
+                t0 = sgn * (th + rng.uniform(-2, 2))
+                el0 = el_at_z(ctx, t0, hz(t0) + el_off)
+                t1 = sgn * (th + 70.0 * L_)
+                el1 = el0 - 12.0 - 6.0 * rng.random()
+                ribbons.append((lay(ctx.dir(t0, el0), ctx.dir(t1, el1), 0.042 + 0.008 * rng.random(), 0.35, 0.40, 9,
+                                    lambda s_: 0.003, 0.0), 0.003))
+        # back: from the crown down to the nape
+        for th in np.linspace(140, 220, 7):
+            t0 = th + rng.uniform(-3, 3)
+            t0 = t0 if t0 <= 180 else t0 - 360
+            el0 = 55.0 + rng.uniform(-5, 5)
+            el1 = el_at_z(ctx, t0, hz(t0) + 0.02)
+            ribbons.append((lay(ctx.dir(t0, el0), ctx.dir(t0 * 1.0, el1), 0.050, 0.30, 0.40, 8, lambda s_: 0.003, 0.0), 0.004))
+        items = [pad]
+        for cl, k in ribbons:
+            items.append((clump_node(cl, k=0.0025 * hh), k * hh))
+        # sideburns on the skin in front of the ears
+        skin = built.skin_node
+        for sx in (-1.0, 1.0):
+            items.append((_sideburn(Hh, skin, sx), 0.010 * hh))
+        node = S.Union(items)
+        # fine comb lines along the swept-back flow (around the front-back axis)
+        cz = o[2] + 0.12 * hh
+        seed = self.seed
+
+        def comb(X, Y, Z):
+            phi = np.arctan2(X - o[0], Z - cz)
+            n1 = S.noise3(X, Y * 0.25, Z, 40.0 / hh * 0.29, seed)
+            u = phi * 46.0 + n1 * 0.9
+            return (0.0022 * hh * (np.abs(np.sin(u)) ** 0.6 - 0.55)).astype(np.float32)
+        node = S.Displace(node, comb, 0.0025 * hh)
+        lo = ctx.center - hh * np.array([0.62, 0.62, 0.62])
+        hi = ctx.center + hh * np.array([0.62, 0.70, 0.74])
+        hair = finish(built.spec.name + "_hair", node, ctx, self.mat, _voxel(built, self.vox),
+                      _budget(built, int(2200 * self.budget)), grooves=0.0, lo=lo, hi=hi)
+        return [(hair, "hair")]
+
+
+def _sideburn(Hh, skin, sx, top=0.06, bottom=-0.115, thick=0.010):
+    """A short sideburn hugging the skin in front of one ear."""
+    o, hh = Hh.o, Hh.hh
+    e = Hh.lm["ear_l" if sx < 0 else "ear_r"]
+    ey = (e[1] - o[1]) / hh
+
+    def f(X, Y, Z):
+        lx, ly, lz = (X - o[0]) / hh, (Y - o[1]) / hh, (Z - o[2]) / hh
+        d = skin.ev(X, Y, Z) - thick * hh
+        u = U.smoothstep(top, bottom, lz)                       # 0 at the top, 1 at the bottom
+        y_back = ey + 0.035 + 0.02 * u
+        y_front = ey + 0.125 - 0.050 * u
+        r = np.maximum(y_back - ly, ly - y_front)
+        r = np.maximum(r, np.maximum(bottom - lz, lz - (top + 0.08)))
+        r = np.maximum(r, 0.20 - sx * lx)
+        return S.smax(d, r * hh, 0.010 * hh).astype(np.float32)
+    lo = o + hh * np.array([0.20 if sx > 0 else -0.60, ey - 0.05, bottom - 0.05])
+    hi = o + hh * np.array([0.60 if sx > 0 else -0.20, ey + 0.20, top + 0.12])
+    return S.Func(f, lo=lo, hi=hi)
 
 
 class LongWavy(Style):

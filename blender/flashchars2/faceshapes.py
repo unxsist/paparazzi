@@ -201,8 +201,8 @@ class Fields:
         f = self.f
         for sx in (-1, 1):
             # inner end of the brow
-            ci = self.H.P(sx * 0.07, 0.45, f.eye_r + 0.06)
-            co = self.H.P(sx * 0.25, 0.38, f.eye_r + 0.04)
+            ci = self.H.P(sx * 0.07, 0.45, f.eye_r + 0.06 + f.brow_z)
+            co = self.H.P(sx * 0.25, 0.38, f.eye_r + 0.04 + f.brow_z)
             wi = _gauss(np.linalg.norm((self.V - ci) * np.array([1.0, 0.7, 1.0]), axis=1), 0.085 * self.hh)
             wo = _gauss(np.linalg.norm((self.V - co) * np.array([1.0, 0.7, 1.0]), axis=1), 0.085 * self.hh)
             D[:, 2] += (wi * 0.058 + wo * 0.004) * inner_up * self.hh

@@ -29,10 +29,16 @@ HAIR_COLOURS = {
     "blonde": "E2BC6E", "platinum": "F0DCA6", "honey": "C99A4E", "grey": "B3AEA8",
     "silver": "CFCCC8", "steel": "8F8B87", "red": "A24A28", "auburn": "7A3420", "white": "E9E6E0",
     "lash": "1A1514", "stubble": "4A3A30",
+    "pepper": "5A534E",          # grizzled dark grey (Vic's greying brows)
 }
 IRIS_COLOURS = {
     "brown": "9C6A38", "hazel": "8A6A34", "blue": "4E8FD0", "green": "5E9A55",
     "grey": "7F95A6", "amber": "B07A2A", "darkbrown": "4A2D18",
+    "sage": "5F7A55",          # muted hazel-green (Kiki): less saturated than "green"
+}
+# inner iris (collarette) colours; by default the iris colour mixed toward pale gold
+IRIS_INNER = {
+    "sage": "72845A",          # a touch lighter and warmer than the outer band, no glow
 }
 MATERIALS = {
     # eyes
@@ -41,6 +47,9 @@ MATERIALS = {
     "eye_limbal": ("2A1C14", 0.15, 0.0),
     "eye_cornea": ("FFFFFF", 0.02, 0.0),
     "eye_highlight": ("FFFFFF", 0.05, 0.0),
+    # Vic's heavy five o'clock shadow (only he uses olive stubble): darker and greyer than the
+    # generic skin_stubble_<tone> mix, so it reads on olive skin from the game camera
+    "skin_stubble_olive": ("8A7261", 0.62, 0.0),
     # mouth
     "skin_mouth": ("6A2A2C", 0.45, 0.0),
     "skin_tongue": ("C0616A", 0.40, 0.0),
@@ -199,6 +208,8 @@ def material_spec(name):
         return (HAIR_COLOURS[parts[1]], 0.45, 0.0)
     if parts[0] == "eye" and len(parts) == 3 and parts[1] == "iris" and parts[2] in IRIS_COLOURS:
         return (IRIS_COLOURS[parts[2]], 0.12, 0.0)
+    if parts[0] == "eye" and len(parts) == 3 and parts[1] == "irisin" and parts[2] in IRIS_INNER:
+        return (IRIS_INNER[parts[2]], 0.12, 0.0)
     if parts[0] == "eye" and len(parts) == 3 and parts[1] == "irisin" and parts[2] in IRIS_COLOURS:
         return (_mix_hex(IRIS_COLOURS[parts[2]], "F2C98A", 0.35), 0.12, 0.0)
     if parts[0] == "dog":

@@ -69,13 +69,17 @@ class FaceParams:
     wrinkles: float = 0.0
     female: bool = False
     lashes: float = 0.0          # 0 none (lash line only), 1 full flared lashes
+    lash_from: float = 0.0       # lash flicks only from here along the lid (0 inner corner .. 1 outer)
     iris: str = "brown"
     iris_size: float = 0.47      # iris radius as a fraction of the eye radius (projected)
+    pupil: float = 0.36          # pupil radius as a fraction of the iris radius
+    limbal: float = 0.92         # inner edge of the dark limbal ring (fraction of the iris radius)
     brow_thick: float = 0.75
     brow_arch: float = 0.5
     brow_tilt: float = 0.0       # inner end up (+) / down (-)
     brow_len: float = 1.0
     brow_gap: float = 1.0
+    brow_z: float = 0.0          # extra brow height (hh); negative sits the brows lower over the eyes
     brow_colour: str = "hair_brown"
     skin: str = "light"
     lipstick: str = ""
@@ -390,14 +394,16 @@ CORNEA = False
 IRIS_DOME = 0.035     # outward bulge at the pupil, in eye radii
 
 
-def eyeball_mesh(name, centre, r, iris_frac, iris_mat, rings=None, segs=24):
+def eyeball_mesh(name, centre, r, iris_frac, iris_mat, rings=None, segs=24, pupil=0.36, limbal=0.92):
     """UV sphere with its pole forward (+Y): pupil, iris (two tones) and
     sclera rings, a limbal ring, the iris domed like a cornea.  Returns the
     eyeball object and the cornea object (None unless CORNEA)."""
     beta_i = math.asin(min(0.95, iris_frac))          # iris angular radius
-    beta_p = beta_i * 0.36                              # pupil
-    pol = [0.0, beta_p * 0.5, beta_p, beta_p * 1.02, (beta_p + beta_i) * 0.5, beta_i * 0.92, beta_i,
+    beta_p = beta_i * pupil                             # pupil
+    limbal = min(0.97, max(limbal, (1.0 + pupil) * 0.5 + 0.04))   # keep the rings in order
+    pol = [0.0, beta_p * 0.5, beta_p, beta_p * 1.02, (beta_p + beta_i) * 0.5, beta_i * limbal, beta_i,
            beta_i * 1.04, beta_i + 0.25, 1.0, 1.35, 1.7, 2.05, 2.4, 2.75, math.pi]
+    lim_in = beta_i * (limbal - 0.02)
     verts = []
     ring_idx = []
     for i, th in enumerate(pol):
@@ -421,7 +427,7 @@ def eyeball_mesh(name, centre, r, iris_frac, iris_mat, rings=None, segs=24):
     for i in range(len(ring_idx) - 1):
         a, b = ring_idx[i], ring_idx[i + 1]
         th = (pol[i] + pol[i + 1]) * 0.5
-        m = 0 if th < beta_p * 1.01 else (4 if th < (beta_p + beta_i) * 0.5 else (1 if th < beta_i * 0.90 else (3 if th < beta_i else 2)))
+        m = 0 if th < beta_p * 1.01 else (4 if th < (beta_p + beta_i) * 0.5 else (1 if th < lim_in else (3 if th < beta_i else 2)))
         if len(a) == 1:
             for j in range(segs):
                 tris.append((a[0], b[(j + 1) % segs], b[j]))
@@ -521,7 +527,7 @@ def brow_nodes(head, side, skin_node):
         u = i / (n - 1)
         x = gap + u * length
         arch = f.brow_arch * 0.05 * math.sin(math.pi * min(1.0, u * 1.25))
-        z = f.eye_r + 0.045 + arch + f.brow_tilt * 0.03 * (1 - u) - 0.022 * u * u
+        z = f.eye_r + 0.045 + f.brow_z + arch + f.brow_tilt * 0.03 * (1 - u) - 0.022 * u * u
         pts.append((sx * x, 0.52, z))
         thick = (0.024 - 0.016 * u ** 1.2) * f.brow_thick
         rad.append(thick)
@@ -599,7 +605,7 @@ def lash_nodes(head, side):
         tipdir = nn * 0.55 + up * 0.75
         tipdir /= np.linalg.norm(tipdir)
         out.append((S.FlatCone(a, b, head.L(0.006 + 0.004 * flare), head.L(0.006 + 0.004 * flare), up, 0.35), head.L(0.003)))
-        if flare > 0:
+        if flare > 0 and u >= f.lash_from:
             m = (a + b) * 0.5
             out.append((S.FlatCone(m, m + tipdir * L0, head.L(0.006 + 0.003 * flare), head.L(0.0015), nn, 0.30), head.L(0.006)))
     return S.Union(out)

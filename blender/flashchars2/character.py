@@ -625,7 +625,7 @@ def face_parts(built, log=_log):
     q = 1.0 if hero else 0.7
     for side, bone in (("l", "LeftEye"), ("r", "RightEye")):
         eb, co = HD.eyeball_mesh(spec.name + "_eye_" + side, Hh.lm["eye_" + side], Hh.lm["eye_rad"], fp.iris_size,
-                                 "eye_iris_" + fp.iris, segs=26 if hero else 16)
+                                 "eye_iris_" + fp.iris, segs=26 if hero else 16, pupil=fp.pupil, limbal=fp.limbal)
         tag(eb, "eyeball")
         out.append((eb, SKN.rigid(len(eb.data.vertices), bone)))
         if co is not None:
