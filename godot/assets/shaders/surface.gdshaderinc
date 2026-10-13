@@ -50,6 +50,7 @@ global uniform float planar_gain;
 global uniform float planar_strength;
 global uniform vec4 planar_sky; // the sky the street mirrors, linear (the mirror image itself has no sky: alpha 0)
 global uniform vec4 planar_horizon;
+global uniform mat4 planar_vp; // the mirror camera's view-projection (PlanarReflection.cs)
 global uniform vec4 haze_color;
 global uniform float haze_amount;
 global uniform vec4 sun_dir;  // toward the sun
@@ -168,7 +169,7 @@ void fragment() {
 	} else if (emission_mode == 2) {
 		EMISSION = mix(albedo.rgb, vec3(1.0, 0.72, 0.42), 0.6) * emission_energy * 3.2 * window_level * lit;
 	}
-	// The street mirror: what the mirrored camera saw at this pixel (x flipped), rippled by the
+	// The street mirror: what the mirror camera saw through this street point, rippled by the
 	// surface detail and smeared toward the camera the way lights streak on a wet road. Physically
 	// water seen from 65 degrees up reflects a few percent; this is art-directed so the street reads
 	// wet from the game camera.
@@ -179,20 +180,29 @@ void fragment() {
 	if (mirrored) {
 		float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
 		float pool = smoothstep(0.55, 0.9, wet);
-		float amount = min(1.0, planar * planar_strength * wet_level * mix(0.4, 0.8, pool) * (1.0 + 1.5 * fres));
-		vec2 ruv = vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y) + (wn.xz - n.xz) * vec2(-0.06, 0.06) * (1.0 - 0.6 * wet);
-		float spread = mix(0.0015, 0.0065, 1.0 - pool);
+		float amount = min(1.0, planar * planar_strength * wet_level * mix(0.32, 0.8, pool) * (1.0 + 1.5 * fres));
+		// Reflections hang toward the viewer from their bases, so a point shows what stands a little
+		// further away: the taps step away from the camera along the ground.
+		vec3 eye = v_wpos - CAMERA_POSITION_WORLD;
+		vec3 away = normalize(vec3(eye.x, 0.0, eye.z) + vec3(0.0001));
+		float stride = mix(0.03, 0.13, 1.0 - pool) * length(eye) / 30.0;
+		vec2 rip = (wn.xz - n.xz) * (1.0 - 0.6 * wet);
 		vec4 r = vec4(0.0);
 		float wsum = 0.0;
+		float jitter = ign(FRAGCOORD.xy); // dithered taps: a smooth streak, not six ghost copies
 		for (int i = 0; i < 6; i++) {
 			float wt = 1.0 - 0.15 * float(i);
-			r += wt * texture(planar_tex, ruv - vec2(0.0, float(i) * spread));
+			vec4 c = planar_vp * vec4(v_wpos + vec3(rip.x, 0.0, rip.y) + away * ((float(i) + jitter) * stride), 1.0);
+			vec2 ruv = vec2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
+			r += wt * (c.w > 0.0 ? texture(planar_tex, ruv) : vec4(0.0));
 			wsum += wt;
 		}
 		r /= wsum;
 		vec3 rw = reflect(normalize(v_wpos - CAMERA_POSITION_WORLD), normalize(mix(n, wn, 0.5)));
 		vec3 sky = mix(planar_horizon.rgb, planar_sky.rgb, clamp(rw.y * rw.y * 0.7, 0.0, 1.0));
-		vec3 refl = r.rgb * planar_gain + sky * (1.0 - clamp(r.a, 0.0, 1.0)) * mix(0.15, 0.4, pool);
+		vec3 refl = r.rgb * planar_gain;
+		refl = refl / (1.0 + 0.12 * refl); // soft roll-off: neon and lamps glow in the wet, they do not paint it
+		refl += sky * (1.0 - clamp(r.a, 0.0, 1.0)) * mix(0.15, 0.4, pool);
 		EMISSION += refl * amount;
 		ALBEDO *= 1.0 - 0.6 * amount;
 	}

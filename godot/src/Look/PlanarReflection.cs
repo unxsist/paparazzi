@@ -6,8 +6,8 @@ namespace Flash.Look;
 /// Mirror reflections on the wet street that read from the high game camera. Screen-space
 /// reflections only see what is on screen, and from 65 degrees up the street mirrors the facades
 /// and sky above the top of the frame. So a second camera, mirrored in the road plane, renders the
-/// scene from below into a smaller HDR target every frame, and the surface shader samples it at the
-/// mirrored screen position (surface.gdshaderinc). High and Ultra quality only.
+/// scene from below into a smaller HDR target every frame, and the surface shader projects each
+/// street point with it to find the reflection (surface.gdshaderinc). High and Ultra quality only.
 /// </summary>
 public partial class PlanarReflection : Node
 {
@@ -55,23 +55,70 @@ public partial class PlanarReflection : Node
         RenderingServer.GlobalShaderParameterSet("main_camera", Vector4.Zero);
     }
 
+    /// <summary>
+    /// The street mirrors the scene as a viewer this many degrees above the road would see it. From
+    /// the roaming camera (65 degrees) a true mirror shows mostly sky; from about 38 degrees the road
+    /// mirrors the shopfronts and signs across it, as in the concept. Reflections stay attached to
+    /// what stands on the road (points on the plane mirror onto themselves); they are only longer.
+    /// </summary>
+    public float ViewerElevation { get; set; } = 38f;
+
     public override void _Process(double delta)
     {
         var main = GetViewport();
         var source = main.GetCamera3D();
         if (source is null) return;
-        var size = (Vector2I)(main.GetVisibleRect().Size * Scale);
+        var screen = main.GetVisibleRect().Size;
+        var size = (Vector2I)(screen * Scale);
         if (_view.Size != size) _view.Size = size;
-        _camera.Fov = source.Fov; _camera.Near = source.Near; _camera.Far = source.Far; _camera.KeepAspect = source.KeepAspect;
-        // Mirror the camera in the plane, then flip its x axis so the basis stays right-handed: the
-        // image comes out mirrored left to right, which the shader undoes by sampling at 1 - x.
+        _camera.Near = source.Near; _camera.Far = source.Far; _camera.KeepAspect = Camera3D.KeepAspectEnum.Height;
         var t = source.GlobalTransform;
         // Tells the shaders which camera is the game's, so probes and the mirror itself skip the mirror.
         RenderingServer.GlobalShaderParameterSet("main_camera", new Vector4(t.Origin.X, t.Origin.Y, t.Origin.Z, 1));
-        static Vector3 M(Vector3 v) => new(v.X, -v.Y, v.Z);
-        var origin = t.Origin with { Y = 2 * PlaneY - t.Origin.Y };
-        _camera.GlobalTransform = new Transform3D(new Basis(-M(t.Basis.X), M(t.Basis.Y), M(t.Basis.Z)), origin);
+        var forward = -t.Basis.Z;
+        var height = t.Origin.Y - PlaneY;
+        if (height > 4 && forward.Y < -0.5f) PlaceStylised(source, t, forward, height, screen);
+        else
+        {
+            // Eye level (the viewfinder): the exact mirror, x flipped to keep the basis right-handed.
+            static Vector3 M(Vector3 v) => new(v.X, -v.Y, v.Z);
+            _camera.Fov = source.Fov;
+            _camera.GlobalTransform = new Transform3D(new Basis(-M(t.Basis.X), M(t.Basis.Y), M(t.Basis.Z)), t.Origin with { Y = 2 * PlaneY - t.Origin.Y });
+        }
+        // The shader projects each street point with this camera to find its reflection.
+        var vp = _camera.GetCameraProjection() * new Projection(_camera.GlobalTransform.AffineInverse());
+        RenderingServer.GlobalShaderParameterSet("planar_vp", vp);
         CopyEnvironment();
+    }
+
+    /// <summary>
+    /// The high camera: a virtual viewer further back along the view, at <see cref="ViewerElevation"/>
+    /// over the point the camera looks at; the mirror camera is that viewer mirrored under the road,
+    /// aimed at the same point, with a field of view that covers the ground the screen shows.
+    /// </summary>
+    private void PlaceStylised(Camera3D source, Transform3D t, Vector3 forward, float height, Vector2 screen)
+    {
+        var focus = t.Origin + forward * (height / -forward.Y);
+        var back = new Vector3(forward.X, 0, forward.Z).Normalized();
+        var reach = new Vector2(t.Origin.X - focus.X, t.Origin.Z - focus.Z).Length();
+        var want = height / Mathf.Tan(Mathf.DegToRad(ViewerElevation));
+        var viewer = t.Origin - back * Mathf.Max(0, want - reach);
+        var below = viewer with { Y = 2 * PlaneY - viewer.Y };
+        _camera.GlobalTransform = new Transform3D(Basis.Identity, below).LookingAt(focus, Vector3.Up);
+        var inv = _camera.GlobalTransform.AffineInverse();
+        float tanV = 0.1f, tanH = 0.1f;
+        foreach (var corner in new[] { Vector2.Zero, new Vector2(screen.X, 0), new Vector2(0, screen.Y), screen })
+        {
+            var dir = source.ProjectRayNormal(corner);
+            var dist = dir.Y < -0.02f ? (t.Origin.Y - PlaneY) / -dir.Y : source.Far;
+            var local = inv * (t.Origin + dir * Mathf.Min(dist, 400));
+            if (local.Z > -0.1f) continue;
+            tanV = Mathf.Max(tanV, Mathf.Abs(local.Y / local.Z));
+            tanH = Mathf.Max(tanH, Mathf.Abs(local.X / local.Z));
+        }
+        var aspect = screen.X / Mathf.Max(1, screen.Y);
+        var need = Mathf.Max(tanV, tanH / aspect) * 1.08f;
+        _camera.Fov = Mathf.Clamp(Mathf.RadToDeg(2 * Mathf.Atan(need)), 10, 150);
     }
 
     /// <summary>Sky, ambient and depth fog follow the time of day; the expensive screen effects stay off.</summary>

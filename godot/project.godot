@@ -103,6 +103,10 @@ haze_sun={
 "type": "vec4",
 "value": Vector4(1, 0.8, 0.6, 0.7)
 }
+planar_vp={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
 main_camera={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
