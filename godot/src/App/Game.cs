@@ -44,12 +44,11 @@ public partial class Game : Node
 
     public override void _Process(double delta) => Clock.Advance(delta);
 
-    /// <summary>`../content` next to the Godot project in development, `res://data/content` in an export.</summary>
+    /// <summary>`../content` next to the Godot project in development, `content/` next to the executable in an export (scripts/export.sh).</summary>
     public static string ContentDir()
     {
-        var dev = Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "content"));
-        if (OS.HasFeature("editor") || Directory.Exists(dev)) return dev;
-        return ProjectSettings.GlobalizePath("res://data/content");
+        if (OS.HasFeature("template")) return Path.Combine(OS.GetExecutablePath().GetBaseDir(), "content");
+        return Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "content"));
     }
 
     public PhotoEntry AddPhoto(PhotoScore score, ImageTexture picture)
