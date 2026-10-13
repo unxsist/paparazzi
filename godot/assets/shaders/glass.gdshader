@@ -12,13 +12,15 @@ uniform float night_glow = 0.0;
 
 global uniform vec4 cut_params;
 global uniform float window_level;
+global uniform vec4 main_camera;
 
 float ign(vec2 p) {
 	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
 
 void fragment() {
-	if (cutaway && cut_params.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
+	bool main_view = main_camera.w < 0.5 || distance(CAMERA_POSITION_WORLD, main_camera.xyz) < 0.05;
+	if (cutaway && main_view && cut_params.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
 		float depth = -VERTEX.z;
 		if (depth < cut_params.w - 1.5) {
 			vec2 d = SCREEN_UV - cut_params.xy;

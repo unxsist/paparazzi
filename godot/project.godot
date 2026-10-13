@@ -67,6 +67,50 @@ wet_level={
 "type": "float",
 "value": 1.0
 }
+planar_tex={
+"type": "sampler2D",
+"value": ""
+}
+planar_on={
+"type": "float",
+"value": 0.0
+}
+planar_gain={
+"type": "float",
+"value": 1.0
+}
+planar_strength={
+"type": "float",
+"value": 1.0
+}
+haze_color={
+"type": "vec4",
+"value": Vector4(0.6, 0.6, 0.7, 1)
+}
+planar_sky={
+"type": "vec4",
+"value": Vector4(0.3, 0.4, 0.6, 1)
+}
+planar_horizon={
+"type": "vec4",
+"value": Vector4(0.8, 0.6, 0.5, 1)
+}
+sun_dir={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+haze_sun={
+"type": "vec4",
+"value": Vector4(1, 0.8, 0.6, 0.7)
+}
+main_camera={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+haze_amount={
+"type": "float",
+"value": 0.4
+}
 
 [input]
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-13 (2)
+
+- Street mirror: a second camera mirrored in the road plane renders the scene from below every
+  frame (high and ultra), so the wet street shows real reflections from the high game camera:
+  cars, people, lamps and neon streak down from their bases, puddles mirror the sky.
+- The hills and the SUNSET BAY sign no longer vanish in the golden-hour haze: the backdrop skips
+  the scene fog and fades into a cooler lavender instead; the viewfinder keeps everything past
+  the hyperfocal distance sharp.
+- GitHub Actions: every run on main checks, builds Linux and Windows, tags `v<VERSION>.<run>` and
+  publishes a release with both builds. `scripts/export.sh`, `scripts/checkin.sh`.
+
 ## 2026-10-13
 
 - Fidelity: quality presets (ultra: SDFGI bounce light; high: SSR, box-projected reflection probes

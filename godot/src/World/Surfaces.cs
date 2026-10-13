@@ -10,6 +10,7 @@ public static class Surfaces
 {
     private static readonly Shader Single = GD.Load<Shader>("res://assets/shaders/surface.gdshader");
     private static readonly Shader Double = GD.Load<Shader>("res://assets/shaders/surface_double.gdshader");
+    private static readonly Shader FarShader = GD.Load<Shader>("res://assets/shaders/surface_far.gdshader");
     private static readonly Shader GlassShader = GD.Load<Shader>("res://assets/shaders/glass.gdshader");
     private static readonly Dictionary<string, ShaderMaterial> Cache = new();
     // (the glass shader is a ShaderMaterial too, so the cache type stays)
@@ -20,17 +21,17 @@ public static class Surfaces
         float Wear = 0.25f, float Grime = 0.5f, float BaseGrime = 0, int Emission = 0, float EmissionEnergy = 1,
         float? Roughness = null, float? Metallic = null, float Specular = 0.5f, float Sss = 0, float Clearcoat = 0, float Rim = 0,
         bool DoubleSided = false, float AoAlbedo = 0.35f,
-        float Wet = 0, float Porosity = 0.5f, float Puddles = 0, float ClearcoatRoughness = 0.08f);
+        float Wet = 0, float Porosity = 0.5f, float Puddles = 0, float ClearcoatRoughness = 0.08f, float Planar = 0);
 
     private static readonly Dictionary<string, Recipe> Recipes = new()
     {
-        ["asphalt"] = new("asphalt_albedo", "asphalt_normal", Repeat: 4, Wear: 0, Grime: 0.35f, Roughness: 0.36f, Specular: 0.6f, Wet: 1, Porosity: 0.6f, Puddles: 0f),
-        ["concrete"] = new("sidewalk_albedo", "sidewalk_normal", Repeat: 4, Wear: 0.15f, Grime: 0.4f, Roughness: 0.7f, Specular: 0.45f, Wet: 0.8f, Porosity: 0.55f, Puddles: 0f),
-        ["tile"] = new("sidewalk_albedo", "sidewalk_normal", Repeat: 4, Wear: 0.15f, Grime: 0.4f, Roughness: 0.55f, Wet: 0.8f, Porosity: 0.4f, Puddles: 0f),
-        ["terrazzo"] = new(Wear: 0.25f, Grime: 0.2f, Roughness: 0.18f, Specular: 0.6f, Wet: 0.6f, Porosity: 0.2f),
+        ["asphalt"] = new("asphalt_albedo", "asphalt_normal", Repeat: 4, Wear: 0, Grime: 0.35f, Roughness: 0.36f, Specular: 0.6f, Wet: 1, Porosity: 0.6f, Puddles: 0.22f, Planar: 1),
+        ["concrete"] = new("sidewalk_albedo", "sidewalk_normal", Repeat: 4, Wear: 0.15f, Grime: 0.4f, Roughness: 0.7f, Specular: 0.45f, Wet: 0.8f, Porosity: 0.55f, Puddles: 0f, Planar: 0.3f),
+        ["tile"] = new("sidewalk_albedo", "sidewalk_normal", Repeat: 4, Wear: 0.15f, Grime: 0.4f, Roughness: 0.55f, Wet: 0.8f, Porosity: 0.4f, Puddles: 0f, Planar: 0.35f),
+        ["terrazzo"] = new(Wear: 0.25f, Grime: 0.2f, Roughness: 0.18f, Specular: 0.6f, Wet: 0.6f, Porosity: 0.2f, Planar: 0.4f),
         ["stucco"] = new(null, "stucco_normal", Repeat: 2, NormalStrength: 0.45f, Grime: 0.55f, BaseGrime: 0.45f, Wet: 0.5f, Porosity: 0.5f),
         ["brick"] = new(null, "stucco_normal", Repeat: 2, NormalStrength: 0.5f, Grime: 0.55f, BaseGrime: 0.45f),
-        ["paint"] = new(Wear: 0, Grime: 0.3f, Roughness: 0.7f, Specular: 0.35f, Wet: 1, Porosity: 0.3f, Puddles: 0f),
+        ["paint"] = new(Wear: 0, Grime: 0.3f, Roughness: 0.7f, Specular: 0.35f, Wet: 1, Porosity: 0.3f, Puddles: 0f, Planar: 0.8f),
         ["roof"] = new("roof_albedo", "roof_normal", Repeat: 4, Wear: 0.1f, Grime: 0.45f, Roughness: 0.9f, Specular: 0.35f, Wet: 0.7f, Porosity: 0.5f, Puddles: 0f),
         ["gravel"] = new("gravel_albedo", null, Repeat: 2, Wear: 0, Grime: 0.3f),
         ["metal"] = new(Wear: 0.35f, Grime: 0.35f, Metallic: 0.65f, Roughness: 0.38f, Wet: 0.4f, Porosity: 0.1f),
@@ -38,7 +39,7 @@ public static class Surfaces
         ["gold"] = new(Wear: 0.3f, Grime: 0.1f, Metallic: 1f, Roughness: 0.12f),
         ["chrome"] = new(Wear: 0.15f, Grime: 0.08f, Metallic: 1f, Roughness: 0.05f, AoAlbedo: 0.15f),
         ["mirror"] = new(Wear: 0, Grime: 0.05f, Metallic: 1f, Roughness: 0.02f, AoAlbedo: 0.1f),
-        ["marble"] = new(Wear: 0.1f, Grime: 0.15f, Roughness: 0.1f, Specular: 0.65f, Wet: 0.3f, Porosity: 0.1f),
+        ["marble"] = new(Wear: 0.1f, Grime: 0.15f, Roughness: 0.1f, Specular: 0.65f, Wet: 0.3f, Porosity: 0.1f, Planar: 0.5f),
         ["glaze"] = new(Wear: 0.1f, Grime: 0.2f, Roughness: 0.07f, Specular: 0.7f),
         ["lacquer"] = new(Wear: 0.25f, Grime: 0.2f, Roughness: 0.12f, Specular: 0.6f, Clearcoat: 0.6f),
         ["glass"] = new(Wear: 0, Grime: 0.15f, Roughness: 0.04f, Specular: 0.85f, AoAlbedo: 0.1f),
@@ -68,9 +69,9 @@ public static class Surfaces
         ["denim"] = "cloth", ["eye_dark"] = "eye",
     };
 
-    public static Material For(Material? source, string name, bool character, bool hasMasks)
+    public static Material For(Material? source, string name, bool character, bool hasMasks, bool far = false)
     {
-        var key = $"{name}|{character}|{hasMasks}";
+        var key = $"{name}|{character}|{hasMasks}|{far}";
         if (Cache.TryGetValue(key, out var cached)) return cached;
         var lower = name.ToLowerInvariant();
         string surface;
@@ -93,7 +94,7 @@ public static class Surfaces
             return g;
         }
         var recipe = Recipes.GetValueOrDefault(surface, new Recipe());
-        var m = new ShaderMaterial { Shader = recipe.DoubleSided || std?.CullMode == BaseMaterial3D.CullModeEnum.Disabled ? Double : Single, ResourceName = name };
+        var m = new ShaderMaterial { Shader = far ? FarShader : recipe.DoubleSided || std?.CullMode == BaseMaterial3D.CullModeEnum.Disabled ? Double : Single, ResourceName = name };
         var colour = std?.AlbedoColor ?? new Color(0.8f, 0.8f, 0.8f);
         m.SetShaderParameter("albedo", colour);
         if (std?.AlbedoTexture is { } at) { m.SetShaderParameter("albedo_texture", at); m.SetShaderParameter("use_albedo_texture", true); }
@@ -130,22 +131,27 @@ public static class Surfaces
         m.SetShaderParameter("puddle_amount", recipe.Puddles);
         if (recipe.Puddles > 0) m.SetShaderParameter("puddle_noise", Puddles.Noise);
         m.SetShaderParameter("clearcoat_roughness", recipe.ClearcoatRoughness);
+        m.SetShaderParameter("planar", far ? 0f : recipe.Planar);
         Cache[key] = m;
         return m;
     }
 
-    /// <summary>Replace every surface material under <paramref name="root"/>.</summary>
-    public static void Apply(Node root, bool character)
+    /// <summary>
+    /// Replace every surface material under <paramref name="root"/>. <paramref name="far"/> is for the
+    /// backdrop: no scene fog, a fixed haze instead (surface_far.gdshader).
+    /// </summary>
+    public static void Apply(Node root, bool character, bool far = false)
     {
         foreach (var mi in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
         {
             if (mi.Mesh is null) continue;
             for (var i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
             {
-                var src = mi.GetSurfaceOverrideMaterial(i) ?? mi.Mesh.SurfaceGetMaterial(i);
+                // The mesh's own (imported) material first, so applying twice still reads the Blender colours.
+                var src = mi.Mesh.SurfaceGetMaterial(i) ?? mi.GetSurfaceOverrideMaterial(i);
                 var name = src?.ResourceName is { Length: > 0 } rn ? rn : "stucco_default";
                 var hasMasks = mi.Mesh is ArrayMesh am && (am.SurfaceGetFormat(i) & Mesh.ArrayFormat.FormatColor) != 0;
-                mi.SetSurfaceOverrideMaterial(i, For(src, name, character, hasMasks));
+                mi.SetSurfaceOverrideMaterial(i, For(src, name, character, hasMasks, far));
             }
         }
     }

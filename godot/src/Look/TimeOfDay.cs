@@ -49,7 +49,7 @@ public partial class TimeOfDay : Node
     private static readonly (float Hour, float Density)[] Volumetric =
     {
         // Thin: the camera looks down through 30 m of air, so a little goes a long way.
-        (0, 0.005f), (5.2f, 0.005f), (6.5f, 0.0035f), (9, 0.0012f), (13, 0.0006f), (16.5f, 0.0012f), (18.8f, 0.0024f), (19.9f, 0.003f), (20.8f, 0.0035f), (24, 0.005f),
+        (0, 0.005f), (5.2f, 0.005f), (6.5f, 0.0035f), (9, 0.0012f), (13, 0.0006f), (16.5f, 0.0012f), (18.8f, 0.002f), (19.9f, 0.003f), (20.8f, 0.0035f), (24, 0.005f),
     };
 
     /// <summary>Probes re-capture when the light has moved this much (game hours).</summary>
@@ -61,6 +61,7 @@ public partial class TimeOfDay : Node
     private ProceduralSkyMaterial? _sky;
     private double _lastGradeHour = -1;
     private bool _compat;
+    private float? _hazeOverride; // harness: --haze <amount>
 
     public override void _Ready()
     {
@@ -81,6 +82,8 @@ public partial class TimeOfDay : Node
         Env.SsaoEnabled = true; Env.SsaoRadius = 1.6f; Env.SsaoIntensity = 2.2f; Env.SsaoDetail = 0.6f;
         Env.SsilEnabled = true; Env.SsilRadius = 6f; Env.SsilIntensity = 1.2f;
         Env.GlowEnabled = true; Env.GlowBloom = 0.015f; Env.GlowHdrThreshold = 1.25f;
+        var hz = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--haze");
+        if (hz >= 0 && hz + 1 < OS.GetCmdlineUserArgs().Length) _hazeOverride = float.Parse(OS.GetCmdlineUserArgs()[hz + 1], System.Globalization.CultureInfo.InvariantCulture);
         var tm = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--tonemap");
         if (tm >= 0 && tm + 1 < OS.GetCmdlineUserArgs().Length)
             Env.TonemapMode = OS.GetCmdlineUserArgs()[tm + 1] switch { "aces" => Godot.Environment.ToneMapper.Aces, "filmic" => Godot.Environment.ToneMapper.Filmic, _ => Godot.Environment.ToneMapper.Agx };
@@ -92,7 +95,7 @@ public partial class TimeOfDay : Node
         if (Quality.Volumetrics)
         {
             Env.VolumetricFogEnabled = true;
-            Env.VolumetricFogAnisotropy = 0.65f; Env.VolumetricFogLength = 90; Env.VolumetricFogDetailSpread = 2;
+            Env.VolumetricFogAnisotropy = 0.6f; Env.VolumetricFogLength = 90; Env.VolumetricFogDetailSpread = 2;
             Env.VolumetricFogGIInject = 0f; Env.VolumetricFogAmbientInject = 0.04f;
             Sun.LightVolumetricFogEnergy = 1.4f;
             foreach (var l in Lamps) l.LightVolumetricFogEnergy = 1.6f;
@@ -175,6 +178,21 @@ public partial class TimeOfDay : Node
             // A once-probe re-renders whenever a property changes: nudge it.
             foreach (var p in Probes) p.Intensity = p.Intensity > 0.999f ? 0.998f : 1f;
         }
+        // The backdrop's own aerial perspective (surface_far.gdshader). Cooler than the sky behind it:
+        // at golden hour a warm sky would swallow warm hills, so they recede into lavender instead
+        // (layered silhouettes, as in a painted backdrop). Stronger at night, under the city glow.
+        var haze = k.SkyTop.Lerp(k.Ambient, 0.5f).Lerp(k.SkyHorizon, 0.25f).SrgbToLinear();
+        RenderingServer.GlobalShaderParameterSet("haze_color", new Vector4(haze.R, haze.G, haze.B, 1));
+        RenderingServer.GlobalShaderParameterSet("haze_amount", _hazeOverride ?? 0.3f + 0.2f * k.Lamps);
+        var glow = k.SkyHorizon.Lerp(k.SunColour, 0.5f).SrgbToLinear() * Mathf.Lerp(1.3f, 0.5f, k.Lamps);
+        RenderingServer.GlobalShaderParameterSet("haze_sun", new Vector4(glow.R, glow.G, glow.B, _hazeOverride ?? 0.6f));
+        var toSun = Sun.GlobalBasis.Z;
+        RenderingServer.GlobalShaderParameterSet("sun_dir", new Vector4(toSun.X, toSun.Y, toSun.Z, 0));
+        // The sky as the wet street sees it: the zenith from above, the horizon at grazing angles.
+        var mirrorSky = k.SkyTop.Lerp(k.SkyHorizon, 0.2f).SrgbToLinear();
+        var mirrorHorizon = k.SkyHorizon.SrgbToLinear();
+        RenderingServer.GlobalShaderParameterSet("planar_sky", new Vector4(mirrorSky.R, mirrorSky.G, mirrorSky.B, 1));
+        RenderingServer.GlobalShaderParameterSet("planar_horizon", new Vector4(mirrorHorizon.R, mirrorHorizon.G, mirrorHorizon.B, 1));
         RenderingServer.GlobalShaderParameterSet("neon_level", k.Lamps);
         RenderingServer.GlobalShaderParameterSet("window_level", Mathf.Clamp(k.Lamps * 1.2f, 0, 1));
         // The grade: shadows pushed toward the key's shadow colour, highlights toward its cream.

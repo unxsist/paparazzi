@@ -31,6 +31,13 @@ Greenery (palms, bougainvillea, topiary) supports but is not the lead.
   pavement; lamp pools; flash photography rules.
 - Post: AgX tonemap, SSAO, SSIL, thin warm haze, glow, a per-time colour grade, subtle tilt-shift
   blur in the roaming view. Weather comes later (sunny now).
+- Wet street (src/Look/PlanarReflection.cs): the road is always a little damp. A mirror camera
+  under the road plane gives real reflections that read from the high camera: damp asphalt stays
+  dark under what stands on it (lights, cars, people, streaked down the screen), standing water
+  also mirrors the sky. High and ultra quality only.
+- Backdrop: the hills and the SUNSET BAY sign take no scene fog; they get their own fixed haze,
+  cool lavender away from the sun and a warm glow a shade darker than the sky looking into it,
+  so they always read as layered silhouettes.
 
 ## Street
 

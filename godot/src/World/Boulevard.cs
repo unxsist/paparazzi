@@ -376,7 +376,7 @@ public partial class Boulevard : Node3D
     {
         const float N = Mathf.Pi; // north-side things face +Z, the road
         // Backdrop: hills, the distant city and the SUNSET BAY sign, about 560 m out.
-        Place("backdrop_hills", Vector3.Zero, 0, Vector3.One, "palm_leaf");
+        Surfaces.Apply(Place("backdrop_hills", Vector3.Zero, 0, Vector3.One, "palm_leaf"), false, far: true);
         // Cafe Luna's terrace: umbrellas over the tables, a heater, a menu board, lights overhead.
         foreach (var (x, z) in new[] { (-42f, -18.6f), (-38.5f, -18.9f) }) Place("cafe_umbrella", new Vector3(x, 0.15f, z), 0, new Vector3(2.4f, 2.4f, 2.4f), "white");
         Prop("patio_heater", new Vector3(-36.8f, 0.15f, -20.2f), 0, new Vector3(0.5f, 2.2f, 0.5f), "dark_metal", new Vector3(0.5f, 2.2f, 0.5f));

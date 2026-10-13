@@ -111,6 +111,8 @@ public partial class Viewfinder : Node3D
         if (Autofocus) FocusDistance = Mathf.Lerp(FocusDistance, _afTarget, 1 - Mathf.Exp(-(1.5f + 9f * (float)lens.Autofocus) * dt));
         var dof = DepthOfFieldHalf;
         _attrs.DofBlurFarDistance = FocusDistance + dof; _attrs.DofBlurFarTransition = dof * 1.5f;
+        // Past the hyperfocal distance everything to infinity is sharp: the hills too.
+        _attrs.DofBlurFarEnabled = FocusDistance + dof < 150;
         _attrs.DofBlurNearDistance = Mathf.Max(0.2f, FocusDistance - dof); _attrs.DofBlurNearTransition = dof * 0.8f;
 
         // Handheld shake grows with focal length, with moving, with cheap lenses.

@@ -82,6 +82,12 @@ public partial class Main : Node3D
         AddChild(_street);
         if (_sun is not null && _env is not null)
             AddChild(new Flash.Look.TimeOfDay { Name = "TimeOfDay", Sun = _sun, Env = _env, Lamps = _street.Lamps, ShopLights = _street.ShopLights, Probes = _street.Probes });
+        // The street mirror (High and Ultra). Harness: --noplanar to compare, --planar <strength>.
+        if (_env is not null && Flash.Look.Quality.Reflections && !OS.GetCmdlineUserArgs().Contains("--noplanar"))
+            AddChild(new Flash.Look.PlanarReflection { Name = "StreetMirror", Source = _env, Scale = Flash.Look.Quality.Current == Flash.Look.Quality.Level.Ultra ? 0.75f : 0.5f });
+        var planarArg = Array.IndexOf(OS.GetCmdlineUserArgs(), "--planar");
+        if (planarArg >= 0 && planarArg + 1 < OS.GetCmdlineUserArgs().Length && float.TryParse(OS.GetCmdlineUserArgs()[planarArg + 1], System.Globalization.CultureInfo.InvariantCulture, out var planarStrength))
+            RenderingServer.GlobalShaderParameterSet("planar_strength", planarStrength);
         var signals = new Signals { Name = "Signals", Heads = _street.TrafficLights };
         AddChild(signals);
         var traffic = new Traffic { Name = "Traffic", Street = _street, Signals = signals };

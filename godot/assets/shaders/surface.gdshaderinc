@@ -1,7 +1,8 @@
 // The Flash! surface: every model's material becomes this (see src/World/Surfaces.cs).
 // Base colour from the Blender material, vertex-colour masks baked in Blender (R ambient occlusion,
 // G edge wear, B grime, A sway), world-space tiling detail for big surfaces, height grime on walls,
-// time-of-day emission for neon and lit windows, and the soft see-through hole around Lou.
+// time-of-day emission for neon and lit windows, the soft see-through hole around Lou, and the
+// street mirror from src/Look/PlanarReflection.cs. Define FAR for the backdrop: no scene fog, its own haze.
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform float roughness : hint_range(0.0, 1.0) = 0.7;
@@ -37,11 +38,23 @@ uniform float puddle_amount = 0.0;
 uniform sampler2D puddle_noise : filter_linear_mipmap, repeat_enable;
 uniform float clearcoat_roughness = 0.08;
 uniform float lit = 1.0; // traffic-light lamps get their own material copy and switch this
+uniform float planar = 0.0; // how much of the street mirror this surface shows (asphalt 1)
 
 global uniform vec4 cut_params;
 global uniform float neon_level;
 global uniform float window_level;
 global uniform float wet_level;
+global uniform sampler2D planar_tex : filter_linear, repeat_disable;
+global uniform float planar_on;
+global uniform float planar_gain;
+global uniform float planar_strength;
+global uniform vec4 planar_sky; // the sky the street mirrors, linear (the mirror image itself has no sky: alpha 0)
+global uniform vec4 planar_horizon;
+global uniform vec4 haze_color;
+global uniform float haze_amount;
+global uniform vec4 sun_dir;  // toward the sun
+global uniform vec4 haze_sun; // rgb the haze looking into the sun, a its amount there
+global uniform vec4 main_camera; // xyz the game camera, w 1 when set (by PlanarReflection)
 
 varying vec3 v_wpos;
 varying vec3 v_wnrm;
@@ -56,9 +69,17 @@ float ign(vec2 p) {
 }
 
 void fragment() {
+	// The mirror camera sits below the road plane (y = 0): it must not see the street's underside.
+	// The see-through hole and the street mirror are for the game camera only, not for reflection
+	// probes, the mirror camera or shadow maps.
+	bool main_view = main_camera.w < 0.5 || distance(CAMERA_POSITION_WORLD, main_camera.xyz) < 0.05;
+	bool mirror_pass = CAMERA_POSITION_WORLD.y < -0.01;
+	if (mirror_pass && v_wpos.y < 0.02) {
+		discard;
+	}
 	// The see-through hole: fragments in front of Lou, inside a soft screen circle around him,
 	// dissolve with a dither. Only for the main perspective camera (shadow maps are orthographic).
-	if (cutaway && cut_params.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
+	if (cutaway && main_view && !mirror_pass && cut_params.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
 		float depth = -VERTEX.z;
 		if (depth < cut_params.w - 1.5) {
 			vec2 d = SCREEN_UV - cut_params.xy;
@@ -106,7 +127,7 @@ void fragment() {
 			float pn = texture(puddle_noise, v_wpos.xz / 23.0).r;
 			float area = texture(puddle_noise, v_wpos.zx / 140.0 + vec2(0.37, 0.71)).r;
 			float thr = mix(0.8, 0.55, puddle_amount);
-			puddle = smoothstep(thr, thr + 0.04, pn) * smoothstep(0.45, 0.62, area);
+			puddle = smoothstep(thr, thr + 0.12, pn) * smoothstep(0.45, 0.62, area);
 		}
 		wet = clamp(max(baked, puddle), 0.0, 1.0) * wet_capable * wet_level;
 	}
@@ -118,12 +139,15 @@ void fragment() {
 	// Wet goes glossy, not mirror-perfect: a little roughness lets lamps and neon smear into highlights.
 	ROUGHNESS = mix(clamp(roughness + grime * 0.12 - wear * 0.1, 0.03, 1.0), 0.09, smoothstep(0.0, 0.6, wet));
 	// Seen from high above, real water reflects only a few percent; puddle cores get an art-directed
-	// mirror so the street's reflections read from the game camera, as in the concept.
+	// mirror so the street's reflections read from the game camera, as in the concept. With the
+	// street mirror on, that comes from the mirror and the probes only add a little.
+	bool mirrored = planar > 0.0 && planar_on > 0.0 && main_view && !mirror_pass && n.y > 0.8;
 	float core = smoothstep(0.55, 0.95, wet);
-	METALLIC = mix(metallic, 0.35, core);
+	METALLIC = mix(metallic, mirrored ? 0.12 : 0.35, core);
 	ALBEDO = mix(ALBEDO, vec3(0.32, 0.31, 0.3) * dot(ALBEDO, vec3(0.333)) * 2.0, core * 0.6);
 	SPECULAR = mix(specular, 0.8, wet);
 
+	vec3 wn = n;
 	if (use_detail_normal && wet < 0.75) {
 		vec3 tx = texture(detail_normal, p.zy).xyz * 2.0 - 1.0;
 		vec3 ty = texture(detail_normal, p.xz).xyz * 2.0 - 1.0;
@@ -136,7 +160,7 @@ void fragment() {
 		tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
 		ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
 		tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
-		vec3 wn = normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
+		wn = normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	}
 	if (emission_mode == 1) {
@@ -144,6 +168,49 @@ void fragment() {
 	} else if (emission_mode == 2) {
 		EMISSION = mix(albedo.rgb, vec3(1.0, 0.72, 0.42), 0.6) * emission_energy * 3.2 * window_level * lit;
 	}
+	// The street mirror: what the mirrored camera saw at this pixel (x flipped), rippled by the
+	// surface detail and smeared toward the camera the way lights streak on a wet road. Physically
+	// water seen from 65 degrees up reflects a few percent; this is art-directed so the street reads
+	// wet from the game camera.
+	// From the game camera a street mostly mirrors the sky, which would wash it out: damp asphalt
+	// shows little sky and stays dark under reflections of what stands on it (cars, people, lamps,
+	// neon), pulled down the screen from their bases the way lights streak on a wet road; standing
+	// water is crisper and mirrors the sky too, warmer toward the horizon.
+	if (mirrored) {
+		float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
+		float pool = smoothstep(0.55, 0.9, wet);
+		float amount = min(1.0, planar * planar_strength * wet_level * mix(0.4, 0.8, pool) * (1.0 + 1.5 * fres));
+		vec2 ruv = vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y) + (wn.xz - n.xz) * vec2(-0.06, 0.06) * (1.0 - 0.6 * wet);
+		float spread = mix(0.0015, 0.0065, 1.0 - pool);
+		vec4 r = vec4(0.0);
+		float wsum = 0.0;
+		for (int i = 0; i < 6; i++) {
+			float wt = 1.0 - 0.15 * float(i);
+			r += wt * texture(planar_tex, ruv - vec2(0.0, float(i) * spread));
+			wsum += wt;
+		}
+		r /= wsum;
+		vec3 rw = reflect(normalize(v_wpos - CAMERA_POSITION_WORLD), normalize(mix(n, wn, 0.5)));
+		vec3 sky = mix(planar_horizon.rgb, planar_sky.rgb, clamp(rw.y * rw.y * 0.7, 0.0, 1.0));
+		vec3 refl = r.rgb * planar_gain + sky * (1.0 - clamp(r.a, 0.0, 1.0)) * mix(0.15, 0.4, pool);
+		EMISSION += refl * amount;
+		ALBEDO *= 1.0 - 0.6 * amount;
+	}
+#ifdef FAR
+	// The backdrop takes no scene fog (500 m of it swallows the hills, worst into the sun at golden
+	// hour): it fades by a fixed, art-directed amount so the ridges stay layered silhouettes, cool
+	// lavender away from the sun, a warm glow a shade darker than the sky looking into it. Further
+	// ridges fade more.
+	// Darker and matte at the source, or sunlit slopes come out the same value as the sky.
+	ALBEDO *= 0.6;
+	SPECULAR = 0.2;
+	ROUGHNESS = 1.0;
+	float sunward = pow(max(dot(normalize(v_wpos - CAMERA_POSITION_WORLD), sun_dir.xyz), 0.0), 3.0);
+	vec3 hc = mix(haze_color.rgb, haze_sun.rgb, sunward);
+	float h = clamp(mix(haze_amount, haze_sun.a, sunward) * mix(0.7, 1.25, smoothstep(220.0, 520.0, length(v_wpos.xz))), 0.0, 0.95);
+	ALBEDO *= 1.0 - h;
+	EMISSION = EMISSION * (1.0 - 0.5 * h) + hc * h;
+#endif
 	if (sss > 0.0) {
 		SSS_STRENGTH = sss;
 	}
