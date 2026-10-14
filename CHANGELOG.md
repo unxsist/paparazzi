@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-10-14 (5)
+
+Crisp and clean: no more grain, and no blur when moving.
+- Grain: the ground, wall and roof textures had no mipmaps, so from the high camera they sparkled
+  into salt-and-pepper noise that crawled as the view moved. They are mipmapped now, with 16x
+  anisotropic filtering. Also gone: the film grain on photos, the dithered see-through hole (a
+  clean-edged cut now; glass fades), the jittered street-reflection taps, the noisy soft-shadow
+  penumbras (clean-edged shadows with finer filtering), and the screen-space bounce light (SSIL),
+  whose checkered blotches crawled over awnings. SSAO runs at full resolution.
+- Blur on moving characters: everyone moves on the 60 Hz physics tick while the camera moves every
+  frame, so on a 120 Hz Mac screen each character jumped every other frame and read as a double,
+  smeared image. Physics interpolation draws them where they are between ticks; the cameras follow
+  that.
+- No tilt-shift blur, no volumetric fog (it smeared behind moving people and veiled the street),
+  and no haze over the play area: the distance haze starts 55 m out.
+- The street is dry by day (its mirror streaked a milky band and ghost copies of people down the
+  road) and gets damp once the city lights come on, for the neon nights.
+
 ## 2026-10-14 (4)
 
 The painted faces moved too much, too fast.

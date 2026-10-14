@@ -22,19 +22,20 @@ Greenery (palms, bougainvillea, topiary) supports but is not the lead.
 
 ## Light (src/Look/TimeOfDay.cs)
 
-- Golden hour: sun about 14 degrees up, warm (#ffb36b), long soft shadows (sun angular size 1.2
-  degrees). Warmth comes from the light and a gentle grade, not a wash: local colours survive.
+- Golden hour: sun about 14 degrees up, warm (#ffb36b), long clean-edged shadows. Warmth comes from the light and a gentle grade, not a wash: local colours survive.
   Value range from the concept: shadows warm brown around #41271a, highlights cream around #f6d09c.
 - Noon: bright, slightly cool blue-violet shadows, never flat or harsh.
 - Blue hour: cool sky, warm windows and lamps.
 - Night: neon-soaked. Cinema marquees, club signs and shop neon in pink, teal and gold glow on the
   pavement; lamp pools; flash photography rules.
-- Post: AgX tonemap, SSAO, SSIL, thin warm haze, glow, a per-time colour grade, subtle tilt-shift
-  blur in the roaming view. Weather comes later (sunny now).
-- Wet street (src/Look/PlanarReflection.cs): the road is always a little damp. A mirror camera
-  under the road plane gives real reflections that read from the high camera: damp asphalt stays
-  dark under what stands on it (lights, cars, people, streaked down the screen), standing water
-  also mirrors the sky. High and ultra quality only.
+- Crisp and clean. No grain, dither, depth of field or volumetric fog in the roaming view; every texture is
+  mipmapped; shadows have a clean edge; characters move smoothly between physics ticks (physics
+  interpolation). Post: AgX tonemap, full-resolution SSAO, glow, a per-time colour grade, haze
+  only in the distance (none over the play area). Weather comes later (sunny now).
+- Wet street (src/Look/PlanarReflection.cs): dry by day, damp once the city lights come on. A
+  mirror camera under the road plane gives real reflections that read from the high camera: damp
+  asphalt stays dark under what stands on it (lights, cars, people, streaked down the screen),
+  standing water also mirrors the sky. High and ultra quality only.
 - Backdrop: the hills and the SUNSET BAY sign take no scene fog; they get their own fixed haze,
   cool lavender away from the sun and a warm glow a shade darker than the sky looking into it,
   so they always read as layered silhouettes.
@@ -103,8 +104,8 @@ dials and readouts; selling lays the photo out as a tabloid front page.
 
 ## Photos
 
-The tabloid photo look: slight film grain, vignette, punchy print grade; flash shots get the
-harsh flash look (bright faces, dark backgrounds).
+The tabloid photo look: vignette and a punchy print grade, no grain; flash shots get the harsh
+flash look (bright faces, dark backgrounds).
 
 ## Platforms
 
