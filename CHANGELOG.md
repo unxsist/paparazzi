@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-10-14 (3)
+
+Bean heads with painted features, and the painted eyes and mouth are animated.
+- Painted faces on the whole cast and crowd: egg and bean heads with a ball nose, and the eyes,
+  brows and mouth drawn on the skin by the game (`face_paint.gdshaderinc`), crisp at any size.
+  Nothing is modelled or cut into the face any more (no eyeballs, lids, lashes, lips, teeth or face
+  shape keys): smaller files, faster builds.
+- They animate (`Face.cs`): blinks (sometimes twice), glances about in quick saccades, eyes on
+  whoever they notice (celebrities look at Lou when he is close or aims at them, fans at the star
+  they crowd, the bodyguard glares at Lou while blocking him, Vic at his subject, Lou at the
+  nearest star), smiles that squint the eyes, cheers with ^^ eyes and a big D mouth, shock with
+  wide eyes and an O mouth, scowls, droops, a smug one-sided grin, and talking in phrases of mouth
+  shapes with brow lifts.
+- The Blender previews paint the same face (`facepaint.py`); `head_preview.py --exprs` renders
+  expressions; `scripts/faces.sh` records the game's face studio (`--faces`) as a labelled MP4 and
+  GIF.
+
 ## 2026-10-14 (2)
 
 After playing v0.1.5: Lou could not get back up a kerb, running froze in mid-air, the camera was static and everything

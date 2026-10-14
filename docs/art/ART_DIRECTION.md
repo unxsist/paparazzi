@@ -62,10 +62,17 @@ space, soft dithered edge). The rest of the city stays solid.
 Concept looks are canon: Lou (15, brown hair under a blue cap, red t-shirt, jeans, camera strap,
 teal BMX), Aria Vale (blonde, pink dress, oversized sunglasses), Dirk Steelman, Kiki Belmont, the
 bodyguard (huge, bald, beard, black suit, sunglasses), Vic the rival (khaki vest, cap, telephoto).
-Heroes get animated faces (blink, smile, shock, anger, sad, talk, kiss); crowds get a few simpler
-expressions.
+Faces are painted (since 2026-10-14): egg and bean heads
+with a ball nose, and cartoon eyes, brows and mouth drawn on the skin by the game, so they blink,
+glance about, look at whoever they notice, squint into a smile, widen in shock, scowl, droop,
+gasp and talk, on everyone, crowds included. Big eyes with a bold upper lash line (a flick for
+the lashed), a two-tone iris with two catch lights, crisp tapered brows a shade darker than the
+hair, a mouth line that opens into a D when happy and an O in shock, lipstick for the glamorous.
+`blender/head_preview.py --exprs neutral,smile,shock` and the game's face studio
+(`--faces`) show them.
 
-Faces must be appealing, never uncanny. What that took:
+Faces must be appealing, never uncanny. What that took (the modelled faces before the painted
+style, still the rules for head shapes):
 - Eyes sit in the face, not on it: the eyeball's front stands only slightly proud of the face, and
   one lid shell wraps it with an almond opening and a strong upper lid line. No socket rim, no
   goggles.

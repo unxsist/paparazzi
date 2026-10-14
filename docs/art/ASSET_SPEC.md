@@ -128,9 +128,25 @@ Animations (looping unless noted, in place, 30 fps): `idle`, `idle_bored`, `walk
 (tourists holding a phone up at a celebrity), `point`, `sit`, `aim_camera` (one-shot into a hold),
 `ride` (BMX), `vend` (vendor working the cart), `jog`, `walk_dog`.
 
-Faces: shape keys on the head mesh, ARKit-style names, driven by the game: `eyeBlinkLeft`,
-`eyeBlinkRight`, `jawOpen`, `mouthSmile`, `mouthFrown`, `mouthPucker`, `browInnerUp`,
-`browDown`, `eyeWide`, `cheekPuff`. Heroes get all; crowds at least blink, smile, frown, jawOpen.
+Faces (2026-10-14, the cast's style): painted. The eyes, brows and mouth are not modelled; the
+game draws them on the skin and animates them (`godot/assets/shaders/face_paint.gdshaderinc`,
+`godot/src/Npc/Face.cs`: blinks, gaze, happy, wide, angry, sad, open, smile, round, one corner
+up, brow raises). The contract (`blender/flashchars2/facepaint.py`):
+- every vertex of the character mesh carries two UV sets from its rest position, in head-local
+  head units (the head's height is 1, the eye line at 0): `TEXCOORD_0` = (x across the face, +x
+  the character's right; z up the face), `TEXCOORD_1`.x = head-local y minus 0.15 (positive on
+  the front of the face, negative on the back of the head, where nothing is painted);
+- the mesh node's glTF extras hold `face_paint`: the shader's `fp_` uniforms (eye position, size,
+  tilt and iris size; white shape, lash weight and flick; iris, lash, brow and lipstick colours as
+  sRGB; brow position, length, thickness, arch and tilt; mouth height, width, resting lift and
+  line weight; lipstick on and lip sizes);
+- no face shape keys. Surfaces.cs gives every `skin_*` surface (not the nails) of such a mesh
+  the face shader with that model's shapes.
+
+Modelled faces (`FaceParams.style` classic or bean) keep shape keys on the head mesh, ARKit-style
+names, driven by the game: `eyeBlinkLeft`, `eyeBlinkRight`, `jawOpen`, `mouthSmile`,
+`mouthFrown`, `mouthPucker`, `browInnerUp`, `browDown`, `eyeWide`, `cheekPuff`. Heroes get all;
+crowds at least blink, smile, frown, jawOpen.
 
 Heroes: `lou`, `celeb_aria`, `celeb_dirk`, `celeb_kiki`, `bodyguard`, `rival_vic`.
 Crowd archetypes (each with 3+ colour/outfit variants as separate files `<name>_a`, `_b`, `_c`):
