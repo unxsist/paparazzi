@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-10-14 (7)
+
+A logo and target pictures for the menus:
+- The logo is in: the lockup with Lou on the title (its camera flash and exclamation dot pop every
+  few seconds), Lou alone as the app icon and on his press pass, the logo on the boot splash.
+- The title: SNAP TODAY. FAMOUS TOMORROW.; PLAY on a slanted red banner, then
+  CONTINUE (greyed until there are saved games), SETTINGS, QUIT; three polaroids of Aria, Dirk and
+  Kiki that the game renders itself from their models, posed and smiling into the lens; Lou's
+  PRESS pass on a red lanyard; film strips. Behind it the street from that angle: over the road,
+  looking down the boulevard, the cinema's neon lit, Lou on his BMX by it.
+- The settings as a camera's menu screen: film perforations, a red record dot, a mode dial, icon
+  tabs, compact banded rows with gold arrows, switches and sliders, outlined buttons. The pause
+  card matches.
+- Golden hour is closer to the target picture: the sun round to the south-west so it lights the
+  shopfronts, warmer and stronger fill so shadows stay rosy, a touch more exposure, and the neon
+  signs come on in the late afternoon.
+
 ## 2026-10-14 (6)
 
 Extensive graphics settings and a main menu.

@@ -102,13 +102,19 @@ style, still the rules for head shapes):
 Diegetic mix: Lou's phone holds the feed, messages and map; the viewfinder shows the camera's own
 dials and readouts; selling lays the photo out as a tabloid front page.
 
-The title screen floats over the live street at golden hour, the camera turning slowly round Lou
-(right of centre), the words on a dark shade at the left: the logo (godot/assets/ui/logo.png,
-a typographic FLASH! with a flash burst until then), the tagline,
-and big Anton words that get a tabloid-red tag when picked. Play goes off like a camera flash. The
-pause menu and the settings use the same dark glass panels; the settings sit on the left so the
-street on the right shows each change as it is made. Everything works with keyboard, mouse and pad
-(a gold ring marks the focus).
+The menus follow the pictures `concept/10_title.png` and `concept/11_settings.png`, with the logo `concept/09_logo.png` (godot/assets/ui/logo.png, the lockup with Lou;
+emblem.png, Lou alone, is the app icon and his press-pass photo). The title floats over the live
+street at golden hour, looking west-north-west down the boulevard from over the road (the
+sidewalk on the diagonal, the cinema's lit neon on the right, Lou on his BMX right of centre,
+the view swaying a little): on a warm dark shade at the left the logo with its flashes popping,
+SNAP TODAY. FAMOUS TOMORROW., PLAY on a slanted tabloid-red banner with CONTINUE, SETTINGS and
+QUIT below, three polaroids of the stars (portraits the game renders from their models), Lou's
+PRESS pass on a red lanyard, film strips. Play goes off like a camera flash. The settings are a
+camera's menu screen: a tall dark panel with film perforations, a red record dot, a mode dial and
+a camera in the corner, icon tabs, compact banded rows with gold arrows, switches and sliders, a
+gold outline on the focused row, outlined RESET TO DEFAULTS and BACK; the street on the right shows
+each change as it is made. The pause card is the same panel, smaller. Everything works with
+keyboard, mouse and pad.
 
 ## Photos
 
