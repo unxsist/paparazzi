@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-10-14
+
+- A first step toward simple toon heads with painted-looking features:
+  - heads are 15% bigger on every character, with the body under the shoulders shortened so
+    everyone keeps their height and neck;
+  - brows are painted onto the skin with crisp, smooth edges, a shade darker than the hair, so
+    they read boldly;
+  - a bolder upper lash line, fuller toward the outer corner;
+  - soft painted blush on everyone (stronger on the women and kids);
+  - fewer sculpted details: no folds by default, lighter wrinkles and folds on Dirk, Vic, the
+    bodyguard and the older crowd;
+  - leather is a soft sheen instead of lacquer (the jackets read as wet plastic).
+- SDF fix: a smooth union no longer drops a part just outside its own blend radius when a later,
+  wider blend still mixes it in. The field jumped there (between the brows the cranium vanished
+  under the forehead's blend), which threw new vertices off the surface as bumps and facets.
+- Colour borders (lips, mouth line, brows) are also refined where a feature is thinner than the
+  mesh's triangles (thin brows used to paint whole triangles).
+
 ## 2026-10-13 (4)
 
 - Head shapes, third pass (lumpy cheeks and jaws): the cheeks, jaw and chin are one lofted form

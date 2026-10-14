@@ -80,8 +80,10 @@ Faces must be appealing, never uncanny. What that took:
   corners, the upper lip is the thinner one with a cupid's bow, the fuller lower lip sits over a
   soft groove above the chin, and the corners tuck into soft dents. The lips meet at the corners
   (no slot), and the lip colour has a clean, smooth outline.
-- Brows are thin, crisp, tapered shapes lying flat on the brow, darker than the skin. Grown-ups
-  get wide mouths.
+- Brows are crisp, tapered shapes painted flat on the brow, a shade darker than the hair so they
+  read boldly. Grown-ups get wide mouths. Cheeks get a soft painted blush; the upper lash line is
+  bold. Heads are big (toon proportions: the head grows 15% and the body under the shoulders
+  shortens to keep everyone's height).
 - Stubble is a soft cool tint that fades into the skin, not a grey patch.
 - Sunglasses read as dark glossy lenses in sturdy frames, set clear of the face. Never white or
   skin-coloured lenses or frames.
