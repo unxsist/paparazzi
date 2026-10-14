@@ -3,27 +3,40 @@ using Godot;
 namespace Flash.Cameras;
 
 /// <summary>
-/// The roaming camera: a pivot that follows the player, a tilt of about 55 degrees, a camera on a
-/// boom. Q/E and the right stick orbit, the wheel and the d-pad zoom. Built in code so the scene
-/// file stays trivial.
+/// The roaming camera: a pivot that follows the player, a tilt of about 60 degrees, a camera on a
+/// boom. Alive like GTA 1/2's: it looks ahead of where Lou is going, pulls back as he speeds up,
+/// swings round behind the bike as it turns (not on foot: with camera-relative walking that
+/// would chase itself in circles; never while you orbit by hand) and banks a touch into fast turns. Q/E and the right stick orbit, the wheel and
+/// the d-pad zoom. Built in code so the scene file stays trivial.
 /// </summary>
 public partial class TopDownRig : Node3D
 {
-    [Export] public float Pitch = 65f;
+    [Export] public float Pitch = 62f;
     /// <summary>Boom length. Kept long enough that the camera stays above the 14 m rooflines; zoom is by field of view.</summary>
     [Export] public float Distance = 34f;
     [Export] public float MinFov = 18f;
     [Export] public float MaxFov = 42f;
     /// <summary>0 wide, 1 tight.</summary>
-    [Export] public float Zoom = 0.3f;
-    [Export] public float OrbitSpeed = 2.0f;
-    [Export] public float Follow = 8f;
+    [Export] public float Zoom = 0.42f;
+    [Export] public float OrbitSpeed = 2.2f;
+    [Export] public float Follow = 9f;
+    /// <summary>Seconds of travel the view leads by (on foot, on the bike).</summary>
+    [Export] public float LeadFoot = 0.45f;
+    [Export] public float LeadBike = 0.8f;
+    /// <summary>Extra field of view at full bike speed: the GTA pull-back.</summary>
+    [Export] public float SpeedFov = 10f;
+    [Export] public bool AutoYaw = true;
 
     public Node3D? Target { get; set; }
     public Camera3D Camera { get; private set; } = null!;
     public float Yaw { get; private set; }
-    public void SetYaw(float yaw) => Yaw = yaw;
+    public void SetYaw(float yaw) { Yaw = yaw; _manualHold = 3f; }
     private Node3D _tilt = null!;
+    private Vector3 _lead;
+    private float _speed01;            // smoothed ground speed, 0..1 of the bike's top speed
+    private float _manualHold;         // seconds left before the auto swing may take over again
+    private float _roll;
+    private float _lastTargetYaw;
 
     public override void _Ready()
     {
@@ -34,6 +47,7 @@ public partial class TopDownRig : Node3D
         _tilt_shift = new CameraAttributesPractical { DofBlurFarEnabled = true, DofBlurNearEnabled = true, DofBlurAmount = 0.045f };
         Camera.Attributes = _tilt_shift;
         _tilt.AddChild(Camera);
+        if (Target is not null) _lastTargetYaw = Target.GlobalRotation.Y;
         Apply();
     }
 
@@ -41,7 +55,8 @@ public partial class TopDownRig : Node3D
     {
         var dt = (float)delta;
         var orbit = Input.GetAxis("cam_rotate_left", "cam_rotate_right");
-        if (Mathf.Abs(orbit) > 0.01f) Yaw -= orbit * OrbitSpeed * dt;
+        if (Mathf.Abs(orbit) > 0.01f) { Yaw -= orbit * OrbitSpeed * dt; _manualHold = 2.5f; }
+        _manualHold = Mathf.Max(0, _manualHold - dt);
         if (!Input.IsActionPressed("aim"))
         {
             if (Input.IsActionJustPressed("cam_zoom_in")) Zoom = Mathf.Min(1, Zoom + 0.12f);
@@ -49,8 +64,35 @@ public partial class TopDownRig : Node3D
         }
         if (Target is not null)
         {
-            var goal = Target.GlobalPosition;
+            var player = Target as Flash.Player.Player;
+            var vel = (Target as CharacterBody3D)?.Velocity ?? Vector3.Zero;
+            vel.Y = 0;
+            var speed = vel.Length();
+            var bike = player?.Mounted ?? false;
+            _speed01 = Mathf.Lerp(_speed01, Mathf.Clamp(speed / 12.5f, 0, 1), 1 - Mathf.Exp(-2.5f * dt));
+            // look ahead: the pivot leads Lou along his velocity, settling back when he stops
+            var leadGoal = vel * (bike ? LeadBike : LeadFoot);
+            if (leadGoal.Length() > 9f) leadGoal = leadGoal.Normalized() * 9f;
+            _lead = _lead.Lerp(leadGoal, 1 - Mathf.Exp(-(leadGoal.Length() > _lead.Length() ? 2.2f : 1.4f) * dt));
+            var goal = Target.GlobalPosition + _lead;
             GlobalPosition = GlobalPosition.Lerp(goal, 1 - Mathf.Exp(-Follow * dt));
+
+            if (AutoYaw && bike && player is not null && _manualHold <= 0 && speed > 1.2f)
+            {
+                // bring the bike's nose up the screen, faster the faster he rides (riding back
+                // toward the camera turns it round only slowly, so a quick U-turn does not whip it)
+                var heading = player.Facing with { Y = 0 };
+                var wanted = Mathf.Atan2(-heading.X, -heading.Z);
+                var off = Mathf.Abs(Mathf.AngleDifference(Yaw, wanted));
+                var rate = 1.5f * Mathf.Clamp(speed / 5f, 0.3f, 1f) * (off > 2.4f ? 0.35f : 1f);
+                Yaw = Mathf.LerpAngle(Yaw, wanted, 1 - Mathf.Exp(-rate * dt));
+            }
+            // bank a little into fast turns
+            var ty = Target.GlobalRotation.Y;
+            var yawRate = Mathf.AngleDifference(_lastTargetYaw, ty) / Mathf.Max(dt, 1e-4f);
+            _lastTargetYaw = ty;
+            var rollGoal = Mathf.Clamp(yawRate * 0.012f * _speed01 * 2f, -0.05f, 0.05f);
+            _roll = Mathf.Lerp(_roll, rollGoal, 1 - Mathf.Exp(-3f * dt));
         }
         Apply();
         UpdateCutaway();
@@ -81,9 +123,12 @@ public partial class TopDownRig : Node3D
     private void Apply()
     {
         Rotation = new Vector3(0, Yaw, 0);
-        _tilt.Rotation = new Vector3(-Mathf.DegToRad(Pitch), 0, 0);
+        // tighter zoom tilts down a little (more faces, less roof); speed tilts up (more street ahead)
+        var pitch = Pitch + Mathf.Lerp(2f, -6f, Zoom) + 6f * _speed01;
+        _tilt.Rotation = new Vector3(-Mathf.DegToRad(pitch), 0, 0);
         Camera.Position = new Vector3(0, 0, Distance);
-        Camera.Fov = Mathf.Lerp(MaxFov, MinFov, Zoom);
+        Camera.Rotation = new Vector3(0, 0, _roll);
+        Camera.Fov = Mathf.Lerp(MaxFov, MinFov, Zoom) + SpeedFov * _speed01 * _speed01;
     }
 
     /// <summary>The camera's forward on the ground plane: what "move_forward" means.</summary>

@@ -17,6 +17,8 @@ namespace Flash.App;
 ///   --time HH:MM      start the clock there
 ///   --aimat x,y,z  raise the viewfinder at a point;  --yaw deg  roaming camera yaw;  --at x,z  Lou's start position
 ///   --flash           flash on for --snap;  --mount  Lou starts on the bike;  --zoom 0..1  roaming camera zoom;  --review  open the album before the capture
+///   --walk x,y        hold the stick there (camera-relative; with --mount: steer, throttle);  --sprint  hold sprint
+///   --trace           print Lou's position, speed and the camera yaw every 10 frames;  --quit  quit after --frames (no capture; works headless)
 /// </summary>
 public partial class Main : Node3D
 {
@@ -35,6 +37,8 @@ public partial class Main : Node3D
     private float _lens = 0;
     private int _frame;
     private bool _done;
+    private Vector2? _walk;
+    private bool _sprint, _trace, _quit;
 
     private Boulevard _street = null!;
     private DirectionalLight3D? _sun;
@@ -67,6 +71,13 @@ public partial class Main : Node3D
                 case "--flash": _flash = true; break;
                 case "--mount": _mount = true; break;
                 case "--review": _review = true; break;
+                case "--walk" when i + 1 < args.Length:
+                    var w = args[++i].Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                    _walk = new Vector2(w[0], w[1]);
+                    break;
+                case "--sprint": _sprint = true; break;
+                case "--trace": _trace = true; break;
+                case "--quit": _quit = true; break;
                 case "--yaw" when i + 1 < args.Length: _yaw = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--at" when i + 1 < args.Length:
                     var xz = args[++i].Split(',');
@@ -80,7 +91,8 @@ public partial class Main : Node3D
                     break;
             }
         }
-        GD.Print($"Flash! booted; renderer={RenderingServer.GetCurrentRenderingMethod()} adapter={RenderingServer.GetVideoAdapterName()}");
+        GD.Print($"Flash! booted; renderer={RenderingServer.GetCurrentRenderingMethod()} adapter={RenderingServer.GetVideoAdapterName()} quality={Flash.Look.Quality.Current}");
+        AddChild(new Flash.Look.RenderScale { Name = "RenderScale" });
 
         _sun = GetNodeOrNull<DirectionalLight3D>("Sun");
         _env = GetNodeOrNull<WorldEnvironment>("WorldEnvironment")?.Environment;
@@ -130,6 +142,7 @@ public partial class Main : Node3D
         if (_zoom >= 0) _rig.Zoom = _zoom;
         if (_yaw is { } yaw) _rig.SetYaw(Mathf.DegToRad(yaw));
         if (_at is { } at) { _player.Position = at; _rig.Position = at; }
+        if (_walk is { } stick) { _player.ScriptedInput = stick; _player.ScriptedSprint = _sprint; }
         AddChild(new Hud { Name = "Hud", Viewfinder = _viewfinder });
         _reviewScreen = new ReviewScreen { Name = "Review" };
         AddChild(_reviewScreen);
@@ -138,6 +151,14 @@ public partial class Main : Node3D
     public override void _Process(double delta)
     {
         if (_viewfinder.Active) ShotBuilder.Track(_viewfinder.Camera, Celeb.All);
+        if (_quit && !_done)
+        {
+            _frame++;
+            if (_trace && _frame % 10 == 0)
+                GD.Print($"trace f={_frame} pos=({_player.GlobalPosition.X:0.00},{_player.GlobalPosition.Y:0.000},{_player.GlobalPosition.Z:0.00}) speed={_player.GroundSpeed:0.00} yaw={Mathf.RadToDeg(_rig.Yaw):0.0} anim={_player.AnimState}");
+            if (_frame >= _shotFrames) { _done = true; GetTree().Quit(); }
+            return;
+        }
         if (_shotPath is null || _done) return;
         _frame++;
         if (_frame == 2) NoFx();

@@ -4,18 +4,30 @@ using Godot;
 
 namespace Flash.Player;
 
-/// <summary>Lou: on foot or on the BMX. Moves relative to the roaming camera; faces where he goes.</summary>
+/// <summary>
+/// Lou: on foot or on the BMX. Moves relative to the roaming camera; faces where he goes. Quick to
+/// start and stop, leans into his turns, hops up kerbs and low steps.
+/// </summary>
 public partial class Player : CharacterBody3D
 {
     public static Player? Instance { get; private set; }
 
-    [Export] public float WalkSpeed = 1.9f;
-    [Export] public float SprintSpeed = 4.7f;
-    [Export] public float BikeMaxSpeed = 9.5f;
-    [Export] public float BikeAccel = 4.5f;
-    [Export] public float BikeBrake = 9f;
-    [Export] public float BikeTurn = 2.4f;
+    /// <summary>On foot: a hustling jog by default, a walk with a light stick push or while aiming.</summary>
+    [Export] public float JogSpeed = 3.6f;
+    [Export] public float WalkSpeed = 1.6f;
+    [Export] public float SprintSpeed = 6.0f;
+    /// <summary>How fast the on-foot speed reaches what the stick asks for (m/s per second).</summary>
+    [Export] public float Accel = 30f;
+    [Export] public float Decel = 38f;
+    [Export] public float BikeMaxSpeed = 12.5f;
+    /// <summary>Sprint on the bike: standing on the pedals.</summary>
+    [Export] public float BikeBoost = 1.25f;
+    [Export] public float BikeAccel = 8f;
+    [Export] public float BikeBrake = 18f;
+    [Export] public float BikeTurn = 3.0f;
     [Export] public float EyeHeight = 1.42f;
+    /// <summary>The highest kerb or step Lou walks (or rides) straight up.</summary>
+    [Export] public float StepHeight = 0.35f;
 
     public bool Mounted { get; private set; }
     /// <summary>True while the viewfinder is up; movement is slow and the body turns with the mouse.</summary>
@@ -24,29 +36,45 @@ public partial class Player : CharacterBody3D
     public Node3D Model { get; private set; } = null!;
     public TopDownRig? Rig { get; set; }
     public Vector3 Facing => -GlobalTransform.Basis.Z;
+    /// <summary>Ground speed now (m/s), for the camera.</summary>
+    public float GroundSpeed => new Vector2(Velocity.X, Velocity.Z).Length();
+    /// <summary>Harness: drives the stick instead of the player (tests).</summary>
+    public Vector2? ScriptedInput { get; set; }
+    public bool ScriptedSprint { get; set; }
+    /// <summary>Harness: the clip playing and where it is.</summary>
+    public string AnimState => _anim is null ? "-" : $"{_anim.CurrentAnimation}@{_anim.CurrentAnimationPosition:0.00}x{_anim.SpeedScale:0.00}";
 
+    private const float Radius = 0.3f;
     private AnimationPlayer? _anim;
     private Node3D? _bike;
+    private Node3D _body = null!;      // what leans: Lou and his bike
     private float _bikeSpeed;
+    private float _steer;              // smoothed bike steering, -1..1
     private string _playing = "";
     private Node3D? _crank;
     private Basis _crankRest = Basis.Identity;
+    private float _stepOffset;         // eases the model up after a step instead of popping
+    private Vector3 _lastHoriz;
+    private float _lean, _pitch;
 
     public override void _Ready()
     {
         Instance = this;
         CollisionLayer = 2; CollisionMask = 1 | 2 | Flash.Npc.Walker.Bystanders;
-        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.45f }, Position = new Vector3(0, 0.725f, 0) });
+        FloorSnapLength = 0.2f;
+        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = Radius, Height = 1.45f }, Position = new Vector3(0, 0.725f, 0) });
+        _body = new Node3D { Name = "Body" };
+        AddChild(_body);
         Model = Kit.Exists("lou") ? Kit.Instance("lou", Vector3.One, character: true) : StandIn.Character(1.62f, "red", "skin_tan", "denim");
         Model.Name = "Model";
-        AddChild(Model);
+        _body.AddChild(Model);
         _anim = Model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
         Kit.AttachToBone(Model, "camera_hold", "camera_dslr");
         Head = new Node3D { Name = "Head", Position = new Vector3(0, EyeHeight, 0) };
         AddChild(Head);
         _bike = Kit.Exists("bmx_bike") ? Kit.Instance("bmx_bike", Vector3.One, character: true) : BikeStandIn();
         _bike.Name = "Bike"; _bike.Visible = false;
-        AddChild(_bike);
+        _body.AddChild(_bike);
         AddToGroup(Traffic.WalkersGroup);
         _crank = _bike.FindChild("crank", true, false) as Node3D;
         if (_crank is not null) _crankRest = _crank.Basis;
@@ -57,25 +85,34 @@ public partial class Player : CharacterBody3D
         var dt = (float)delta;
         if (Input.IsActionJustPressed("mount") && !Aiming) SetMounted(!Mounted);
 
-        var input = Input.GetVector("move_left", "move_right", "move_forward", "move_back");
+        var input = ScriptedInput ?? Input.GetVector("move_left", "move_right", "move_forward", "move_back");
+        var sprint = ScriptedInput is not null ? ScriptedSprint : Input.IsActionPressed("sprint");
         var fwd = Rig?.GroundForward ?? Vector3.Forward;
         var right = Rig?.GroundRight ?? Vector3.Right;
         var velocity = Velocity;
-        velocity.Y = IsOnFloor() ? 0 : velocity.Y - 9.8f * dt;
+        velocity.Y = IsOnFloor() ? 0 : velocity.Y - 20f * dt;   // a snappy fall off kerbs, not a float
+        float leanTarget = 0, pitchTarget = 0;
 
         if (Mounted)
         {
             var throttle = -input.Y;
-            if (throttle > 0) _bikeSpeed = Mathf.MoveToward(_bikeSpeed, BikeMaxSpeed * throttle, BikeAccel * dt);
-            else if (throttle < 0) _bikeSpeed = Mathf.MoveToward(_bikeSpeed, -2.5f, BikeBrake * dt);
-            else _bikeSpeed = Mathf.MoveToward(_bikeSpeed, 0, 2.5f * dt);
-            var steer = input.X * BikeTurn * Mathf.Clamp(Mathf.Abs(_bikeSpeed) / 3f, 0.2f, 1f) * Mathf.Sign(_bikeSpeed == 0 ? 1 : _bikeSpeed);
-            RotateY(-steer * dt);
+            var top = BikeMaxSpeed * (sprint ? BikeBoost : 1f);
+            // strong off the line, easing toward the top speed
+            var pull = BikeAccel * (1.4f - 0.8f * Mathf.Clamp(_bikeSpeed / top, 0, 1));
+            if (throttle > 0) _bikeSpeed = Mathf.MoveToward(_bikeSpeed, top * throttle, pull * dt);
+            else if (throttle < 0) _bikeSpeed = Mathf.MoveToward(_bikeSpeed, _bikeSpeed > 0.5f ? 0 : -2.5f, BikeBrake * dt);
+            else _bikeSpeed = Mathf.MoveToward(_bikeSpeed, 0, 3f * dt);
+            _steer = Mathf.Lerp(_steer, input.X, 1 - Mathf.Exp(-10 * dt));
+            // tight at low speed, steadier when fast
+            var grip = Mathf.Clamp(Mathf.Abs(_bikeSpeed) / 2.5f, 0.25f, 1f) * Mathf.Lerp(1f, 0.7f, Mathf.Clamp(Mathf.Abs(_bikeSpeed) / top, 0, 1));
+            var turn = _steer * BikeTurn * grip * Mathf.Sign(_bikeSpeed == 0 ? 1 : _bikeSpeed);
+            RotateY(-turn * dt);
             var dir = Facing;
             velocity.X = dir.X * _bikeSpeed; velocity.Z = dir.Z * _bikeSpeed;
+            leanTarget = -_steer * Mathf.Clamp(Mathf.Abs(_bikeSpeed) / 6f, 0, 1) * 0.32f;     // bank into the turn
             Play("ride");
             // The ride loop is one crank revolution per second at full pace; pedal in step with the speed.
-            if (_anim is not null && _anim.CurrentAnimation == "ride") _anim.SpeedScale = Mathf.Clamp(Mathf.Abs(_bikeSpeed) / 4f, 0f, 2.2f);
+            if (_anim is not null && _anim.CurrentAnimation == "ride") _anim.SpeedScale = Mathf.Clamp(Mathf.Abs(_bikeSpeed) / 4f, 0f, 2.6f);
             SpinWheels(_bikeSpeed * dt);
             if (_crank is not null && _anim is not null && _anim.CurrentAnimation == "ride")
             {
@@ -85,28 +122,80 @@ public partial class Player : CharacterBody3D
         }
         else
         {
-            var wish = (fwd * -input.Y + right * input.X);
+            var wish = fwd * -input.Y + right * input.X;
+            var push = Mathf.Min(1, wish.Length());
             if (wish.LengthSquared() > 1) wish = wish.Normalized();
-            var speed = Aiming ? WalkSpeed * 0.5f : Input.IsActionPressed("sprint") ? SprintSpeed : WalkSpeed;
-            velocity.X = wish.X * speed; velocity.Z = wish.Z * speed;
-            if (!Aiming && wish.LengthSquared() > 0.001f)
+            // A light push walks, a full push jogs, sprint runs; aiming creeps.
+            var speed = Aiming ? WalkSpeed * 0.6f : sprint ? SprintSpeed : push < 0.55f ? WalkSpeed : JogSpeed;
+            var want = push > 0.05f ? wish.Normalized() * speed : Vector3.Zero;
+            var horiz = new Vector3(velocity.X, 0, velocity.Z);
+            var rate = want.LengthSquared() > horiz.LengthSquared() ? Accel : Decel;
+            // turning is quick even at speed: the velocity swings toward the stick, it does not drift
+            horiz = horiz.MoveToward(want, rate * dt);
+            velocity.X = horiz.X; velocity.Z = horiz.Z;
+            if (!Aiming && push > 0.05f)
             {
-                var target = GlobalPosition + wish;
-                var current = Rotation.Y;
                 var wanted = Mathf.Atan2(-wish.X, -wish.Z);
-                Rotation = new Vector3(0, Mathf.LerpAngle(current, wanted, 1 - Mathf.Exp(-14 * dt)), 0);
+                var turnBy = Mathf.AngleDifference(Rotation.Y, wanted);
+                Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, wanted, 1 - Mathf.Exp(-18 * dt)), 0);
+                leanTarget = Mathf.Clamp(turnBy * 0.35f, -0.22f, 0.22f) * Mathf.Clamp(horiz.Length() / SprintSpeed, 0, 1);
             }
-            if (wish.LengthSquared() > 0.001f) _playing = Anim.Move(_anim, speed * Mathf.Min(1, wish.Length()), _playing);
+            // lean forward into a start, back into a stop
+            var accelAlong = (horiz - _lastHoriz).Dot(Facing) / Mathf.Max(dt, 1e-4f);
+            pitchTarget = Mathf.Clamp(-accelAlong * 0.006f, -0.12f, 0.12f) - 0.05f * Mathf.Clamp(horiz.Length() / SprintSpeed, 0, 1);
+            _lastHoriz = horiz;
+            if (horiz.Length() > 0.15f) _playing = Anim.Move(_anim, horiz.Length(), _playing);
             else Play(Aiming ? "aim_camera" : "idle");
         }
         Velocity = velocity;
+        var start = GlobalPosition;
         MoveAndSlide();
+        StepUp(start, velocity with { Y = 0 }, dt);
+
+        _lean = Mathf.Lerp(_lean, leanTarget, 1 - Mathf.Exp(-8 * dt));
+        _pitch = Mathf.Lerp(_pitch, pitchTarget, 1 - Mathf.Exp(-8 * dt));
+        _stepOffset = Mathf.MoveToward(_stepOffset, 0, 2.2f * dt);
+        _body.Rotation = new Vector3(_pitch, 0, _lean);
+        _body.Position = new Vector3(0, _stepOffset, 0);
+    }
+
+    /// <summary>
+    /// Kerbs: the capsule meets a kerb's edge as a wall (it is lower than the capsule's round
+    /// bottom), so when a move was blocked, try it again lifted by a step: up, across, back down
+    /// onto the top. The body lands on the step at once and the model eases up after it.
+    /// </summary>
+    private void StepUp(Vector3 start, Vector3 velocity, float dt)
+    {
+        var motion = velocity * dt;
+        if (motion.LengthSquared() < 1e-6f || !(IsOnWall() && (IsOnFloor() || start.Y - GlobalPosition.Y < 0.02f))) return;
+        if (-motion.Dot(GetWallNormal() with { Y = 0 }) < 0.2f * motion.Length()) return;   // gliding along it, not into it
+        var dir = motion.Normalized();
+        // across far enough that the capsule's bottom is over the step, not on its edge
+        var across = dir * Mathf.Max(motion.Length(), Radius * 0.7f);
+        var col = new KinematicCollision3D();
+        var t = GlobalTransform;
+        var up = Vector3.Up * StepHeight;
+        if (TestMove(t, up, col)) up = col.GetTravel();
+        if (up.Y < 0.05f) return;
+        var raised = t.Translated(up);
+        if (TestMove(raised, across, col)) return;                          // still blocked up there: a real wall
+        var moved = raised.Translated(across);
+        if (!TestMove(moved, Vector3.Down * (up.Y + 0.05f), col)) return;   // nothing to stand on
+        var landing = moved.Translated(col.GetTravel());
+        if (col.GetNormal().AngleTo(Vector3.Up) > FloorMaxAngle) return;
+        var rise = landing.Origin.Y - t.Origin.Y;
+        if (rise < 0.02f || rise > StepHeight + 0.01f) return;
+        GlobalTransform = landing;
+        Velocity = velocity;               // the kerb was a wall for one move: keep the speed
+        _stepOffset -= rise;
+        ApplyFloorSnap();
     }
 
     public void SetMounted(bool mounted)
     {
         Mounted = mounted;
         _bikeSpeed = 0;
+        _steer = 0;
         if (_bike is not null) _bike.Visible = mounted;
         if (_anim is not null) _anim.SpeedScale = 1;
         if (!mounted) Play("idle");
