@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-10-13 (4)
+
+- Head shapes, third pass (lumpy cheeks and jaws): the cheeks, jaw and chin are one lofted form
+  whose front, side and top outlines are smooth curves through a few key heights, instead of a
+  dozen overlapping blobs. Heart-shaped faces for Kiki and Aria, a round kid's face for Lou,
+  square jaws for Dirk, Vic and the bodyguard, with no bumps, dents or ridges between cheek and
+  chin. Eye bags are soft crescents under the lids (they stood out as knobs on the cheeks).
+- Mouths: the lips wrap around the face like the teeth behind them, the upper lip is thinner with
+  a cupid's bow, the fuller lower lip sits over a soft groove above the chin, and the corners tuck
+  into soft dents with the lips meeting there (the mouth line used to run on past the corners as a
+  slot). The lip colour has a smooth outline (the mesh is refined along it); the teeth no longer
+  show through under the lower lip; nasolabial folds lie on the cheek and fade out.
+- The beard grows out of the skin at its borders instead of ending in a slab edge, and follows
+  the new jaw line.
+- `head_preview.py --set key=value` tries face parameters without editing the cast.
+- macOS build: every release now has a universal `Flash.app` (Apple Silicon and Intel), with the
+  content inside the bundle, ad-hoc signed. It is not notarized: the first time, run
+  `xattr -dr com.apple.quarantine Flash.app` or allow it under Privacy & Security.
+
 ## 2026-10-13 (3)
 
 - Faces, second pass (the cast looked creepy): the eyes now sit in the face, wrapped by one lid
