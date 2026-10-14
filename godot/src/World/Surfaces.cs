@@ -12,6 +12,7 @@ public static class Surfaces
     private static readonly Shader Double = GD.Load<Shader>("res://assets/shaders/surface_double.gdshader");
     private static readonly Shader FarShader = GD.Load<Shader>("res://assets/shaders/surface_far.gdshader");
     private static readonly Shader GlassShader = GD.Load<Shader>("res://assets/shaders/glass.gdshader");
+    private static readonly Shader FaceShader = GD.Load<Shader>("res://assets/shaders/surface_face.gdshader");
     private static readonly Dictionary<string, ShaderMaterial> Cache = new();
     // harness: --nofx sss (A/B captures)
     private static readonly string[] NoFx = OS.GetCmdlineUserArgs() is var a && Array.IndexOf(a, "--nofx") is var i && i >= 0
@@ -81,9 +82,9 @@ public static class Surfaces
         ["denim"] = "cloth", ["eye_dark"] = "eye",
     };
 
-    public static Material For(Material? source, string name, bool character, bool hasMasks, bool far = false)
+    public static Material For(Material? source, string name, bool character, bool hasMasks, bool far = false, bool face = false)
     {
-        var key = $"{name}|{character}|{hasMasks}|{far}";
+        var key = $"{name}|{character}|{hasMasks}|{far}|{face}";
         if (character && NoFx.Contains("plainchar")) return new StandardMaterial3D { AlbedoColor = (source as BaseMaterial3D)?.AlbedoColor ?? Colors.White, Roughness = 0.5f };
         if (Cache.TryGetValue(key, out var cached)) return cached;
         var lower = name.ToLowerInvariant();
@@ -107,7 +108,7 @@ public static class Surfaces
             return g;
         }
         var recipe = Recipes.GetValueOrDefault(surface, new Recipe());
-        var m = new ShaderMaterial { Shader = far ? FarShader : recipe.DoubleSided || std?.CullMode == BaseMaterial3D.CullModeEnum.Disabled ? Double : Single, ResourceName = name };
+        var m = new ShaderMaterial { Shader = face ? FaceShader : far ? FarShader : recipe.DoubleSided || std?.CullMode == BaseMaterial3D.CullModeEnum.Disabled ? Double : Single, ResourceName = name };
         var colour = std?.AlbedoColor ?? new Color(0.8f, 0.8f, 0.8f);
         m.SetShaderParameter("albedo", colour);
         if (std?.AlbedoTexture is { } at) { m.SetShaderParameter("albedo_texture", at); m.SetShaderParameter("use_albedo_texture", true); }
@@ -160,15 +161,50 @@ public static class Surfaces
         foreach (var mi in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
         {
             if (mi.Mesh is null) continue;
+            var paint = character ? FacePaint(mi) : null;
             for (var i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
             {
                 // The mesh's own (imported) material first, so applying twice still reads the Blender colours.
                 var src = mi.Mesh.SurfaceGetMaterial(i) ?? mi.GetSurfaceOverrideMaterial(i);
                 var name = src?.ResourceName is { Length: > 0 } rn ? rn : "stucco_default";
                 var hasMasks = mi.Mesh is ArrayMesh am && (am.SurfaceGetFormat(i) & Mesh.ArrayFormat.FormatColor) != 0;
-                mi.SetSurfaceOverrideMaterial(i, For(src, name, character, hasMasks, far));
+                var mat = paint is not null && IsFaceSkin(name) ? FaceMaterial(src, name, hasMasks, mi.Mesh, paint) : For(src, name, character, hasMasks, far);
+                mi.SetSurfaceOverrideMaterial(i, mat);
             }
         }
+    }
+
+    /// <summary>
+    /// A painted face's shapes (the fp_ uniforms of face_paint.gdshaderinc): the glTF extras the
+    /// Blender build puts on the character mesh (blender/flashchars2/facepaint.py), or null.
+    /// </summary>
+    public static Godot.Collections.Dictionary? FacePaint(MeshInstance3D mi) =>
+        mi.HasMeta("extras") && mi.GetMeta("extras").AsGodotDictionary() is { } ex && ex.ContainsKey("face_paint")
+            ? ex["face_paint"].AsGodotDictionary() : null;
+
+    /// <summary>The skin the face is drawn on (not the nails).</summary>
+    public static bool IsFaceSkin(string name) => name.StartsWith("skin_") && !name.StartsWith("skin_nail");
+
+    /// <summary>The skin with this model's face drawn on it: one material per model (its shapes); Face.cs copies it per character to animate it.</summary>
+    private static Material FaceMaterial(Material? src, string name, bool hasMasks, Mesh mesh, Godot.Collections.Dictionary paint)
+    {
+        var key = $"{name}|face|{mesh.GetInstanceId()}";
+        if (Cache.TryGetValue(key, out var cached)) return cached;
+        if (For(src, name, true, hasMasks, face: true) is not ShaderMaterial shared) return For(src, name, true, hasMasks);
+        var m = (ShaderMaterial)shared.Duplicate();
+        foreach (var (k, v) in paint)
+        {
+            var a = v.AsGodotArray();
+            Variant value = a.Count switch
+            {
+                3 => new Color((float)a[0], (float)a[1], (float)a[2]),
+                4 => new Vector4((float)a[0], (float)a[1], (float)a[2], (float)a[3]),
+                _ => (float)a[0],
+            };
+            m.SetShaderParameter(k.AsString(), value);
+        }
+        Cache[key] = m;
+        return m;
     }
 
     /// <summary>A plain surface of a given type and colour (stand-ins, the ground).</summary>

@@ -161,6 +161,10 @@ public partial class Celeb : CharacterBody3D
             var now = Time.GetTicksMsec() / 1000.0;
             var (expr, talk) = now < _reactUntil ? (Def.Temperament == "hostile" ? "anger" : "shock", false) : ExpressionFor(Current?.MomentId);
             _face.Set(expr, talk);
+            // they notice the kid with the camera: they look at Lou when he is close or just flashed them
+            var lou = Flash.Player.Player.Instance;
+            _face.Target = lou is not null && (now < _reactUntil || lou.GlobalPosition.DistanceTo(GlobalPosition) < (lou.Aiming ? 14 : 6))
+                ? lou.Head.GlobalPosition : null;
             _face.Update(dt);
         }
         Velocity = velocity;

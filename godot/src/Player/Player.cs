@@ -34,6 +34,7 @@ public partial class Player : CharacterBody3D
     public bool Aiming { get; set; }
     public Node3D Head { get; private set; } = null!;
     public Node3D Model { get; private set; } = null!;
+    private Flash.Npc.Face? _face;
     public TopDownRig? Rig { get; set; }
     public Vector3 Facing => -GlobalTransform.Basis.Z;
     /// <summary>Ground speed now (m/s), for the camera.</summary>
@@ -69,6 +70,7 @@ public partial class Player : CharacterBody3D
         Model.Name = "Model";
         _body.AddChild(Model);
         _anim = Model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
+        _face = Flash.Npc.Face.Find(Model);
         Kit.AttachToBone(Model, "camera_hold", "camera_dslr");
         Head = new Node3D { Name = "Head", Position = new Vector3(0, EyeHeight, 0) };
         AddChild(Head);
@@ -157,6 +159,17 @@ public partial class Player : CharacterBody3D
         _stepOffset = Mathf.MoveToward(_stepOffset, 0, 2.2f * dt);
         _body.Rotation = new Vector3(_pitch, 0, _lean);
         _body.Position = new Vector3(0, _stepOffset, 0);
+        if (_face is not null)
+        {
+            // a grin flying along on the bike; his eyes on the nearest star
+            _face.Set(Mounted && Mathf.Abs(_bikeSpeed) > 7 ? "smile" : "neutral");
+            Flash.Npc.Celeb? star = null;
+            foreach (var c in Flash.Npc.Celeb.All)
+                if (!c.InCar && c.GlobalPosition.DistanceTo(GlobalPosition) < 8 && (star is null || c.GlobalPosition.DistanceTo(GlobalPosition) < star.GlobalPosition.DistanceTo(GlobalPosition)))
+                    star = c;
+            _face.Target = star?.EyePos;
+            _face.Update(dt);
+        }
     }
 
     /// <summary>

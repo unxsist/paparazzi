@@ -3,6 +3,11 @@
 // G edge wear, B grime, A sway), world-space tiling detail for big surfaces, height grime on walls,
 // time-of-day emission for neon and lit windows, the soft see-through hole around Lou, and the
 // street mirror from src/Look/PlanarReflection.cs. Define FAR for the backdrop: no scene fog, its own haze.
+// Define FACE for painted character skin: the eyes, brows and mouth drawn on it (face_paint.gdshaderinc).
+
+#ifdef FACE
+#include "res://assets/shaders/face_paint.gdshaderinc"
+#endif
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform float roughness : hint_range(0.0, 1.0) = 0.7;
@@ -119,6 +124,12 @@ void fragment() {
 	float grime = clamp(m.b + hgrime, 0.0, 1.0) * clamp(0.55 + 0.7 * (1.0 - detail_lum), 0.0, 1.25);
 	vec3 gtint = tint_by_alpha ? mix(blush_tint, grime_tint, m.a) : grime_tint;
 	base = mix(base, base * gtint, clamp(grime * grime_strength, 0.0, 1.0));
+#ifdef FACE
+	// (over the blush and stubble tints, under the occlusion)
+	float face_rough, face_glow;
+	vec4 face = face_paint(vec2(UV.x, 1.0 - UV.y), UV2.x, face_rough, face_glow);
+	base = base * (1.0 - face.a) + face.rgb;
+#endif
 	base = mix(base, base * 1.18 + 0.04, wear * wear_strength);
 	base *= mix(1.0, ao, ao_albedo);
 
@@ -151,6 +162,10 @@ void fragment() {
 	METALLIC = mix(metallic, mirrored ? 0.12 : 0.35, core);
 	ALBEDO = mix(ALBEDO, vec3(0.32, 0.31, 0.3) * dot(ALBEDO, vec3(0.333)) * 2.0, core * 0.6);
 	SPECULAR = mix(specular, 0.8, wet);
+#ifdef FACE
+	ROUGHNESS = mix(ROUGHNESS, face_rough / max(face.a, 1e-4), face.a);
+	EMISSION += vec3(0.3) * face_glow;
+#endif
 
 	vec3 wn = n;
 	if (use_detail_normal && wet < 0.75) {
@@ -226,7 +241,11 @@ void fragment() {
 	EMISSION = EMISSION * (1.0 - 0.5 * h) + hc * h;
 #endif
 	if (sss > 0.0) {
+#ifdef FACE
+		SSS_STRENGTH = sss * (1.0 - face.a);
+#else
 		SSS_STRENGTH = sss;
+#endif
 	}
 	if (clearcoat > 0.0) {
 		CLEARCOAT = clearcoat;

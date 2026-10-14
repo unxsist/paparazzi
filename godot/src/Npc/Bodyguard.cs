@@ -18,6 +18,7 @@ public partial class Bodyguard : CharacterBody3D
     private AnimationPlayer? _anim;
     private string _playing = "";
     private Walker _walker = null!;
+    private Face? _face;
 
     public override void _Ready()
     {
@@ -27,6 +28,7 @@ public partial class Bodyguard : CharacterBody3D
         var model = Kit.Exists("bodyguard") ? Kit.Instance("bodyguard", Vector3.One, character: true) : StandIn.Character(Height, "suit_black", "skin_tan");
         AddChild(model);
         _anim = model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
+        _face = Face.Find(model);
         Principal.Guard = this;
         _walker = new Walker(this, 0.38f, Speed * 1.8f, priority: 0.9f);
         AddToGroup(Traffic.WalkersGroup);
@@ -78,6 +80,14 @@ public partial class Bodyguard : CharacterBody3D
                 goal = Principal.GlobalPosition - Principal.Facing * 1.3f + right * 0.6f;
                 face = Principal.GlobalPosition + Principal.Facing * 3;
             }
+        }
+        if (_face is not null)
+        {
+            // a glare at Lou while blocking him
+            var blocking = now < _blockUntil && player is not null;
+            _face.Set(blocking ? "anger" : "neutral");
+            _face.Target = blocking ? player!.Head.GlobalPosition : null;
+            _face.Update(dt);
         }
         var to = goal - GlobalPosition; to.Y = 0;
         var moving = to.Length() > arrive;

@@ -27,6 +27,7 @@ public partial class RivalPap : CharacterBody3D
     private string _playing = "";
     private Walker _walker = null!;
     private AudioStreamPlayer3D _click = null!;
+    private Face? _face;
 
     public override void _Ready()
     {
@@ -38,6 +39,7 @@ public partial class RivalPap : CharacterBody3D
         AddChild(model);
         _anim = model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
         Kit.AttachToBone(model, "camera_hold", Kit.Exists("camera_telephoto") ? "camera_telephoto" : "camera_dslr");
+        _face = Face.Find(model);
         _flash = new OmniLight3D { LightEnergy = 0, OmniRange = 8, Position = new Vector3(0, Height * 0.9f, -0.4f), LightColor = new Color(1, 0.97f, 0.9f) };
         AddChild(_flash);
         _say = DevLabels.Make("", Height + 0.45f, new Color("#ffd166"), 48);
@@ -118,6 +120,13 @@ public partial class RivalPap : CharacterBody3D
                 velocity.X = v.X; velocity.Z = v.Z; moving = true;
                 if (v.LengthSquared() > 0.01f) FaceToward(GlobalPosition + v, dt, 10);
             }
+        }
+        if (_face is not null)
+        {
+            // a smug grin after a shot he got first
+            _face.Set(now < _sayUntil ? "smug" : "neutral");
+            _face.Target = _target?.EyePos;
+            _face.Update(dt);
         }
         Velocity = velocity;
         MoveAndSlide();

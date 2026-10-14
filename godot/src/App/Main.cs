@@ -19,6 +19,7 @@ namespace Flash.App;
 ///   --flash           flash on for --snap;  --mount  Lou starts on the bike;  --zoom 0..1  roaming camera zoom;  --review  open the album before the capture
 ///   --walk x,y        hold the stick there (camera-relative; with --mount: steer, throttle);  --sprint  hold sprint
 ///   --trace           print Lou's position, speed and the camera yaw every 10 frames;  --quit  quit after --frames (no capture; works headless)
+///   --faces a,b       the face studio (FaceStudio.cs): those characters' heads through the expressions;  --exprs e,f  --hold s  --sheet dir
 /// </summary>
 public partial class Main : Node3D
 {
@@ -39,6 +40,10 @@ public partial class Main : Node3D
     private bool _done;
     private Vector2? _walk;
     private bool _sprint, _trace, _quit;
+    private FaceStudio? _studio;
+    private string[]? _studioExprs;
+    private float _studioHold = 1.6f;
+    private string? _studioSheet;
 
     private Boulevard _street = null!;
     private DirectionalLight3D? _sun;
@@ -78,6 +83,10 @@ public partial class Main : Node3D
                 case "--sprint": _sprint = true; break;
                 case "--trace": _trace = true; break;
                 case "--quit": _quit = true; break;
+                case "--faces" when i + 1 < args.Length: _studio = new FaceStudio { Name = "FaceStudio", Models = args[++i].Split(',') }; break;
+                case "--exprs" when i + 1 < args.Length: _studioExprs = args[++i].Split(','); break;
+                case "--hold" when i + 1 < args.Length: _studioHold = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--sheet" when i + 1 < args.Length: _studioSheet = args[++i]; break;
                 case "--yaw" when i + 1 < args.Length: _yaw = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--at" when i + 1 < args.Length:
                     var xz = args[++i].Split(',');
@@ -121,6 +130,17 @@ public partial class Main : Node3D
         _viewfinder = new Viewfinder { Name = "Viewfinder", Player = _player, Rig = _rig };
         _player.Head.AddChild(_viewfinder);
 
+        if (_studio is not null)
+        {
+            // the face studio: nobody else on this stretch of sidewalk
+            if (_studioExprs is not null) _studio.Expressions = _studioExprs;
+            _studio.Hold = _studioHold;
+            _studio.SheetDir = _studioSheet;
+            _studio.Position = _street.PlayerStart + new Vector3(4, 0, 0);
+            _player.Visible = false;
+            AddChild(_studio);
+            return;
+        }
         var content = Game.Instance.Content;
         foreach (var def in content.Celebs.Values)
         {

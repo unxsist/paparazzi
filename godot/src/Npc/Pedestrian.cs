@@ -73,7 +73,14 @@ public partial class Pedestrian : CharacterBody3D
         v.Y = IsOnFloor() ? 0 : v.Y - 9.8f * dt;
         var speed = (float)Def.Speed;
         var moving = false;
-        _face?.Update(dt);
+        if (_face is not null)
+        {
+            // the celebrity they crowd, or Lou when he walks right past
+            var lou = Flash.Player.Player.Instance;
+            _face.Target = _celeb is not null && IsInstanceValid(_celeb) ? _celeb.EyePos
+                : lou is not null && lou.GlobalPosition.DistanceTo(GlobalPosition) < 3 ? lou.Head.GlobalPosition : null;
+            _face.Update(dt);
+        }
 
         _scan -= delta;
         if (_scan <= 0) { _scan = 0.5; Scan(); }
