@@ -206,10 +206,11 @@ def _set_weights(vg, w):
         vg.add(idx, float(val) / 100.0, "REPLACE")
 
 
-def refine_near(obj, value_fn, band, max_len, surface=None, iters=2):
+def refine_near(obj, value_fn, band, max_len, surface=None, iters=2, slack=0.5):
     """Subdivide the edges longer than max_len near the zero contour of value_fn (within band, or
     crossing it), putting the new vertices back onto the `surface` field, so a material border cut
-    along the contour is a smooth curve instead of following a decimated mesh's big triangles."""
+    along the contour is a smooth curve instead of following a decimated mesh's big triangles.
+    slack: how much of an edge's length counts as near (a feature thinner than the triangles)."""
     from . import sdf as S
     for _ in range(iters):
         bm = bmesh.new()
@@ -217,10 +218,15 @@ def refine_near(obj, value_fn, band, max_len, surface=None, iters=2):
         bm.verts.ensure_lookup_table()
         V = np.array([v.co[:] for v in bm.verts], np.float64)
         f = np.asarray(value_fn(V), np.float64)
-        near = np.abs(f) < band
-        edges = [e for e in bm.edges
-                 if (near[e.verts[0].index] or near[e.verts[1].index] or f[e.verts[0].index] * f[e.verts[1].index] < 0)
-                 and e.calc_length() > max_len]
+        af = np.abs(f)
+        # an edge may hold the contour if it crosses it, or if an end is closer to it than the edge
+        # is long (a feature smaller than the triangles, a thin brow, sits inside a face otherwise)
+        edges = []
+        for e in bm.edges:
+            i0, i1 = e.verts[0].index, e.verts[1].index
+            ln = e.calc_length()
+            if ln > max_len and (f[i0] * f[i1] < 0 or min(af[i0], af[i1]) < band + slack * ln):
+                edges.append(e)
         if not edges:
             bm.free()
             break

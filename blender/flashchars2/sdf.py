@@ -358,9 +358,24 @@ class Union(Node):
         if not self.items:
             self.lo = np.zeros(3)
             self.hi = np.zeros(3)
+            self._reach = []
             return
         self.lo = np.min([n.lo - k for n, k in self.items], axis=0)
         self.hi = np.max([n.hi + k for n, k in self.items], axis=0)
+        # how far outside its bounds an item still matters: its own blend, plus the widest blend of
+        # any item after it (a later wide blend mixes it in from further away; culling it there
+        # made the field jump, e.g. the cranium under the forehead's blend)
+        # (only the later items that overlap it count)
+        LO = np.array([n.lo for n, _ in self.items], np.float64)
+        HI = np.array([n.hi for n, _ in self.items], np.float64)
+        K = np.array([k for _, k in self.items], np.float64)
+        reach = []
+        for i in range(len(K)):
+            kj = K[i:]
+            e = (K[i] + kj)[:, None]
+            near = np.all(LO[i] - e <= HI[i:] + kj[:, None], axis=1) & np.all(LO[i:] - kj[:, None] <= HI[i] + e, axis=1)
+            reach.append(float(K[i] + kj[near].max()))
+        self._reach = reach
 
     def add(self, node, k=0.0):
         self.items.append((node, float(k)))
@@ -370,8 +385,8 @@ class Union(Node):
     def box(self, xs, ys, zs):
         res = np.full((len(xs), len(ys), len(zs)), FAR, F32)
         m = margin()
-        for c, k in self.items:
-            e = k + m
+        for (c, k), r in zip(self.items, self._reach):
+            e = r + m
             i0, i1 = _slice(xs, c.lo[0] - e, c.hi[0] + e)
             j0, j1 = _slice(ys, c.lo[1] - e, c.hi[1] + e)
             k0, k1 = _slice(zs, c.lo[2] - e, c.hi[2] + e)
@@ -386,8 +401,8 @@ class Union(Node):
         X, Y, Z = np.broadcast_arrays(X, Y, Z)
         res = np.full(X.shape, FAR, F32)
         m = margin()
-        for c, k in self.items:
-            msk = _mask(c, X, Y, Z, k + m)
+        for (c, k), r in zip(self.items, self._reach):
+            msk = _mask(c, X, Y, Z, r + m)
             if not msk.any():
                 continue
             sub = np.asarray(c.ev(X[msk], Y[msk], Z[msk]), F32)
