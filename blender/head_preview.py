@@ -5,8 +5,9 @@ golden-hour portrait light. About a minute per character instead of a full rebui
 Usage (headless, from the repo root):
     blender --background --threads 2 --python blender/head_preview.py -- \
         --only celeb_kiki,rival_vic --out build/heads [--samples 24] [--no-wear] [--size 640x640] \
-        [--yaws 28,0] [--frame 1.35] [--set nasolabial=0,mouth_curve=0.1]
-Writes <out>/<name>.png (three-quarter and front side by side) and <out>/heads.png (all of them).
+        [--yaws 28,0] [--frame 1.35] [--set nasolabial=0,mouth_curve=0.1] [--exprs neutral,smile,shock]
+Writes <out>/<name>.png (three-quarter and front side by side, a row per expression of a painted
+face) and <out>/heads.png (all of them).
 """
 import argparse
 import math
@@ -23,6 +24,7 @@ import numpy as np  # noqa: E402
 
 from flashchars2 import cast as CAST  # noqa: E402
 from flashchars2 import character as CH  # noqa: E402
+from flashchars2 import facepaint as FP  # noqa: E402
 from flashchars2 import meshops as MO  # noqa: E402
 from flashchars2 import preview as PV  # noqa: E402
 from flashchars2 import shots  # noqa: E402
@@ -42,6 +44,7 @@ def parse_args():
     ap.add_argument("--yaws", default="28,0")
     ap.add_argument("--frame", type=float, default=1.35, help="frame height in head heights")
     ap.add_argument("--set", default="", help="face parameter overrides, e.g. nasolabial=0,mouth_curve=0.1")
+    ap.add_argument("--exprs", default="neutral", help="painted faces: expressions to render (facepaint.EXPRESSIONS)")
     return ap.parse_args(argv)
 
 
@@ -57,6 +60,9 @@ def head_only(spec, wear=True, hair=True, log=print):
     CH._keep_largest(head)
     CH._classify_head(head, Hh, spec, built.skin_node)
     built.main = head
+    if getattr(Hh, "painted", False):
+        FP.face_uvs(head, Hh)
+        head["face_paint"] = FP.params(spec.face)
     objs = [head]
     for o, _ in CH.face_parts(built, log):
         objs.append(o)
@@ -94,21 +100,31 @@ def main():
         spec = CAST.get(name)
         for kv in [p for p in args.set.split(",") if p]:
             k, v = kv.split("=")
-            setattr(spec.face, k, type(getattr(spec.face, k))(float(v)))
+            cur = getattr(spec.face, k)
+            setattr(spec.face, k, v if isinstance(cur, str) else type(cur)(float(v)))
         built, objs = head_only(spec, wear=not args.no_wear, hair=not args.no_hair)
         print("HEAD %s built in %.1fs" % (name, time.time() - t0), flush=True)
         PV.upgrade_materials()
         tris = sum(U.tri_count(o) for o in objs)
-        paths = []
-        for yaw in yaws:
-            shots.portrait_scene(built, args.samples, size=(w, h), lens=135.0, yaw=yaw, frame_h=args.frame, fstop=None)
-            bpy.context.scene.render.threads = 4
-            p = os.path.join(out, "_%s_%d.png" % (name, int(yaw)))
-            PV.render(bpy.context.scene, p)
-            paths.append(p)
+        rows = []
+        exprs = [e for e in args.exprs.split(",") if e] if getattr(built.head, "painted", False) else ["neutral"]
+        for ex in exprs:
+            FP.paint_previews(ex)
+            paths = []
+            for yaw in yaws:
+                shots.portrait_scene(built, args.samples, size=(w, h), lens=135.0, yaw=yaw, frame_h=args.frame, fstop=None)
+                bpy.context.scene.render.threads = 4
+                p = os.path.join(out, "_%s_%s_%d.png" % (name, ex, int(yaw)))
+                PV.render(bpy.context.scene, p)
+                paths.append(p)
+            row = os.path.join(out, "_%s_%s.png" % (name, ex))
+            subprocess.run(["magick"] + paths + ["+append", row], check=True)
+            rows.append(row)
+            for p in paths:
+                os.remove(p)
         sheet = os.path.join(out, name + ".png")
-        subprocess.run(["magick"] + paths + ["+append", sheet], check=True)
-        for p in paths:
+        subprocess.run(["magick"] + rows + ["-append", sheet], check=True)
+        for p in rows:
             os.remove(p)
         sheets.append(sheet)
         print("HEAD %s: %d tris, %.1fs -> %s" % (name, tris, time.time() - t0, sheet), flush=True)

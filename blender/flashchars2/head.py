@@ -88,6 +88,7 @@ class FaceParams:
     liner: float = 1.0           # weight of the dark upper lash line
     skin: str = "light"
     lipstick: str = ""
+    style: str = "painted"       # painted (bean head, the game draws the eyes, brows and mouth: facepaint.py) | bean | classic (modelled eyes and lips)
 
 
 class Head:
@@ -139,6 +140,9 @@ class Head:
     # ------------------------------------------------------------------
     def _build(self):
         f = self.fp
+        bean = f.style in ("bean", "painted")
+        painted = f.style == "painted"
+        self.painted = painted
         ez = f.eye_line
         top = 1.0 - ez           # crown above the eye line
         chin = -ez               # chin below the eye line
@@ -164,11 +168,12 @@ class Head:
         # --- face mass: cheeks, jaw and chin as one lofted form ----------
         # (a smooth union of separate cheek, jaw and chin blobs reads as lumps; the loft's
         # front, side and top outlines are monotone curves through a few key heights)
-        self.loft = FaceLoft(self, face_profiles(f))
+        prof = bean_profiles(f) if bean else face_profiles(f)
+        self.loft = FaceLoft(self, prof)
         self.add(self.loft, 0.10)
         # the jaw line in side view (head-local y, z): from under the ear to under the chin
         lf = self.loft
-        zj = face_profiles(f)["z"][1]
+        zj = prof["z"][1]
         ybj, ybc, ywc = float(lf.cv["yb"](zj)[0]), float(lf.cv["yb"](lf.zlo)[0]), float(lf.cv["yw"](lf.zlo)[0])
         self.lm["jaw_line"] = ([ybj - 0.05, ybj, ybc, ywc], [zj + 0.03, zj, lf.zlo, chin])
         if f.chin_cleft > 0:
@@ -187,16 +192,19 @@ class Head:
         ey_centre = front(f.eye_x, 0.0) + 0.022 + f.eye_fwd - er
         ey_corner = front(f.eye_x + er * math.sin(ca), 0.0) - 0.004 - er * math.cos(ca)
         ey = min(ey_centre, ey_corner)
+        if painted:            # painted eyes lie on the face: the "eyeball" is just under the surface
+            ey = front(f.eye_x, 0.0) - er
         self.lm["eye_y"] = ey
         self.lm["eye_rad"] = self.L(er)
         for side, sx in (("l", -1), ("r", 1)):
             c = self.P(sx * f.eye_x, ey, 0.0)
             self.lm["eye_" + side] = c
-            self.cuts.append((S.Sphere(c, self.L(er) + 0.0006), self.L(0.006)))
-        for sx in (-1, 1):
+            if not painted:
+                self.cuts.append((S.Sphere(c, self.L(er) + 0.0006), self.L(0.006)))
+        for sx in (-1, 1) if not bean else ():
             self.add(self.E((sx * (f.eye_x + 0.005), ey + 0.02 + 0.03 * f.brow_fwd, er + 0.035),
                             (0.125, 0.085, 0.05 + 0.02 * f.brow_ridge)), 0.07)
-        if f.brow_ridge > 0.5:
+        if f.brow_ridge > 0.5 and not bean:
             br = f.brow_ridge - 0.5
             for sx in (-1, 1):
                 self.add(self.E((sx * (f.eye_x + 0.005), ey + 0.06 + 0.03 * f.brow_fwd, er + 0.05),
@@ -207,95 +215,112 @@ class Head:
         nl, ns, nw = f.nose_len, f.nose_size, f.nose_w
         tip_z = -0.10 * nl
         tip_y = 0.455 + 0.05 * (ns - 1)
-        self.add(self.RC((0, ey + 0.05, 0.01), (0, tip_y - 0.025, tip_z + 0.025),
-                         0.018 * f.nose_bridge, 0.030 * f.nose_bridge * ns), 0.03)
-        tip_c = (0, tip_y, tip_z + 0.015 * f.nose_up)
-        self.add(self.Sp(tip_c, 0.045 * ns), 0.025)
-        if f.nose_hook > 0:
-            self.add(self.Sp((0, tip_y - 0.012, tip_z - 0.03), 0.03 * ns * f.nose_hook), 0.02)
-        for sx in (-1, 1):
-            self.add(self.E((sx * 0.044 * nw * ns, tip_y - 0.032 * ns, tip_z - 0.016), (0.031 * nw * ns, 0.029 * ns, 0.026 * ns)), 0.02)
-            self.cut(self.E((sx * 0.021 * nw * ns, tip_y - 0.016 * ns, tip_z - 0.042 * ns), (0.012 * ns, 0.016 * ns, 0.009 * ns)), 0.006)
-        self.lm["nose_tip"] = self.P(*tip_c)
+        if bean:
+            # a ball nose: one round shape stuck on the face, big on the men (hypercasual style)
+            rn = (0.040 + 0.032 * min(max(ns - 0.6, 0.0), 0.8)) * (0.9 + 0.1 * nw)
+            nz = -0.075 * nl
+            ny = front(0.0, nz) + rn * 0.30
+            tip_c = (0, ny, nz)
+            self.add(S.Ellipsoid(self.P(*tip_c), [self.L(rn * (1.0 + 0.15 * (nw - 1))), self.L(rn), self.L(rn * 0.92)]), 0.022)
+            tip_z, tip_y = nz, ny + rn
+            self.lm["nose_tip"] = self.P(0, ny + rn, nz)
+        else:
+            self.add(self.RC((0, ey + 0.05, 0.01), (0, tip_y - 0.025, tip_z + 0.025),
+                             0.018 * f.nose_bridge, 0.030 * f.nose_bridge * ns), 0.03)
+            tip_c = (0, tip_y, tip_z + 0.015 * f.nose_up)
+            self.add(self.Sp(tip_c, 0.045 * ns), 0.025)
+            if f.nose_hook > 0:
+                self.add(self.Sp((0, tip_y - 0.012, tip_z - 0.03), 0.03 * ns * f.nose_hook), 0.02)
+            for sx in (-1, 1):
+                self.add(self.E((sx * 0.044 * nw * ns, tip_y - 0.032 * ns, tip_z - 0.016), (0.031 * nw * ns, 0.029 * ns, 0.026 * ns)), 0.02)
+                self.cut(self.E((sx * 0.021 * nw * ns, tip_y - 0.016 * ns, tip_z - 0.042 * ns), (0.012 * ns, 0.016 * ns, 0.009 * ns)), 0.006)
+            self.lm["nose_tip"] = self.P(*tip_c)
 
         # --- mouth ---------------------------------------------------
-        # The lips wrap around the muzzle like the teeth behind them (the mouth line bends back
-        # toward the corners), the upper lip's two halves make the cupid's bow, the fuller lower
-        # lip sits over a soft groove above the chin, and the corners tuck into small pockets.
-        mz = f.mouth_z
-        mw = f.mouth_w
-        cv = f.mouth_curve
-        cx = 0.105 * mw
-        lu, ll = f.lip_up, f.lip_low
-        self.add(self.E((0, 0.27, mz + 0.02), (0.15 * mw, 0.115, 0.115)), 0.09)    # muzzle
-        surf = front(0.0, mz)
-        arch = max(0.0, surf - front(cx, mz)) + 0.004       # how far back the corners sit
-        my = surf + 0.008 + f.lip_fwd * 0.02
-        ox, hh = self.o[0], self.hh
-        bend = cv * 2.0 / hh
-        ka, kc = arch * hh, cx * hh
+        if painted:
+            self._painted_mouth_landmarks()
+        else:
+            # The lips wrap around the muzzle like the teeth behind them (the mouth line bends back
+            # toward the corners), the upper lip's two halves make the cupid's bow, the fuller lower
+            # lip sits over a soft groove above the chin, and the corners tuck into small pockets.
+            mz = f.mouth_z
+            mw = f.mouth_w
+            cv = f.mouth_curve
+            cx = 0.105 * mw
+            lu, ll = f.lip_up, f.lip_low
+            if bean:       # a soft muzzle only
+                self.add(self.E((0, 0.25, mz + 0.02), (0.14 * mw, 0.11, 0.11)), 0.10)
+            else:
+                self.add(self.E((0, 0.27, mz + 0.02), (0.15 * mw, 0.115, 0.115)), 0.09)    # muzzle
+            surf = front(0.0, mz)
+            arch = max(0.0, surf - front(cx, mz)) + 0.004       # how far back the corners sit
+            my = surf + 0.008 + f.lip_fwd * 0.02
+            ox, hh = self.o[0], self.hh
+            bend = cv * 2.0 / hh
+            ka, kc = arch * hh, cx * hh
 
-        def unroll(X, Y, Z):                 # world -> the mouth frame, where the lip line is straight
-            u = (X - ox) / kc
-            return X, Y + ka * u * u, Z - bend * (X - ox) ** 2
+            def unroll(X, Y, Z):                 # world -> the mouth frame, where the lip line is straight
+                u = (X - ox) / kc
+                return X, Y + ka * u * u, Z - bend * (X - ox) ** 2
 
-        def mouth_part(node, amp=0.0):
-            return Unit(S.Warp(node, unroll, self.L(arch + 0.03 + amp)), self.L(0.002))
-        self.lm["mouth"] = self.P(0, my, mz)
-        corner_z = mz + cv * 2.0 * cx * cx
-        self.lm["mouth_corner_l"] = self.P(-cx, my - arch - 0.012, corner_z)
-        self.lm["mouth_corner_r"] = self.P(cx, my - arch - 0.012, corner_z)
-        upper = [mouth_part(self.E((sx * 0.032 * mw, my - 0.016, mz + 0.013), (0.067 * mw, 0.024 * lu, 0.016 * lu)))
-                 for sx in (-1, 1)]
-        lower = [mouth_part(self.E((0, my - 0.019, mz - 0.019), (0.093 * mw, 0.028 * ll, 0.021 * ll)))]
-        for p in upper + lower:
-            self.add(p, 0.012)
-        # the lip colour: the lips' outline seen from the front (deep along y), so its border
-        # crosses the surface cleanly instead of following the soft lip-to-skin blend
-        self.lips = [mouth_part(self.E((sx * 0.032 * mw, my - 0.005, mz + 0.012), (0.056 * mw, 0.08, 0.0145 * lu)))
+            def mouth_part(node, amp=0.0):
+                return Unit(S.Warp(node, unroll, self.L(arch + 0.03 + amp)), self.L(0.002))
+            self.lm["mouth"] = self.P(0, my, mz)
+            corner_z = mz + cv * 2.0 * cx * cx
+            self.lm["mouth_corner_l"] = self.P(-cx, my - arch - 0.012, corner_z)
+            self.lm["mouth_corner_r"] = self.P(cx, my - arch - 0.012, corner_z)
+            upper = [mouth_part(self.E((sx * 0.032 * mw, my - 0.016, mz + 0.013), (0.067 * mw, 0.024 * lu, 0.016 * lu)))
                      for sx in (-1, 1)]
-        self.lips.append(mouth_part(self.E((0, my - 0.005, mz - 0.017), (0.082 * mw, 0.08, 0.020 * ll))))
-        self.lip_edge = 0.0
-        phil_y = front(0.0, mz + 0.055)
-        self.cut(self.E((0, phil_y + 0.004, mz + 0.055), (0.011, 0.008, 0.024)), 0.010)   # philtrum
-        slit = mouth_part(_slit(self.P(0, my - 0.02, mz), self.L(0.088 * mw), self.L(0.17), self.L(0.0040)))
-        cav = self.E((0, my - 0.20, mz - 0.012), (0.095 * mw, 0.14, 0.05))
-        self.cut(slit, 0.003)
-        self.cut(cav, 0.02)
-        self.mouth_cav = [slit, cav]
-        self.lm["jaw_pivot"] = self.P(0, -0.02, -0.12)
-        for sx in (-1, 1):   # the corners tuck in: a soft dent, not a hole
-            kx = sx * 0.100 * mw
-            kz = mz + cv * 2.0 * kx * kx
-            self.cut(self.Sp((kx, front(kx, kz) - 0.008, kz), 0.012), 0.016)
-        # the groove between the lower lip and the chin, laid on the surface (rising a little
-        # toward the ends, under the lower lip's curve)
-        gz = mz - 0.056 - 0.008 * (ll - 1.0)
-        gw = 0.070 * mw
-        pts, rs = [], []
-        for i in range(7):
-            x = gw * (i / 3.0 - 1.0)
-            z = gz + 0.012 * (x / gw) ** 2
-            r = 0.0045 + 0.0035 * (1.0 - abs(i / 3.0 - 1.0))
-            pts.append((x, front(x, z) + 0.5 * r, z))       # half its radius deep
-            rs.append(r)
-        self.cut(S.Union([self.RC(pts[i], pts[i + 1], rs[i], rs[i + 1]) for i in range(6)]), 0.02)
-        if f.nasolabial > 0:
-            # the fold from the nose wing around the muzzle to beside the mouth corner, laid on the
-            # surface (a straight capsule only grazes the curved cheek and breaks into islands);
-            # deepest by the nose and fading out to nothing at its lower end
-            kf = 0.03
-            for sx in (-1, 1):
-                x0, x1, z0, z1 = 0.085 * nw, cx + 0.028, tip_z, mz - 0.025
-                pts, rs = [], []
-                for i in range(7):
-                    t = i / 6.0
-                    x = sx * (x0 + (x1 - x0) * t + 0.016 * math.sin(math.pi * t))
-                    z = z0 + (z1 - z0) * t
-                    r = 0.012 - 0.004 * t
-                    rs.append(r)
-                    pts.append((x, front(x, z) + r - _cut_depth(0.010 * f.nasolabial * (1.0 - t * t), kf), z))
-                self.cut(S.Union([self.RC(pts[i], pts[i + 1], rs[i], rs[i + 1]) for i in range(6)]), kf)
+            lower = [mouth_part(self.E((0, my - 0.019, mz - 0.019), (0.093 * mw, 0.028 * ll, 0.021 * ll)))]
+            for p in upper + lower:
+                self.add(p, 0.012)
+            # the lip colour: the lips' outline seen from the front (deep along y), so its border
+            # crosses the surface cleanly instead of following the soft lip-to-skin blend
+            self.lips = [mouth_part(self.E((sx * 0.032 * mw, my - 0.005, mz + 0.012), (0.056 * mw, 0.08, 0.0145 * lu)))
+                         for sx in (-1, 1)]
+            self.lips.append(mouth_part(self.E((0, my - 0.005, mz - 0.017), (0.082 * mw, 0.08, 0.020 * ll))))
+            self.lip_edge = 0.0
+            phil_y = front(0.0, mz + 0.055)
+            self.cut(self.E((0, phil_y + 0.004, mz + 0.055), (0.011, 0.008, 0.024)), 0.010)   # philtrum
+            slit = mouth_part(_slit(self.P(0, my - 0.02, mz), self.L(0.088 * mw), self.L(0.17), self.L(0.0040)))
+            cav = self.E((0, my - 0.20, mz - 0.012), (0.095 * mw, 0.14, 0.05))
+            self.cut(slit, 0.003)
+            self.cut(cav, 0.02)
+            self.mouth_cav = [slit, cav]
+            self.lm["jaw_pivot"] = self.P(0, -0.02, -0.12)
+            for sx in (-1, 1):   # the corners tuck in: a soft dent, not a hole
+                kx = sx * 0.100 * mw
+                kz = mz + cv * 2.0 * kx * kx
+                self.cut(self.Sp((kx, front(kx, kz) - 0.008, kz), 0.012), 0.016)
+            # the groove between the lower lip and the chin, laid on the surface (rising a little
+            # toward the ends, under the lower lip's curve)
+            gz = mz - 0.056 - 0.008 * (ll - 1.0)
+            gw = 0.070 * mw
+            pts, rs = [], []
+            for i in range(7):
+                x = gw * (i / 3.0 - 1.0)
+                z = gz + 0.012 * (x / gw) ** 2
+                r = 0.0045 + 0.0035 * (1.0 - abs(i / 3.0 - 1.0))
+                pts.append((x, front(x, z) + 0.5 * r, z))       # half its radius deep
+                rs.append(r)
+            if not bean:
+                self.cut(S.Union([self.RC(pts[i], pts[i + 1], rs[i], rs[i + 1]) for i in range(6)]), 0.02)
+            if f.nasolabial > 0 and not bean:
+                # the fold from the nose wing around the muzzle to beside the mouth corner, laid on the
+                # surface (a straight capsule only grazes the curved cheek and breaks into islands);
+                # deepest by the nose and fading out to nothing at its lower end
+                kf = 0.03
+                for sx in (-1, 1):
+                    x0, x1, z0, z1 = 0.085 * nw, cx + 0.028, tip_z, mz - 0.025
+                    pts, rs = [], []
+                    for i in range(7):
+                        t = i / 6.0
+                        x = sx * (x0 + (x1 - x0) * t + 0.016 * math.sin(math.pi * t))
+                        z = z0 + (z1 - z0) * t
+                        r = 0.012 - 0.004 * t
+                        rs.append(r)
+                        pts.append((x, front(x, z) + r - _cut_depth(0.010 * f.nasolabial * (1.0 - t * t), kf), z))
+                    self.cut(S.Union([self.RC(pts[i], pts[i + 1], rs[i], rs[i + 1]) for i in range(6)]), kf)
 
         # --- ears ----------------------------------------------------
         es, eo = f.ear, f.ear_out
@@ -313,7 +338,7 @@ class Head:
         self.lm["neck_top"] = self.P(0, -0.08, chin + 0.10)
 
         # --- age ------------------------------------------------------
-        if f.eye_bags > 0:
+        if f.eye_bags > 0 and not bean:
             # soft crescents under the lower lids, laid on the surface (a blob stands out as a knob
             # where the cheek turns back), fullest under the pupil and fading into the corners
             for sx in (-1, 1):
@@ -335,9 +360,24 @@ class Head:
         for side, sx in (("l", -1), ("r", 1)):
             lid = EyeLids(self, side)
             self.lids[side] = lid
+            if painted:        # (kept for the face rig; nothing to model)
+                continue
             self.cuts.append((lid.aperture(), self.L(0.004)))
             for n in lid.nodes():
                 self.adds.append((n, self.L(0.018)))
+
+    # ------------------------------------------------------------------
+    def _painted_mouth_landmarks(self):
+        """Landmarks for a painted mouth (nothing sculpted: the face is smooth there)."""
+        f = self.fp
+        mz, cx = f.mouth_z, 0.105 * f.mouth_w
+        my = self.front(0.0, mz)
+        self.lm["mouth"] = self.P(0, my, mz)
+        cz = mz + f.mouth_curve * 2.0 * cx * cx
+        for side, sx in (("l", -1), ("r", 1)):
+            self.lm["mouth_corner_" + side] = self.P(sx * cx, self.front(sx * cx, mz) - 0.004, cz)
+        self.lm["jaw_pivot"] = self.P(0, -0.02, -0.12)
+        self.lips, self.mouth_cav, self.lip_edge = [], [], 0.0
 
     # ------------------------------------------------------------------
     def wrinkle_field(self):
@@ -397,7 +437,7 @@ class _Pchip:
     """Monotone cubic through (xs, ys) (Fritsch-Carlson): no overshoot between the points, so a
     profile never wobbles.  Clamped outside the range.  __call__ returns values and slopes."""
 
-    def __init__(self, xs, ys):
+    def __init__(self, xs, ys, flat_ends=False):
         x = np.asarray(xs, np.float64)
         y = np.asarray(ys, np.float64)
         h = np.diff(x)
@@ -407,7 +447,10 @@ class _Pchip:
             if dlt[i - 1] * dlt[i] > 0:
                 w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
                 m[i] = (w1 + w2) / (w1 / dlt[i - 1] + w2 / dlt[i])
-        m[0], m[-1] = dlt[0] * 0.5, dlt[-1] * 0.5      # ease into the end points
+        if flat_ends:      # level at the ends, where the loft's rounded caps take over (no crease)
+            m[0], m[-1] = 0.0, 0.0
+        else:              # ease into the end points
+            m[0], m[-1] = dlt[0] * 0.5, dlt[-1] * 0.5
         self.x, self.y, self.m, self.h = x, y, m, h
 
     def __call__(self, t):
@@ -446,6 +489,28 @@ def face_profiles(f):
     )
 
 
+def bean_profiles(f):
+    """The face mass of an egg or bean head (style references): no cheekbones and no jaw, the
+    sides run down from the cranium and the big rounded cap under them makes the whole chin, an
+    egg for narrow jaws (the women, kids), a bean for wide ones (the men). The outlines are level
+    where they meet the cap, so there is no crease across the lower face."""
+    C = -f.eye_line
+    cw = f.cranium_w * 0.5
+    jr = min(max(f.jaw_w / max(f.face_w, 1e-3), 0.5), 1.0)      # 0.5 egg .. 1 bean
+    cs, cf = f.chin_size, f.chin_fwd
+    rc = 0.18 + 0.05 * jr
+    zc = C + rc
+    zm = 0.5 * (zc - 0.06)
+    return dict(
+        z0=C, rc=rc, z1=0.12, rt=0.11, z=[zc, zm, -0.06, 0.01], flat_ends=True,
+        a=[cw * (0.52 + 0.40 * jr) * cs, cw * (0.80 + 0.12 * jr), cw * 0.93, cw * 0.93],
+        yf=[0.335 + 0.03 * cf, 0.375, 0.395, 0.385],
+        yb=[-0.02, -0.12, -0.22, -0.26],
+        yw=[0.12, 0.08, 0.05, 0.03],
+        nf=[2.2, 2.3, 2.3, 2.3],
+    )
+
+
 class FaceLoft(S.Node):
     """The face mass: horizontal superellipse sections lofted along z, with rounded end caps
     (the chin underneath, inside the cranium on top).  Distance is the first-order estimate
@@ -458,7 +523,7 @@ class FaceLoft(S.Node):
         self.zlo, self.zhi = self.z0 + self.rc, self.z1 - self.rt
         assert abs(zs[0] - self.zlo) < 1e-9 and zs[-1] <= self.zhi + 1e-9
         zs = list(zs[:-1]) + [self.zhi]
-        self.cv = {k: _Pchip(zs, prof[k]) for k in ("a", "yf", "yb", "yw", "nf")}
+        self.cv = {k: _Pchip(zs, prof[k], prof.get("flat_ends", False)) for k in ("a", "yf", "yb", "yw", "nf")}
         a_max = max(prof["a"])
         self.lo = head.P(-a_max, min(prof["yb"]), self.z0) - 0.002
         self.hi = head.P(a_max, max(prof["yf"]), self.z1) + 0.002
@@ -503,7 +568,9 @@ class FaceLoft(S.Node):
         # (under the jaw it reads a third of the true distance, so anything offset from the skin,
         # a beard or a collar, bulges out there): step onto the surface twice along the gradient
         # and measure the way back.
-        m = (d > 0.002) & (d < 0.30)
+        # (from the surface out: switching at a small distance put a step inside the band the
+        # mesher reads, which showed as ripples along the voxel rows)
+        m = (d > 0.0) & (d < 0.30)
         if m.any():
             P = np.stack([np.broadcast_to(A, d.shape)[m] for A in (lx, ly, lz)], axis=1)
             Q = P.copy()

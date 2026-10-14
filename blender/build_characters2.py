@@ -27,6 +27,7 @@ import numpy as np  # noqa: E402
 
 from flashchars2 import cast as CAST  # noqa: E402
 from flashchars2 import character as CH  # noqa: E402
+from flashchars2 import facepaint as FP  # noqa: E402
 from flashchars2 import faceshapes as FS  # noqa: E402
 from flashchars2 import skeleton as SK  # noqa: E402
 from flashchars2 import util as U  # noqa: E402
@@ -41,6 +42,7 @@ def parse_args():
     ap.add_argument("--previews-dir", default=os.path.join(HERE, "previews", "v2"))
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--quality", type=float, default=1.0)
+    ap.add_argument("--face-style", default="", help="override every face's style (classic, bean, painted)")
     ap.add_argument("--no-anims", action="store_true")
     ap.add_argument("--no-validate", action="store_true")
     ap.add_argument("--no-export", action="store_true")
@@ -52,7 +54,7 @@ def parse_args():
 def export_character(built, out_dir, with_anims=True):
     arm = built.armature
     path = os.path.join(out_dir, built.spec.name + ".glb")
-    U.export_glb(arm, path, animations=with_anims, morph=True)
+    U.export_glb(arm, path, animations=with_anims, morph=True, extras=getattr(built, "painted", False))
     return path
 
 
@@ -123,7 +125,7 @@ def check_camera_hold(path, js, eye_y_up):
     return probs
 
 
-def validate(path, name, keys, anims, bones=True, eye_height=None):
+def validate(path, name, keys, anims, bones=True, eye_height=None, painted=False):
     js = U.glb_json(path)
     problems = []
     nodes = [n.get("name") for n in js.get("nodes", [])]
@@ -146,6 +148,13 @@ def validate(path, name, keys, anims, bones=True, eye_height=None):
                 has_col = False
     if not has_col:
         problems.append("a primitive has no COLOR_0")
+    if painted:
+        # the face the game draws: its shapes on the mesh node, face coordinates in two UV sets
+        faced = [n for n in js.get("nodes", []) if "face_paint" in (n.get("extras") or {})]
+        if not faced:
+            problems.append("no node carries face_paint extras")
+        elif not all("TEXCOORD_1" in p["attributes"] for p in js["meshes"][faced[0]["mesh"]]["primitives"]):
+            problems.append("the painted mesh has no face UVs")
     for k in keys:
         if k not in targets:
             problems.append("shape key %s missing" % k)
@@ -262,6 +271,7 @@ def render_pose_tiles(built, out_dir, prev_dir, samples, name):
                     o.rotation_mode = "XYZ"
                     o.rotation_euler.x = -2 * math.pi * fr / 30.0
         PV.upgrade_materials()
+        FP.paint_previews()
         shots.fullbody_scene(built, max(10, samples // 2), size=(320, 380), yaw=38.0, elev=14.0, lens=50.0)
         p = os.path.join(prev_dir, "char_tmp_tile_%s_%s.png" % (name, clip))
         PV.render(bpy.context.scene, p)
@@ -341,6 +351,7 @@ def lineup(names, out_dir, path, samples, spacing=0.95, anim="idle", frame=10, p
     sc.frame_set(frame)
     restore_materials(out_dir, names)
     PV.upgrade_materials()
+    FP.paint_previews()
     PV.setup_cycles(sc, samples=samples, size=(1600, 640))
     PV.world(sc, strength=0.55)
     PV.ground(size=80, colour=(0.50, 0.38, 0.30))
@@ -406,6 +417,8 @@ def main():
                 print("  validate dog: %s %s" % ("OK" if r["ok"] else "BAD", "; ".join(r["problems"])), flush=True)
                 continue
             spec = CAST.get(name)
+            if args.face_style:
+                spec.face.style = args.face_style
             built = CH.assemble(spec, quality=args.quality)
             anims = []
             if not args.no_anims:
@@ -421,7 +434,8 @@ def main():
                     shots.render_set(built, prev_dir, args.samples)
                 tiles += render_pose_tiles(built, out_dir, prev_dir, args.samples, name)
             if not args.no_validate:
-                r = validate(path, name, built.keys, anims, eye_height=float(built.head.lm["eye_r"][2]) if "aim_camera" in [a for a, _ in anims] else None)
+                r = validate(path, name, built.keys, anims, eye_height=float(built.head.lm["eye_r"][2]) if "aim_camera" in [a for a, _ in anims] else None,
+                             painted=getattr(built, "painted", False))
                 r["seconds"] = time.time() - t0
                 r["ground"] = getattr(built, "ground", [])
                 reports.append(r)

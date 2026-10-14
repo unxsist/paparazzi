@@ -514,7 +514,7 @@ def bisect(obj, co, no, geom_filter=None):
 # ---------------------------------------------------------------------------
 # export / glb
 # ---------------------------------------------------------------------------
-def export_glb(root, path, animations=True, morph=True):
+def export_glb(root, path, animations=True, morph=True, extras=False):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     objs = hierarchy(root)
     select_only(objs, active=root)
@@ -531,7 +531,7 @@ def export_glb(root, path, animations=True, morph=True):
         export_def_bones=False,
         export_leaf_bone=False,
         export_animations=animations,
-        export_extras=False,
+        export_extras=extras,       # characters: the painted face's shapes (facepaint.py)
         export_texcoords=True,
         export_normals=True,
         export_tangents=False,

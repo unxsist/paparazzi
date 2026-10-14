@@ -7,6 +7,7 @@ import bpy
 import numpy as np
 
 from . import faceshapes as FS
+from . import facepaint as FP
 from . import preview as PV
 from . import util as U
 
@@ -110,6 +111,7 @@ def render_set(built, prev_dir, samples, log=print):
     main = built.main
     os.makedirs(prev_dir, exist_ok=True)
     PV.upgrade_materials()
+    FP.paint_previews()
     out = {}
     FS.set_expression(main, "neutral")
     portrait_scene(built, samples)
@@ -120,11 +122,13 @@ def render_set(built, prev_dir, samples, log=print):
     tmp = []
     for ex in ("neutral", "smile", "shock", "anger", "sad", "talk"):
         FS.set_expression(main, ex)
+        FP.paint_previews(ex)
         portrait_scene(built, max(12, samples // 2), size=(320, 270), lens=135, yaw=14.0, frame_h=1.45)
         p = os.path.join(prev_dir, "char_tmp_%s_%s.png" % (name, ex))
         PV.render(bpy.context.scene, p)
         tmp.append(p)
     FS.set_expression(main, "neutral")
+    FP.paint_previews()
     sheet = os.path.join(prev_dir, "char_%s_expressions.png" % name)
     PV.compose(tmp, 3, sheet, labels=["neutral", "smile", "shock", "anger", "sad", "talk"], cell=(320, 270))
     for p in tmp:

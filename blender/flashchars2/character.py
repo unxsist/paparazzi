@@ -461,7 +461,26 @@ def _split_layers(obj, field_node, names):
         MO.contour_split(obj, f)
 
 
+def _skin_regions(obj, Hh, spec, mats):
+    """Hard-edged skin materials (spec.skin_regions) cut into the skin."""
+    for reg_fn, mat in getattr(spec, "skin_regions", []):
+        reg = reg_fn(Hh)
+        U.set_face_materials(obj, list(mats))
+        MO.contour_split(obj, lambda V, reg=reg: S.eval_points(reg, V))
+        C = U.face_centers(obj)
+        mats = np.array(U.face_material_names(obj), dtype=object)
+        inside = (S.eval_points(reg, C) < 0) & (mats == skin_mat(spec))
+        mats[inside] = mat
+    return mats
+
+
 def _classify_head(obj, Hh, spec, skin_node=None):
+    if getattr(Hh, "painted", False):
+        # painted face: nothing is cut into the skin, the game draws the eyes, brows and mouth
+        # (facepaint.py, face_paint.gdshaderinc)
+        mats = np.array([skin_mat(spec)] * len(obj.data.polygons), dtype=object)
+        U.set_face_materials(obj, list(_skin_regions(obj, Hh, spec, mats)))
+        return
     lips = S.Union(Hh.lips)
     lip_fn = lambda V: S.eval_points(lips, V) - Hh.lip_edge  # noqa: E731
     front_y = Hh.lm["mouth"][1] - Hh.L(0.035)
@@ -489,15 +508,7 @@ def _classify_head(obj, Hh, spec, skin_node=None):
     mats[dl < Hh.lip_edge] = lip_mat
     dc = S.eval_points(cav, C)
     mats[dc < Hh.L(0.002)] = "skin_mouth"
-    for reg_fn, mat in getattr(spec, "skin_regions", []):
-        reg = reg_fn(Hh)
-        names = list(mats)
-        U.set_face_materials(obj, names)
-        MO.contour_split(obj, lambda V, reg=reg: S.eval_points(reg, V))
-        C = U.face_centers(obj)
-        mats = np.array(U.face_material_names(obj), dtype=object)
-        inside = (S.eval_points(reg, C) < 0) & (mats == skin_mat(spec))
-        mats[inside] = mat
+    mats = _skin_regions(obj, Hh, spec, mats)
     if fp.brow_paint and skin_node is not None:
         # painted brows: the brow volumes' footprints on the skin, split along their outline on a
         # mesh refined along it (crisp, smooth edges like a drawn brow)
@@ -654,7 +665,8 @@ def face_parts(built, log=_log):
     out = []
     hero = spec.hero
     q = 1.0 if hero else 0.7
-    for side, bone in (("l", "LeftEye"), ("r", "RightEye")):
+    painted = getattr(Hh, "painted", False)      # painted eyes and mouth: nothing to model there
+    for side, bone in (("l", "LeftEye"), ("r", "RightEye")) if not painted else ():
         eb, co = HD.eyeball_mesh(spec.name + "_eye_" + side, Hh.lm["eye_" + side], Hh.lm["eye_rad"], fp.iris_size,
                                  "eye_iris_" + fp.iris, segs=26 if hero else 16, pupil=fp.pupil, limbal=fp.limbal)
         tag(eb, "eyeball")
@@ -663,7 +675,7 @@ def face_parts(built, log=_log):
             tag(co, "cornea")
             out.append((co, SKN.rigid(len(co.data.vertices), bone)))
     # brows (raised sheets; painted brows are skin, see _classify_head)
-    for side in ("l", "r") if not fp.brow_paint else ():
+    for side in ("l", "r") if not (fp.brow_paint or painted) else ():
         bn = HD.brow_nodes(Hh, side, built.skin_node, painted=False)
         o = MO.from_sdf(spec.name + "_brow_" + side, bn, bn.lo - 0.003, bn.hi + 0.003, 0.00045 / q,
                         int(260 * U.ps(spec, 0.6)))
@@ -671,7 +683,7 @@ def face_parts(built, log=_log):
         tag(o, "brow")
         out.append((o, SKN.rigid(len(o.data.vertices), "Head")))
     # lashes
-    for side in ("l", "r"):
+    for side in ("l", "r") if not painted else ():
         ln = HD.lash_nodes(Hh, side)
         o = MO.from_sdf(spec.name + "_lash_" + side, ln, ln.lo - 0.003, ln.hi + 0.003, 0.00035 / q,
                         int((220 if fp.lashes > 0 else 120) * U.ps(spec, 0.6)))
@@ -679,6 +691,8 @@ def face_parts(built, log=_log):
         tag(o, "lash")
         out.append((o, SKN.rigid(len(o.data.vertices), "Head")))
     # teeth and tongue
+    if painted:
+        return out
     for kind in ("up", "low"):
         tn = teeth_node(Hh, kind)
         o = MO.from_sdf(spec.name + "_teeth_" + kind, tn, tn.lo - 0.002, tn.hi + 0.002, 0.0006 / q, int(130 * U.ps(spec, 0.5)))
@@ -906,11 +920,18 @@ def assemble(spec, log=_log, quality=1.0):
         MO.apply_normals(o)
     built.main = main
     tags = get_tags(main)
-    # shape keys
+    built.painted = getattr(built.head, "painted", False)
+    if built.painted:
+        # the game draws the face: face coordinates in the UVs, the shapes on the object (glTF extras)
+        from . import facepaint as FP
+        FP.face_uvs(main, built.head)
+        main["face_paint"] = FP.params(spec.face)
+    # shape keys (a painted face animates in the shader: none)
     from . import faceshapes as FS
-    keys = FS.HERO_KEYS if spec.shape_keys == "all" else FS.CROWD_KEYS
-    log("  shape keys")
-    FS.add_shape_keys(main, built.head, tags, keys)
+    keys = [] if built.painted else FS.HERO_KEYS if spec.shape_keys == "all" else FS.CROWD_KEYS
+    if keys:
+        log("  shape keys")
+        FS.add_shape_keys(main, built.head, tags, keys)
     built.keys = keys
     # vertex colours
     from . import bake as BK
