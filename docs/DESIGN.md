@@ -280,5 +280,5 @@ meets lounge; brushed drums and brass escalate with heat.
   strings. Validated by the `flash` CLI.
 - **Assets** generated with Blender Python (`blender/`), exported as glTF, imported by Godot;
   hero assets polished by hand later.
-- **Platforms.** Windows and Linux on Steam; keyboard+mouse and controller from day one; Steam
+- **Platforms.** Windows, Linux and macOS on Steam; keyboard+mouse and controller from day one; Steam
   Deck as a goal; consoles maybe later.

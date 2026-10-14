@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-10-14 (2)
+
+After playing v0.1.5: Lou could not get back up a kerb, running froze in mid-air, the camera was static and everything
+felt slow and sluggish.
+- Kerbs and low steps: Lou walks, runs and rides straight up them (up to 35 cm) without losing
+  speed; the body eases up after the step instead of popping.
+- Animations loop: glTF has no loop flag, so every clip played once and froze on its last frame
+  (run looked like floating). Every clip now loops except wave, stumble and aim_camera.
+- Livelier movement: a jog by default (3.6 m/s), a walk on a light stick push, a sprint at 6 m/s;
+  quick starts, stops and turns; Lou leans into turns and into starts. The BMX is faster (12.5 m/s,
+  15.6 standing on the pedals), pulls harder off the line, brakes harder and banks into turns.
+- A camera that moves like GTA 1/2's: it looks ahead of where Lou is going, pulls back and tilts
+  up as he speeds up, swings round behind the bike through turns (not on foot, where walking is
+  camera-relative; never while orbiting by hand) and banks a touch in fast turns.
+- Performance: dynamic resolution (FSR upscaling, aiming for 60 fps; Retina screens start at
+  0.75) and High quality by default on macOS (SDFGI is slow on Apple GPUs; `--quality ultra`
+  brings it back). F3 shows fps, GPU time and the render scale.
+- Harness: `--walk x,y`, `--sprint`, `--trace` and `--quit` test movement headless.
+
 ## 2026-10-14
 
 - A first step toward simple toon heads with painted-looking features:
