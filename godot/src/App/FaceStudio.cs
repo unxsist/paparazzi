@@ -71,7 +71,7 @@ public partial class FaceStudio : Node3D
         foreach (var (_, face) in _cast)
         {
             if (face is null) continue;
-            face.Set(expr == "talk" ? "smile" : expr, talking: expr == "talk");
+            face.Set(expr == "talk" ? "neutral" : expr, talking: expr == "talk");
             face.Target = phase > 0.5 ? _camera.GlobalPosition : null;
             face.Update((float)delta);
         }

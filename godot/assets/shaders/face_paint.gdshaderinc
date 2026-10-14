@@ -125,10 +125,12 @@ void fp_draw_brow(vec2 p, float sx, float raise, inout vec4 acc, inout float rou
 void fp_draw_mouth(vec2 p, inout vec4 acc, inout float rough) {
 	float open = fd_mouth.x, smile = fd_mouth.y, round_ = fd_mouth.z;
 	float sm = max(smile, 0.0);
-	float W = fp_mouth.y * (1.0 + 0.12 * sm - 0.40 * round_);
+	float W = fp_mouth.y * (1.0 + 0.18 * sm - 0.40 * round_);
 	float w = clamp(p.x / W, -1.0, 1.0);
 	float cw = sqrt(max(1.0 - w * w, 0.0));
-	float zc = fp_mouth.x + (fp_mouth.z * (1.0 - 0.8 * round_) + 0.075 * smile) * w * w + fd_mouth.w * 0.011 * (w * w + w);
+	// a smile is a wide U, a frown a clear downturn (the resting lift gives way to it)
+	float lift = fp_mouth.z * (1.0 - 0.8 * round_) * (1.0 - max(-smile, 0.0)) + smile * (smile > 0.0 ? 0.05 : 0.065);
+	float zc = fp_mouth.x + lift * w * w + fd_mouth.w * 0.011 * (w * w + w);
 	float h = 0.12 * open;
 	float ht = h * mix(0.35 - 0.25 * sm, 0.55, round_), hb = h * mix(0.65 + 0.25 * sm, 0.55, round_);
 	float zt = zc + ht * cw, zb = zc - hb * cw;   // an open smile is a D: flat on top
@@ -146,7 +148,7 @@ void fp_draw_mouth(vec2 p, inout vec4 acc, inout float rough) {
 	float crease = smoothstep(0.35, 0.85, sm);
 	if (crease > 0.0) {
 		for (float sx = -1.0; sx < 2.0; sx += 2.0) {
-			float wz = fp_mouth.x + fp_mouth.z + 0.075 * smile + fd_mouth.w * 0.011 * (1.0 + sx);
+			float wz = fp_mouth.x + lift + fd_mouth.w * 0.011 * (1.0 + sx);
 			vec2 q = p - vec2(sx * (W - 0.008), wz + 0.006);
 			d_crease = min(d_crease, max(abs(length(q) - 0.014) - 0.0026 * crease, 0.55 * 0.014 - q.x * sx));
 		}

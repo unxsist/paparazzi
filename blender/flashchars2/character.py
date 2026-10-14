@@ -622,9 +622,24 @@ def skin_main(built, obj, iters=3):
     W = SKN.compute(P, all_parts(built), chains_all(built), tau=0.010 * L.H,
                     exclusive_groups=exclusive_groups())
     W = SKN.smooth(W, U.edges(obj), iters=iters)
-    W = SKN.limit(W)
+    W = SKN.limit(rigid_head(built, P, SKN.limit(W)))
     SKN.write_groups(obj, W)
     return W
+
+
+def rigid_head(built, P, W):
+    """Everything above the jaw line moves with the Head bone alone; the blend into the neck is
+    under the jaw. (The neck's weights reached up to the mouth, so when the head turned or nodded
+    the mouth stayed behind with the neck and sheared sideways under the eyes: a lopsided face.)"""
+    Hh = built.head
+    q = (np.asarray(P, np.float64) - Hh.o) / Hh.hh
+    jy, jz = Hh.lm["jaw_line"]            # side view, from under the ear to under the chin
+    zc = np.interp(q[:, 1], jy, jz)
+    near = (np.abs(q[:, 0]) < 0.75) & (q[:, 2] > -1.6)
+    h = U.smoothstep(zc - 0.10, zc - 0.02, q[:, 2]) * near
+    head = np.zeros_like(W)
+    head[:, SKN.BONE_INDEX["Head"]] = 1.0
+    return W * (1.0 - h)[:, None] + head * h[:, None]
 
 
 def bind(obj, arm):
@@ -807,7 +822,7 @@ def hair_weights(built, obj):
     mid = (1 - t) * U.smoothstep(z_low - 0.08 * L.H, z_low, P[:, 2])
     W[:, SKN.BONE_INDEX["Neck"]] += mid * 0.5
     W[:, SKN.BONE_INDEX["UpperChest"]] += (1 - t) - mid * 0.5
-    return SKN.limit(W)
+    return SKN.limit(rigid_head(built, P, W))
 
 
 def delete_hidden(obj, nodes, margin=0.0015):

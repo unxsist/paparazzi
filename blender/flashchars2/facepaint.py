@@ -29,9 +29,9 @@ EXPRESSIONS = {
     "shock": {"wide": 1.0, "open": 0.85, "round": 0.85, "smile": -0.2, "raise_l": 0.9, "raise_r": 0.9},
     "anger": {"angry": 1.0, "smile": -0.7, "open": 0.22},
     "sad": {"sad": 1.0, "smile": -0.85, "blink_l": 0.15, "blink_r": 0.15, "gaze_y": -0.12},
-    "talk": {"open": 0.45, "smile": 0.3, "round": 0.2, "raise_l": 0.2, "raise_r": 0.2},
+    "talk": {"open": 0.4, "smile": 0.1, "round": 0.2, "raise_l": 0.15, "raise_r": 0.15},
     "blink": {"blink_l": 1.0, "blink_r": 1.0},
-    "smug": {"smile": 0.4, "asym": 1.0, "blink_l": 0.35, "blink_r": 0.35, "raise_r": 0.6, "gaze_x": 0.25},
+    "smug": {"smile": 0.5, "asym": 0.35, "blink_l": 0.3, "blink_r": 0.3, "raise_l": 0.15, "raise_r": 0.35, "gaze_x": 0.2},
     "kiss": {"round": 1.0, "open": 0.3, "blink_l": 1.0, "blink_r": 1.0},
 }
 
@@ -200,10 +200,11 @@ def _mouth(X, Z, P, st, cv):
     op, smile, rnd = st["open"], st["smile"], st["round"]
     mz, hw, lift, lw = P["fp_mouth"]
     sm = max(smile, 0.0)
-    W = hw * (1 + 0.12 * sm - 0.40 * rnd)
+    W = hw * (1 + 0.18 * sm - 0.40 * rnd)
     w = np.clip(X / W, -1, 1)
     cw = np.sqrt(np.maximum(1 - w * w, 0.0))
-    zc = mz + (lift * (1 - 0.8 * rnd) + 0.075 * smile) * w * w + st["asym"] * 0.011 * (w * w + w)
+    lift = lift * (1 - 0.8 * rnd) * (1 - max(-smile, 0.0)) + smile * (0.05 if smile > 0 else 0.065)
+    zc = mz + lift * w * w + st["asym"] * 0.011 * (w * w + w)
     h = 0.12 * op
     ht, hb = h * _mix(0.35 - 0.25 * sm, 0.55, rnd), h * _mix(0.65 + 0.25 * sm, 0.55, rnd)
     zt, zb = zc + ht * cw, zc - hb * cw
@@ -219,7 +220,7 @@ def _mouth(X, Z, P, st, cv):
     crease = float(_smooth(0.35, 0.85, sm))
     if crease > 0:
         for sx in (-1.0, 1.0):
-            wz = mz + lift + 0.075 * smile + st["asym"] * 0.011 * (1 + sx)
+            wz = mz + lift + st["asym"] * 0.011 * (1 + sx)
             qx, qz = X - sx * (W - 0.008), Z - (wz + 0.006)
             d_crease = np.minimum(d_crease, np.maximum(np.abs(np.hypot(qx, qz) - 0.014) - 0.0026 * crease, 0.55 * 0.014 - qx * sx))
     cv.over([0.141, 0.025, 0.027], _cov(np.minimum(np.minimum(d_line, d_open), d_crease)), 0.45)
