@@ -9,7 +9,7 @@ from . import wear as WR
 
 def lou():
     bp = BodyParams(H=1.55, head_ratio=0.205, sh=0.748, chest_z=0.668, waist_z=0.568)
-    fp = FaceParams(iris="brown", brow_colour="hair_brown", mouth_curve=0.16, iris_size=0.54)
+    fp = FaceParams(iris="brown", brow_colour="hair_brown", mouth_curve=0.16, iris_size=0.54, blush=0.35)
     return CharSpec(
         name="lou", body=bp, face=fp, skin="light",
         outfit=[OF.TShirt(mat="cloth_red", rib="cloth_red", logo=None, loose=1.0),
@@ -36,7 +36,7 @@ def celeb_aria():
                     lid_tilt=9.0, brow_ridge=0.2, nose_size=0.64, nose_up=0.9, nose_w=0.9, mouth_w=0.80, mouth_z=-0.228,
                     lip_up=1.10, lip_low=1.22, lip_fwd=0.08, mouth_curve=0.20, ear=0.80, female=True, lashes=1.0,
                     iris="blue", iris_size=0.55, brow_thick=0.45, brow_arch=0.95, brow_len=0.95, brow_tilt=-0.2,
-                    brow_colour="hair_honey", lipstick="pink", nasolabial=0.0)
+                    brow_colour="hair_honey", lipstick="pink", nasolabial=0.0, blush=0.45)
     return CharSpec(
         name="celeb_aria", body=bp, face=fp, skin="fair",
         outfit=[OF.Dress(mat="cloth_pink", hem=0.075, flare=1.18, belt="leather_pink", buckle="gold")],
@@ -66,7 +66,7 @@ def bodyguard():
     fp = FaceParams(eye_line=0.42, cranium_w=0.80, face_w=0.72, jaw_w=0.64, jaw_square=0.8, jaw_drop=0.5, chin_w=0.26,
                     chin_size=1.15, cheek=0.9, cheekbone=0.6, eye_r=0.080, eye_x=0.170, lid_up=16.0, lid_low=-26.0,
                     lid_tilt=0.0, brow_ridge=1.5, brow_fwd=0.6, nose_size=1.05, nose_w=1.25, nose_bridge=1.3,
-                    mouth_w=1.04, lip_up=0.90, lip_low=1.05, mouth_curve=-0.02, ear=0.95, nasolabial=0.5,
+                    mouth_w=1.04, lip_up=0.90, lip_low=1.05, mouth_curve=-0.02, ear=0.95, nasolabial=0.2, blush=0.1,
                     iris="darkbrown", iris_size=0.50, brow_thick=1.4, brow_arch=0.12, brow_tilt=-0.4, brow_colour="hair_black")
     return CharSpec(
         name="bodyguard", body=bp, face=fp, skin="brown",
@@ -98,7 +98,7 @@ def celeb_dirk():
                     chin_size=1.15, chin_fwd=0.35, chin_cleft=1.0, cheek=0.60, cheekbone=0.95, eye_r=0.080, eye_x=0.166,
                     lid_up=15.0, lid_low=-22.0, lid_tilt=-2.0, brow_ridge=1.3, brow_fwd=0.35, nose_size=1.0, nose_w=0.95,
                     nose_bridge=1.35, nose_hook=0.15, nose_up=-0.2, mouth_w=1.08, lip_up=0.85, lip_low=1.0,
-                    mouth_curve=0.07, ear=0.95, nasolabial=0.6, eye_bags=0.4, wrinkles=0.7, iris="blue", iris_size=0.48,
+                    mouth_curve=0.07, ear=0.95, nasolabial=0.3, eye_bags=0.4, wrinkles=0.3, blush=0.15, iris="blue", iris_size=0.48,
                     brow_thick=1.0, brow_arch=0.25, brow_tilt=-0.25, brow_colour="hair_pepper")
     return CharSpec(
         name="celeb_dirk", body=bp, face=fp, skin="tan",
@@ -174,7 +174,7 @@ def rival_vic():
                     lid_up=16.0, lid_low=-23.0, lid_corner=60.0, lid_tilt=-7.0, lid_t=0.014, brow_ridge=1.15, brow_fwd=0.15,
                     nose_size=1.24, nose_len=1.12, nose_w=1.15, nose_hook=0.2, nose_bridge=1.25, nose_up=0.0,
                     mouth_w=1.08, mouth_z=-0.235, lip_up=0.80, lip_low=0.98, mouth_curve=-0.07, ear=1.15, ear_out=1.2,
-                    nasolabial=0.85, eye_bags=1.0, wrinkles=1.3, iris="hazel", iris_size=0.50, brow_thick=1.2,
+                    nasolabial=0.5, eye_bags=1.0, wrinkles=0.7, blush=0.2, iris="hazel", iris_size=0.50, brow_thick=1.2,
                     brow_arch=0.18, brow_tilt=-0.15, brow_len=1.0, brow_z=0.006, brow_colour="hair_pepper")
     return CharSpec(
         name="rival_vic", body=bp, face=fp, skin="olive",

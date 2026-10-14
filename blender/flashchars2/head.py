@@ -66,7 +66,7 @@ class FaceParams:
     ear: float = 0.85
     ear_out: float = 1.0
     neck_r: float = 0.17
-    nasolabial: float = 0.15
+    nasolabial: float = 0.0
     eye_bags: float = 0.0
     wrinkles: float = 0.0
     female: bool = False
@@ -83,7 +83,9 @@ class FaceParams:
     brow_gap: float = 1.0
     brow_z: float = 0.0          # extra brow height (hh); negative sits the brows lower over the eyes
     brow_colour: str = "hair_brown"
-    brow_paint: bool = False     # brows painted onto the skin (flush) instead of thin raised sheets
+    brow_paint: bool = True      # brows painted onto the skin (flush, crisp) instead of thin raised sheets
+    blush: float = 0.30          # painted rosy cheeks (a warm tint in the skin's vertex colours)
+    liner: float = 1.0           # weight of the dark upper lash line
     skin: str = "light"
     lipstick: str = ""
 
@@ -858,7 +860,8 @@ def lash_nodes(head, side):
         up = lid.R @ np.array([0.0, 0.25, 1.0])
         tipdir = nn * 0.55 + up * 0.75
         tipdir /= np.linalg.norm(tipdir)
-        out.append((S.FlatCone(a, b, head.L(0.006 + 0.004 * flare), head.L(0.006 + 0.004 * flare), up, 0.35), head.L(0.003)))
+        w = head.L((0.006 + 0.004 * flare) * (0.8 + 0.6 * f.liner) * (0.85 + 0.3 * u))    # a bold line, fuller outward
+        out.append((S.FlatCone(a, b, w, w, up, 0.35), head.L(0.003)))
         if flare > 0 and u >= f.lash_from:
             m = (a + b) * 0.5
             out.append((S.FlatCone(m, m + tipdir * L0, head.L(0.006 + 0.003 * flare), head.L(0.0015), nn, 0.30), head.L(0.006)))

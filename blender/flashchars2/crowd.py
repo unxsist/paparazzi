@@ -57,11 +57,12 @@ def face(seed, female=False, age="adult", skin_iris=None, **kw):
              iris=["brown", "hazel", "blue", "green", "grey", "darkbrown"][int(rng.integers(0, 6))], iris_size=0.50)
     if female:
         p.update(jaw_w=j(0.34, 0.44), chin_w=0.14, lashes=j(0.5, 0.9), female=True, brow_thick=j(0.45, 0.7),
-                 brow_arch=j(0.5, 0.9), lip_up=j(1.0, 1.2), lip_low=j(1.1, 1.3), nose_size=j(0.62, 0.85), nasolabial=0.0)
+                 brow_arch=j(0.5, 0.9), lip_up=j(1.0, 1.2), lip_low=j(1.1, 1.3), nose_size=j(0.62, 0.85), nasolabial=0.0,
+                 blush=j(0.35, 0.5))
     if age == "old":
-        p.update(wrinkles=0.8, eye_bags=0.7, nasolabial=0.8, lid_up=19.0)
+        p.update(wrinkles=0.5, eye_bags=0.7, nasolabial=0.4, lid_up=19.0)
     elif age == "middle":
-        p.update(wrinkles=0.35, eye_bags=0.3, nasolabial=0.5)
+        p.update(wrinkles=0.2, eye_bags=0.3, nasolabial=0.2)
     p.update(kw)
     return FaceParams(**p)
 

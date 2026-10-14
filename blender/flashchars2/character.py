@@ -54,7 +54,7 @@ def prepare(spec, log=_log, quality=1.0):
     """Layout, head, hands and the skin / garment fields (no meshes yet)."""
     t0 = time.time()
     bp, fp = spec.body, spec.face
-    fp.hh = bp.H * bp.head_ratio
+    fp.hh = bp.H * bp.head_ratio * bp.head_scale
     fp.skin = spec.skin
     L = B.Layout(bp, fp.eye_line)
     Hh = HD.Head(fp, L.head_origin)
@@ -479,7 +479,7 @@ def _classify_head(obj, Hh, spec, skin_node=None):
     if skin_node is not None:
         # (a narrow band: the slit walls themselves sit at -0.002 and need no refining)
         MO.refine_near(obj, visible(cav_fn), band=Hh.L(0.0012), max_len=Hh.L(0.005 if spec.hero else 0.009),
-                       surface=skin_node, iters=2 if spec.hero else 1)
+                       surface=skin_node, iters=2 if spec.hero else 1, slack=0.0)
     MO.contour_split(obj, cav_fn)
     C = U.face_centers(obj)
     fp = spec.face
@@ -499,13 +499,20 @@ def _classify_head(obj, Hh, spec, skin_node=None):
         inside = (S.eval_points(reg, C) < 0) & (mats == skin_mat(spec))
         mats[inside] = mat
     if fp.brow_paint and skin_node is not None:
-        # painted brows: the brow volumes' footprints on the skin, split along their outline
+        # painted brows: the brow volumes' footprints on the skin, split along their outline on a
+        # mesh refined along it (crisp, smooth edges like a drawn brow)
         brows = S.Union([HD.brow_nodes(Hh, side, skin_node, painted=True) for side in ("l", "r")])
+        brow_fn = lambda V: S.eval_points(brows, V)  # noqa: E731
         U.set_face_materials(obj, list(mats))
-        MO.contour_split(obj, lambda V: S.eval_points(brows, V))
+        MO.refine_near(obj, brow_fn, band=Hh.L(0.003), max_len=Hh.L(0.009 if spec.hero else 0.014),
+                       surface=skin_node, iters=2)
+        MO.contour_split(obj, brow_fn)
         C = U.face_centers(obj)
         mats = np.array(U.face_material_names(obj), dtype=object)
-        mats[(S.eval_points(brows, C) < 0) & (mats == skin_mat(spec))] = fp.brow_colour
+        brow_mat = fp.brow_colour.replace("hair_", "hair_brow_", 1)
+        if brow_mat[5:] not in U.HAIR_COLOURS:
+            brow_mat = fp.brow_colour
+        mats[(S.eval_points(brows, C) < 0) & (mats == skin_mat(spec))] = brow_mat
     U.set_face_materials(obj, list(mats))
 
 
@@ -926,13 +933,21 @@ def assemble(spec, log=_log, quality=1.0):
     return built
 
 
+def blush_region(Hh):
+    """The painted cheeks: soft ovals on the cheek apples, under the outer half of the eyes."""
+    return S.Union([S.Ellipsoid(Hh.P(sx * 0.19, 0.36, -0.12), [Hh.L(0.065), Hh.L(0.10), Hh.L(0.042)]) for sx in (-1, 1)])
+
+
 def skin_tints(built, V, on_skin, grime):
     """Soft tints in the vertex colours of the skin (ASSET_SPEC.md): B is the amount, A picks
     the colour (1 a cool five o'clock shadow, 0 a warm blush). The shader multiplies the skin by
     it, so stubble and blush fade into the skin instead of ending at a material edge."""
     alpha = np.ones(len(V), np.float32)
     best = np.zeros(len(V), np.float32)
-    for fn, amount, soft, kind in getattr(built.spec, "tints", []):
+    tints = list(getattr(built.spec, "tints", []))
+    if built.spec.face.blush > 0 and not any(t[3] == "blush" for t in tints):
+        tints.append((blush_region, built.spec.face.blush, 0.05, "blush"))
+    for fn, amount, soft, kind in tints:
         d = S.eval_points(fn(built.head), V)
         w = (amount * U.smoothstep(soft * built.head.hh, -soft * built.head.hh, d)).astype(np.float32)
         w = np.where(on_skin, w, 0.0)
@@ -947,7 +962,7 @@ def lite(spec):
     """Layout, head and hands without meshing (for animation work on a
     cached .blend)."""
     bp, fp = spec.body, spec.face
-    fp.hh = bp.H * bp.head_ratio
+    fp.hh = bp.H * bp.head_ratio * bp.head_scale
     fp.skin = spec.skin
     L = B.Layout(bp, fp.eye_line)
     Hh = HD.Head(fp, L.head_origin)

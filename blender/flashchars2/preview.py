@@ -256,8 +256,8 @@ def upgrade_materials():
             b.inputs["Sheen Roughness"].default_value = 0.45
             b.inputs["Sheen Tint"].default_value = (1, 1, 1, 1)
         elif surf == "leather":
-            b.inputs["Coat Weight"].default_value = 0.35
-            b.inputs["Coat Roughness"].default_value = 0.25
+            b.inputs["Coat Weight"].default_value = 0.12      # a soft sheen, not lacquer
+            b.inputs["Coat Roughness"].default_value = 0.4
         elif name.startswith("plastic_lens") or name == "plastic_teeth":
             b.inputs["Coat Weight"].default_value = 1.0
             b.inputs["Coat Roughness"].default_value = 0.02

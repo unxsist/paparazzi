@@ -16,7 +16,8 @@ from . import sdf as S
 @dataclass
 class BodyParams:
     H: float = 1.55
-    head_ratio: float = 0.19      # head height / H
+    head_ratio: float = 0.19      # head height / H, as the body's proportions were designed
+    head_scale: float = 1.15      # toon heads: the head grows by this, the body under the chin shortens to keep H
     sh: float = 0.765             # shoulder joint height / H
     leg: float = 0.415            # crotch height / H
     knee: float = 0.240
@@ -100,13 +101,17 @@ class Layout:
     def __init__(self, bp, face_eye_line=0.40):
         self.bp = bp
         H = self.H = bp.H
-        self.hh = bp.head_ratio * H
+        self.hh = bp.head_ratio * bp.head_scale * H
+        # the landmarks were designed for the unscaled head: the neck keeps its length and everything
+        # from the shoulders down shortens into what is left (a shorter neck leaves no bare-skin seam)
+        neck = (1.0 - bp.head_ratio) - bp.sh
+        kb = (1.0 - bp.head_ratio * bp.head_scale - neck) / bp.sh
         self.parts = []
         self.j = {}            # named points
         self.chains = {}       # label -> (bones, joints, blend widths)
         lift = bp.heel * 0.92  # high heels lift the whole body
         self.lift = lift
-        z = lambda f: f * H + lift  # noqa: E731
+        z = lambda f: f * kb * H + lift  # noqa: E731
         self.z_top = H + lift
         self.z_chin = self.z_top - self.hh
         self.z_sh = z(bp.sh)

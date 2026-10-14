@@ -30,6 +30,10 @@ HAIR_COLOURS = {
     "silver": "CFCCC8", "steel": "8F8B87", "red": "A24A28", "auburn": "7A3420", "white": "E9E6E0",
     "lash": "1A1514", "stubble": "4A3A30",
     "pepper": "5A534E",          # grizzled dark grey (Vic's greying brows)
+    # painted brows: a shade darker than the hair, so they read boldly on the skin
+    "brow_brown": "45291A", "brow_honey": "8C6131", "brow_blonde": "9E7638", "brow_black": "17130F",
+    "brow_pepper": "433E3A", "brow_chestnut": "4E2C18", "brow_darkbrown": "2A1A10", "brow_red": "6E2E18",
+    "brow_auburn": "552414", "brow_grey": "77716B", "brow_steel": "5E5A56", "brow_platinum": "B0915C",
 }
 IRIS_COLOURS = {
     "brown": "9C6A38", "hazel": "8A6A34", "blue": "4E8FD0", "green": "5E9A55",
@@ -114,7 +118,7 @@ MATERIALS = {
     "leather_brown": ("6E4128", 0.48, 0.0),
     "leather_tan": ("A0693D", 0.50, 0.0),
     "leather_black": ("232022", 0.40, 0.0),
-    "leather_jacket_brown": ("5A3321", 0.42, 0.0),
+    "leather_jacket_brown": ("5A3321", 0.62, 0.0),
     "leather_pink": ("EE6FAE", 0.35, 0.0),
     "leather_red": ("A82A2A", 0.40, 0.0),
     "leather_white": ("ECE8E0", 0.45, 0.0),
@@ -204,8 +208,8 @@ def material_spec(name):
             return (_mix_hex(SKIN_TONES[parts[2]], "E87A82", 0.22), 0.5, 0.0)
         if len(parts) == 2 and parts[1] in SKIN_TONES:
             return (SKIN_TONES[parts[1]], 0.50, 0.0)
-    if parts[0] == "hair" and len(parts) == 2 and parts[1] in HAIR_COLOURS:
-        return (HAIR_COLOURS[parts[1]], 0.45, 0.0)
+    if parts[0] == "hair" and name[5:] in HAIR_COLOURS:
+        return (HAIR_COLOURS[name[5:]], 0.45 if len(parts) == 2 else 0.6, 0.0)
     if parts[0] == "eye" and len(parts) == 3 and parts[1] == "iris" and parts[2] in IRIS_COLOURS:
         return (IRIS_COLOURS[parts[2]], 0.12, 0.0)
     if parts[0] == "eye" and len(parts) == 3 and parts[1] == "irisin" and parts[2] in IRIS_INNER:

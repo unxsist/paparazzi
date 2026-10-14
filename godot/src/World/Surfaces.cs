@@ -58,7 +58,7 @@ public static class Surfaces
         ["wood"] = new(Wear: 0.3f, Grime: 0.35f, Roughness: 0.75f),
         ["fabric"] = new(Wear: 0.1f, Grime: 0.2f, Roughness: 0.9f, DoubleSided: true),
         ["cloth"] = new(Wear: 0.1f, Grime: 0.12f, Roughness: 0.85f, Rim: 0.06f),
-        ["leather"] = new(Wear: 0.35f, Grime: 0.15f, Roughness: 0.5f, Rim: 0.1f),
+        ["leather"] = new(Wear: 0.35f, Grime: 0.15f, Roughness: 0.68f, Specular: 0.4f, Rim: 0.1f),   // a soft sheen, not lacquer
         ["foliage"] = new(Wear: 0, Grime: 0.1f, Roughness: 0.5f, Specular: 0.45f, DoubleSided: true, Sss: 0.3f, AoAlbedo: 0.5f),
         ["bark"] = new(Wear: 0.2f, Grime: 0.3f, Roughness: 0.85f),
         ["soil"] = new(Wear: 0, Grime: 0.2f, Roughness: 0.95f),
