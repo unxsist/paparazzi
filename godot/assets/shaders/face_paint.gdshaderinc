@@ -51,7 +51,7 @@ vec2 fp_lids(float s, float bt, float bb, float blink) {
 		- fd_mood.z * bt * (0.62 * (0.5 - 0.5 * s) + 0.12)   // angry: drawn down toward the nose
 		- fd_mood.w * bt * (0.50 * (0.5 + 0.5 * s) + 0.10);  // sad: the outer half droops
 	float shut = -0.32 * bb * c;                             // closed: a soft arc bowed down
-	float arc = 0.30 * bt * c;                               // happy: squeezed to an arc bowed up
+	float arc = 0.42 * bt * c;                               // happy: squeezed to an arc bowed up
 	float lo = -bb * c;
 	up = mix(mix(up, shut, blink), arc, fd_mood.x);
 	lo = mix(mix(lo, shut, blink), arc, fd_mood.x);
@@ -128,7 +128,7 @@ void fp_draw_mouth(vec2 p, inout vec4 acc, inout float rough) {
 	float W = fp_mouth.y * (1.0 + 0.12 * sm - 0.40 * round_);
 	float w = clamp(p.x / W, -1.0, 1.0);
 	float cw = sqrt(max(1.0 - w * w, 0.0));
-	float zc = fp_mouth.x + (fp_mouth.z + 0.075 * smile) * w * w + fd_mouth.w * 0.011 * (w * w + w);
+	float zc = fp_mouth.x + (fp_mouth.z * (1.0 - 0.8 * round_) + 0.075 * smile) * w * w + fd_mouth.w * 0.011 * (w * w + w);
 	float h = 0.12 * open;
 	float ht = h * mix(0.35 - 0.25 * sm, 0.55, round_), hb = h * mix(0.65 + 0.25 * sm, 0.55, round_);
 	float zt = zc + ht * cw, zb = zc - hb * cw;   // an open smile is a D: flat on top
@@ -141,7 +141,17 @@ void fp_draw_mouth(vec2 p, inout vec4 acc, inout float rough) {
 		float lo = fp_ellipse(vec2(p.x, p.y - zb + 0.003), 0.822 * W, 0.004, 0.018 * fp_lips.z);
 		fp_over(acc, rough, fp_lip_col.rgb, fp_cov(min(up, lo)), 0.3);
 	}
-	fp_over(acc, rough, vec3(0.141, 0.025, 0.027), fp_cov(min(d_line, d_open)), 0.45);
+	// a big smile gets little brackets round its corners
+	float d_crease = 1.0;
+	float crease = smoothstep(0.35, 0.85, sm);
+	if (crease > 0.0) {
+		for (float sx = -1.0; sx < 2.0; sx += 2.0) {
+			float wz = fp_mouth.x + fp_mouth.z + 0.075 * smile + fd_mouth.w * 0.011 * (1.0 + sx);
+			vec2 q = p - vec2(sx * (W - 0.008), wz + 0.006);
+			d_crease = min(d_crease, max(abs(length(q) - 0.014) - 0.0026 * crease, 0.55 * 0.014 - q.x * sx));
+		}
+	}
+	fp_over(acc, rough, vec3(0.141, 0.025, 0.027), fp_cov(min(min(d_line, d_open), d_crease)), 0.45);
 	// inside an open mouth (inset, so the line colour outlines it): dark, upper teeth, the tongue
 	float inner = fp_cov(d_open + 0.0025) * smoothstep(0.03, 0.12, open);
 	fp_over(acc, rough, vec3(0.06, 0.012, 0.016), inner, 0.5);

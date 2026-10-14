@@ -36,7 +36,7 @@ public sealed class Face
         ["shock"] = new() { [C.Wide] = 1f, [C.Open] = 0.85f, [C.Round] = 0.85f, [C.Smile] = -0.2f, [C.RaiseL] = 0.9f, [C.RaiseR] = 0.9f },
         ["anger"] = new() { [C.Angry] = 1f, [C.Smile] = -0.7f, [C.Open] = 0.22f },
         ["sad"] = new() { [C.Sad] = 1f, [C.Smile] = -0.85f, [C.BlinkL] = 0.15f, [C.BlinkR] = 0.15f, [C.GazeY] = -0.12f },
-        ["kiss"] = new() { [C.Round] = 1f, [C.Open] = 0.12f, [C.BlinkL] = 1f, [C.BlinkR] = 1f, [C.Smile] = 0.2f },
+        ["kiss"] = new() { [C.Round] = 1f, [C.Open] = 0.3f, [C.BlinkL] = 1f, [C.BlinkR] = 1f },
         ["smug"] = new() { [C.Smile] = 0.4f, [C.Asym] = 1f, [C.BlinkL] = 0.35f, [C.BlinkR] = 0.35f, [C.RaiseR] = 0.6f },
     };
 

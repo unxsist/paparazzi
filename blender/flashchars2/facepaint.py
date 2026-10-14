@@ -32,7 +32,7 @@ EXPRESSIONS = {
     "talk": {"open": 0.45, "smile": 0.3, "round": 0.2, "raise_l": 0.2, "raise_r": 0.2},
     "blink": {"blink_l": 1.0, "blink_r": 1.0},
     "smug": {"smile": 0.4, "asym": 1.0, "blink_l": 0.35, "blink_r": 0.35, "raise_r": 0.6, "gaze_x": 0.25},
-    "kiss": {"round": 1.0, "open": 0.12, "blink_l": 1.0, "blink_r": 1.0, "smile": 0.2},
+    "kiss": {"round": 1.0, "open": 0.3, "blink_l": 1.0, "blink_r": 1.0},
 }
 
 
@@ -129,7 +129,7 @@ def _lids(s, bt, bb, blink, st):
     up = (bt * c - st["angry"] * bt * (0.62 * (0.5 - 0.5 * s) + 0.12)
           - st["sad"] * bt * (0.50 * (0.5 + 0.5 * s) + 0.10))
     shut = -0.32 * bb * c
-    arc = 0.30 * bt * c
+    arc = 0.42 * bt * c
     lo = -bb * c
     up = _mix(_mix(up, shut, blink), arc, st["happy"])
     lo = _mix(_mix(lo, shut, blink), arc, st["happy"])
@@ -203,7 +203,7 @@ def _mouth(X, Z, P, st, cv):
     W = hw * (1 + 0.12 * sm - 0.40 * rnd)
     w = np.clip(X / W, -1, 1)
     cw = np.sqrt(np.maximum(1 - w * w, 0.0))
-    zc = mz + (lift + 0.075 * smile) * w * w + st["asym"] * 0.011 * (w * w + w)
+    zc = mz + (lift * (1 - 0.8 * rnd) + 0.075 * smile) * w * w + st["asym"] * 0.011 * (w * w + w)
     h = 0.12 * op
     ht, hb = h * _mix(0.35 - 0.25 * sm, 0.55, rnd), h * _mix(0.65 + 0.25 * sm, 0.55, rnd)
     zt, zb = zc + ht * cw, zc - hb * cw
@@ -215,7 +215,14 @@ def _mouth(X, Z, P, st, cv):
         up = _ellipse(np.abs(X) - 0.244 * W, Z - zt - 0.004, 0.667 * W, 0.012 * lu, 0.004)
         lo = _ellipse(X, Z - zb + 0.003, 0.822 * W, 0.004, 0.018 * ll)
         cv.over(_lin(P["fp_lip_col"]), _cov(np.minimum(up, lo)), 0.3)
-    cv.over([0.141, 0.025, 0.027], _cov(np.minimum(d_line, d_open)), 0.45)
+    d_crease = np.ones_like(X)
+    crease = float(_smooth(0.35, 0.85, sm))
+    if crease > 0:
+        for sx in (-1.0, 1.0):
+            wz = mz + lift + 0.075 * smile + st["asym"] * 0.011 * (1 + sx)
+            qx, qz = X - sx * (W - 0.008), Z - (wz + 0.006)
+            d_crease = np.minimum(d_crease, np.maximum(np.abs(np.hypot(qx, qz) - 0.014) - 0.0026 * crease, 0.55 * 0.014 - qx * sx))
+    cv.over([0.141, 0.025, 0.027], _cov(np.minimum(np.minimum(d_line, d_open), d_crease)), 0.45)
     inner = _cov(d_open + 0.0025) * float(_smooth(0.03, 0.12, op))
     cv.over([0.06, 0.012, 0.016], inner, 0.5)
     tth = 0.017 * (1 - rnd) * float(_smooth(0.12, 0.45, op))
