@@ -14,6 +14,25 @@ public static class Anim
         ["idle_bored"] = new[] { "idle" }, ["point"] = new[] { "wave" }, ["sit"] = new[] { "idle" },
     };
 
+    /// <summary>Clips that play once and hold their last pose; every other clip loops.</summary>
+    private static readonly HashSet<string> OneShots = new() { "wave", "stumble", "aim_camera" };
+
+    /// <summary>
+    /// glTF carries no loop flag (Blender's cyclic actions import as play-once), so a character's
+    /// clips get their loop mode here; without it walk and run froze on their last frame.
+    /// </summary>
+    public static void SetupLoops(Node model)
+    {
+        foreach (var player in model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>())
+            foreach (var name in player.GetAnimationList())
+            {
+                var clip = player.GetAnimation(name);
+                if (clip is null) continue;
+                var bare = name.Contains('/') ? name[(name.LastIndexOf('/') + 1)..] : name;
+                clip.LoopMode = OneShots.Contains(bare) ? Animation.LoopModeEnum.None : Animation.LoopModeEnum.Linear;
+            }
+    }
+
     public static string? Resolve(AnimationPlayer player, string name)
     {
         if (player.HasAnimation(name)) return name;
