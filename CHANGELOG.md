@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-10-14 (4)
+
+The painted faces moved too much, too fast.
+- The cause: the mouth was rigged mostly to the neck bone and the eyes to the head bone, so
+  every head turn or nod sheared the painted mouth sideways under the eyes. Everything above the
+  jaw line now moves with the head alone; the neck bends under the jaw. All 37 rebuilt.
+- Smiles are a wide U (they were a steep V), frowns turn clearly down, the smug grin is barely
+  one-sided, and talking starts from a neutral face.
+
 ## 2026-10-14 (3)
 
 Bean heads with painted features, and the painted eyes and mouth are animated.
