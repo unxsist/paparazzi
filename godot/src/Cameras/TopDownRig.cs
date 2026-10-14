@@ -29,9 +29,19 @@ public partial class TopDownRig : Node3D
     [Export] public float SpeedFov = 10f;
     [Export] public bool AutoYaw = true;
 
-    /// <summary>The title screen: a slow, lower turn round Lou, who sits right of centre (the menu is on the left); no input.</summary>
+    /// <summary>
+    /// The title screen (docs/art/concept/10_title.png): a lower, closer view down the boulevard,
+    /// swaying a little, Lou right of centre (the menu is on the left); no input.
+    /// </summary>
     public bool Attract { get; set; }
-    [Export] public float AttractPitch = 50f;
+    [Export] public float AttractPitch = 33f;
+    [Export] public float AttractFov = 24f;
+    /// <summary>From over the street, looking west-north-west down the boulevard: the sidewalk runs
+    /// diagonally up the frame, the shopfronts on the right, the road on the left.</summary>
+    [Export] public float AttractYawDeg = 62f;
+    /// <summary>Where the view centres, from Lou, in metres along the screen's right and forward.</summary>
+    [Export] public Vector2 AttractOffset = new(-5.6f, 4f);
+    private float _attractT;
 
     public Node3D? Target { get; set; }
     public Camera3D Camera { get; private set; } = null!;
@@ -61,9 +71,10 @@ public partial class TopDownRig : Node3D
         var dt = (float)delta;
         if (Attract)
         {
-            Yaw += 0.05f * dt;
+            _attractT += dt;
+            Yaw = Mathf.DegToRad(AttractYawDeg) + 0.06f * Mathf.Sin(_attractT * 0.11f);
             _speed01 = 0; _roll = 0; _lead = Vector3.Zero;
-            if (Target is not null) GlobalPosition = Target.GetGlobalTransformInterpolated().Origin - GroundRight * 7f;
+            if (Target is not null) GlobalPosition = Target.GetGlobalTransformInterpolated().Origin + GroundRight * AttractOffset.X + GroundForward * AttractOffset.Y;
             Apply();
             UpdateCutaway();
             return;
@@ -118,7 +129,7 @@ public partial class TopDownRig : Node3D
     /// </summary>
     private void UpdateCutaway()
     {
-        var on = Target is not null && Camera.Current;
+        var on = Target is not null && Camera.Current && !Attract;   // the title's hero shot keeps everything whole
         if (!on) { RenderingServer.GlobalShaderParameterSet("cut_params", new Vector4(0, 0, 0, 0)); return; }
         var head = Target!.GetGlobalTransformInterpolated().Origin + Vector3.Up * 1.0f;
         var size = GetViewport().GetVisibleRect().Size;
@@ -136,7 +147,7 @@ public partial class TopDownRig : Node3D
         _tilt.Rotation = new Vector3(-Mathf.DegToRad(pitch), 0, 0);
         Camera.Position = new Vector3(0, 0, Distance);
         Camera.Rotation = new Vector3(0, 0, _roll);
-        Camera.Fov = Mathf.Lerp(MaxFov, MinFov, Zoom) + SpeedFov * _speed01 * _speed01;
+        Camera.Fov = Attract ? AttractFov : Mathf.Lerp(MaxFov, MinFov, Zoom) + SpeedFov * _speed01 * _speed01;
     }
 
     /// <summary>The camera's forward on the ground plane: what "move_forward" means.</summary>

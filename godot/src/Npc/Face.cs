@@ -100,6 +100,9 @@ public sealed class Face
         _talking = talking;
     }
 
+    /// <summary>No blink for this long (a portrait being taken).</summary>
+    public void HoldBlink(double seconds) => _blinkIn = Math.Max(_blinkIn, seconds);
+
     public void Update(float dt)
     {
         _time += dt;

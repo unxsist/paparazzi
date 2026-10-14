@@ -1,12 +1,13 @@
 key,en,nl
 menu.play,Play,Spelen
+menu.continue,Continue,Verder spelen
 menu.settings,Settings,Instellingen
 menu.quit,Quit,Afsluiten
 menu.resume,Resume,Verder
 menu.photos,Photos,Foto's
 menu.main_menu,Main menu,Hoofdmenu
 menu.paused,Paused,Pauze
-menu.tagline,Shoot the stars. Sell the story.,Schiet de sterren. Verkoop het verhaal.
+menu.tagline,Snap today. Famous tomorrow.,Vandaag een plaatje. Morgen beroemd.
 menu.hint_select,Select,Kiezen
 menu.hint_back,Back,Terug
 settings.title,Settings,Instellingen

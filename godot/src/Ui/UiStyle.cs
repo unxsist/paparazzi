@@ -59,22 +59,45 @@ public static class UiStyle
         t.SetColor("font_color", "Label", Ink);
 
         // The menus' big words: flat cream type; hovered or focused, a tabloid-red tag behind it.
+        // (docs/art/concept/10_title.png: PLAY sits on a slanted red banner like a headline)
         t.SetTypeVariation(TitleButton, "Button");
-        var flat = new StyleBoxEmpty { ContentMarginLeft = 18, ContentMarginRight = 22, ContentMarginTop = 2, ContentMarginBottom = 2 };
-        var tag = Box(Tabloid, 6, 18); tag.ContentMarginLeft = 18; tag.ContentMarginRight = 22; tag.ContentMarginTop = 2; tag.ContentMarginBottom = 2;
-        tag.Skew = new Vector2(0.12f, 0);
+        var flat = new StyleBoxEmpty { ContentMarginLeft = 26, ContentMarginRight = 30, ContentMarginTop = 0, ContentMarginBottom = 0 };
+        var tag = Box(Tabloid, 4, 18); tag.ContentMarginLeft = 26; tag.ContentMarginRight = 30; tag.ContentMarginTop = 0; tag.ContentMarginBottom = 0;
+        tag.Skew = new Vector2(0.16f, 0); tag.ShadowSize = 10; tag.ShadowColor = new Color(0, 0, 0, 0.45f); tag.ShadowOffset = new Vector2(4, 6);
+        tag.BorderColor = new Color("#8f1118"); tag.BorderWidthBottom = 5; tag.BorderWidthRight = 3;
+        var pressedTag = (StyleBoxFlat)tag.Duplicate(); pressedTag.BgColor = Gold; pressedTag.BorderColor = new Color("#a8741c");
         t.SetStylebox("normal", TitleButton, flat);
+        t.SetStylebox("disabled", TitleButton, flat);
         t.SetStylebox("hover", TitleButton, tag);
         t.SetStylebox("focus", TitleButton, tag);
-        t.SetStylebox("pressed", TitleButton, Box(Gold, 6, 18));
+        t.SetStylebox("pressed", TitleButton, pressedTag);
         t.SetFont("font", TitleButton, Anton);
-        t.SetFontSize("font_size", TitleButton, 46);
+        t.SetFontSize("font_size", TitleButton, 54);
         t.SetColor("font_color", TitleButton, Cream);
         t.SetColor("font_hover_color", TitleButton, Colors.White);
         t.SetColor("font_focus_color", TitleButton, Colors.White);
         t.SetColor("font_hover_pressed_color", TitleButton, Ink);
         t.SetColor("font_pressed_color", TitleButton, Ink);
-        t.SetConstant("outline_size", TitleButton, 0);
+        t.SetColor("font_disabled_color", TitleButton, new Color(Cream, 0.42f));
+        t.SetColor("font_outline_color", TitleButton, new Color(0.08f, 0.05f, 0.03f, 0.85f));
+        t.SetConstant("outline_size", TitleButton, 8);
+
+        // Outlined pills (the settings' reset and back).
+        t.SetTypeVariation(OutlineButton, "Button");
+        var ring = Box(Colors.Transparent, 20, 22, new Color(Cream, 0.65f), 2); ring.ShadowSize = 0; ring.ContentMarginTop = ring.ContentMarginBottom = 6;
+        var ringHover = (StyleBoxFlat)ring.Duplicate(); ringHover.BgColor = new Color(Cream, 0.1f); ringHover.BorderColor = Cream;
+        var ringFocus = (StyleBoxFlat)ring.Duplicate(); ringFocus.BorderColor = Gold; ringFocus.BgColor = new Color(Gold, 0.12f);
+        var ringPressed = (StyleBoxFlat)ring.Duplicate(); ringPressed.BgColor = Gold; ringPressed.BorderColor = Gold;
+        t.SetStylebox("normal", OutlineButton, ring);
+        t.SetStylebox("hover", OutlineButton, ringHover);
+        t.SetStylebox("focus", OutlineButton, ringFocus);
+        t.SetStylebox("pressed", OutlineButton, ringPressed);
+        t.SetFont("font", OutlineButton, Nunito(800));
+        t.SetFontSize("font_size", OutlineButton, 15);
+        t.SetColor("font_color", OutlineButton, Cream);
+        t.SetColor("font_hover_color", OutlineButton, Colors.White);
+        t.SetColor("font_focus_color", OutlineButton, Colors.White);
+        t.SetColor("font_pressed_color", OutlineButton, Ink);
 
         // Settings tabs: pills, the open one cream.
         t.SetTypeVariation(TabButton, "Button");
@@ -107,6 +130,8 @@ public static class UiStyle
         t.SetStylebox("grabber_area", "HSlider", fill);
         t.SetStylebox("grabber_area_highlight", "HSlider", fill);
         t.SetStylebox("focus", "HSlider", new StyleBoxEmpty());
+        t.SetIcon("grabber", "HSlider", Knob(22, Cream, Gold));
+        t.SetIcon("grabber_highlight", "HSlider", Knob(22, Colors.White, Gold));
 
         // Scroll bars: a slim cream grabber.
         var bar = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.05f), ContentMarginLeft = 4, ContentMarginRight = 4, CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4 };
@@ -119,7 +144,24 @@ public static class UiStyle
         return t;
     }
 
-    public const string TitleButton = "TitleButton", TabButton = "TabButton", ArrowButton = "ArrowButton";
+    public const string TitleButton = "TitleButton", TabButton = "TabButton", ArrowButton = "ArrowButton", OutlineButton = "OutlineButton";
+
+    /// <summary>A round slider knob: a filled disc with a ring, antialiased.</summary>
+    public static ImageTexture Knob(int size, Color fill, Color ring)
+    {
+        var img = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        var c = (size - 1) / 2f;
+        for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var d = new Vector2(x - c, y - c).Length();
+                var outer = Mathf.Clamp(c - d + 0.5f, 0, 1);
+                var inner = Mathf.Clamp(c - 3 - d + 0.5f, 0, 1);
+                var col = ring.Lerp(fill, inner);
+                img.SetPixel(x, y, new Color(col, outer));
+            }
+        return ImageTexture.CreateFromImage(img);
+    }
 
     /// <summary>A rounded outline with no fill (focus rings).</summary>
     public static StyleBoxFlat Outline(Color colour, int radius, int width = 3)

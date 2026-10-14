@@ -38,7 +38,9 @@ public partial class TimeOfDay : Node
         new(16.5f, 36, -45, new Color(1.00f, 0.86f, 0.66f), 1.80f, new Color(0.30f, 0.52f, 0.90f), new Color(0.95f, 0.85f, 0.75f), new Color(0.85f, 0.78f, 0.75f), 0.70f, new Color(0.95f, 0.85f, 0.72f), 0.005f, 0.4f, 0.50f, 1.05f, 1.15f, 1.06f, new Color(0.22f, 0.15f, 0.15f), new Color(1.00f, 0.90f, 0.74f), 0),
         // The hero: golden hour. Warmth comes from the light, not a wash: thin haze, local colours kept,
         // deep warm-brown shadows against cream highlights (the concept's value range).
-        new(18.8f, 14, -84, new Color(1.00f, 0.72f, 0.44f), 3.10f, new Color(0.58f, 0.52f, 0.72f), new Color(1.00f, 0.70f, 0.50f), new Color(0.55f, 0.52f, 0.68f), 0.32f, new Color(1.00f, 0.80f, 0.62f), 0.0012f, 0.25f, 0.45f, 1.0f, 1.18f, 1.16f, new Color(0.17f, 0.11f, 0.09f), new Color(0.98f, 0.88f, 0.70f), 0.15f),
+        // (2026-10-14, after docs/art/concept/10_title.png: the sun round to the south-west so it lights
+        // the shopfronts, more warm fill so the shadows stay rosy rather than dark, a touch more exposure.)
+        new(18.8f, 14, -64, new Color(1.00f, 0.72f, 0.46f), 3.00f, new Color(0.58f, 0.52f, 0.72f), new Color(1.00f, 0.70f, 0.52f), new Color(0.76f, 0.56f, 0.66f), 0.6f, new Color(1.00f, 0.80f, 0.62f), 0.0012f, 0.25f, 0.5f, 1.14f, 1.24f, 1.08f, new Color(0.22f, 0.12f, 0.13f), new Color(1.00f, 0.88f, 0.70f), 0.15f),
         new(19.9f, 4, -88, new Color(1.00f, 0.52f, 0.34f), 1.30f, new Color(0.25f, 0.28f, 0.58f), new Color(1.00f, 0.55f, 0.45f), new Color(0.55f, 0.48f, 0.68f), 0.45f, new Color(0.90f, 0.58f, 0.52f), 0.004f, 0.7f, 0.85f, 1.05f, 1.12f, 1.10f, new Color(0.17f, 0.11f, 0.16f), new Color(1.00f, 0.82f, 0.68f), 0.6f),
         // Blue hour: cool sky, warm windows and lamps.
         new(20.8f, 20, -100, new Color(0.55f, 0.62f, 1.00f), 0.25f, new Color(0.10f, 0.16f, 0.42f), new Color(0.42f, 0.38f, 0.72f), new Color(0.40f, 0.45f, 0.80f), 0.50f, new Color(0.30f, 0.32f, 0.62f), 0.010f, 0.2f, 0.95f, 1.05f, 1.18f, 1.05f, new Color(0.08f, 0.08f, 0.24f), new Color(1.00f, 0.86f, 0.70f), 1),
@@ -216,7 +218,9 @@ public partial class TimeOfDay : Node
         var mirrorHorizon = k.SkyHorizon.SrgbToLinear();
         RenderingServer.GlobalShaderParameterSet("planar_sky", new Vector4(mirrorSky.R, mirrorSky.G, mirrorSky.B, 1));
         RenderingServer.GlobalShaderParameterSet("planar_horizon", new Vector4(mirrorHorizon.R, mirrorHorizon.G, mirrorHorizon.B, 1));
-        RenderingServer.GlobalShaderParameterSet("neon_level", k.Lamps);
+        // Neon comes on in the late afternoon, ahead of the street lamps: golden hour has its signs lit.
+        var neon = Mathf.Max(k.Lamps, 0.55f * Mathf.SmoothStep(16.8f, 18.2f, hour) * (1f - Mathf.SmoothStep(20.4f, 21f, hour)));
+        RenderingServer.GlobalShaderParameterSet("neon_level", neon);
         RenderingServer.GlobalShaderParameterSet("window_level", Mathf.Clamp(k.Lamps * 1.2f, 0, 1));
         // The grade: shadows pushed toward the key's shadow colour, highlights toward its cream.
         // A 1D gradient is applied per channel, so each stop's channels are a tone curve.

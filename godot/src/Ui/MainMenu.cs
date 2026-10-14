@@ -22,6 +22,8 @@ public partial class MainMenu : CanvasLayer
     public bool StartOnTitle { get; set; } = true;
 
     private static readonly GameTime TitleTime = GameTime.At(0, 18, 45);
+    /// <summary>Lou's place on the title screen: the sidewalk just west of the cinema.</summary>
+    private static readonly Vector3 TitleSpot = new(-5, 0.15f, -17.6f);
 
     private Control _title = null!, _pause = null!;
     private SettingsScreen _settings = null!;
@@ -65,37 +67,69 @@ public partial class MainMenu : CanvasLayer
 
     // ---------------------------------------------------------------- building
 
+    /// <summary>
+    /// The title, after docs/art/concept/10_title.png: the logo with Lou top left, the tagline,
+    /// PLAY on a red tag and the other words below it, three polaroids of the stars (rendered live
+    /// from their models), Lou's press pass on a lanyard, film strips, all on a warm dark shade
+    /// that clears toward Lou on the right.
+    /// </summary>
     private void BuildTitle()
     {
         _title = new Control { Name = "Title", MouseFilter = Control.MouseFilterEnum.Ignore };
         _title.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_title);
-        // A shade on the left so the words read over the street; clear on the right where Lou is.
-        var shade = new TextureRect { Texture = SettingsScreen.SideShade(0.78f, 0f, 0.45f), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Ignore };
+        var shade = new TextureRect { Texture = SettingsScreen.SideShade(0.9f, 0f, 0.42f), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Ignore };
         shade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _title.AddChild(shade);
 
-        var col = new VBoxContainer { Position = new Vector2(92, 74), MouseFilter = Control.MouseFilterEnum.Ignore };
-        col.AddThemeConstantOverride("separation", 6);
-        _title.AddChild(col);
-        col.AddChild(new Logo());
-        var tagline = new Label { LabelSettings = UiStyle.Text(UiStyle.Nunito(800), 24, UiStyle.Cream, 0, null, 4) };
-        Text(tagline, "menu.tagline");
-        var tagMargin = new MarginContainer(); tagMargin.AddThemeConstantOverride("margin_left", 8); tagMargin.AddThemeConstantOverride("margin_bottom", 42);
-        tagMargin.AddChild(tagline);
-        col.AddChild(tagMargin);
+        // The stars' portraits, taken by the game: each is a little studio of its own.
+        var portraits = new List<Texture2D>();
+        foreach (var (model, expr, turn, rim) in new[]
+                 {
+                     ("celeb_aria", "smug", 16f, new Color(1f, 0.4f, 0.75f)),
+                     ("celeb_dirk", "smug", -14f, new Color(1f, 0.55f, 0.25f)),
+                     ("celeb_kiki", "cheer", 12f, new Color(0.4f, 0.8f, 1f)),
+                 })
+        {
+            if (!Kit.Exists(model)) continue;
+            var studio = new PortraitStudio { Name = $"Portrait_{model}", Model = model, Expression = expr, Turn = turn, Rim = rim };
+            AddChild(studio);
+            portraits.Add(studio.GetTexture());
+        }
 
-        var buttons = new VBoxContainer();
-        buttons.AddThemeConstantOverride("separation", 8);
-        col.AddChild(buttons);
+        _title.AddChild(new FilmStrip { Position = new Vector2(-14, 318), Length = 640, Thickness = 76, Tilt = 4, Pictures = portraits.ToArray() });
+        _title.AddChild(new FilmStrip { Position = new Vector2(452, 940), Length = 560, Thickness = 70, Tilt = -100, Pictures = portraits.ToArray() });
+
+        var lou = GD.Load<Texture2D>("res://assets/ui/emblem.png");
+        // the press pass's strap runs from its clip out to the right and up behind the polaroids
+        _title.AddChild(new Lanyard { Through = new[] { new Vector2(562, 690), new Vector2(604, 664), new Vector2(668, 636), new Vector2(740, 600) } });
+        var backdrops = new[] { (new Color("#ff7cc0"), new Color("#4a2382")), (new Color("#ffb04a"), new Color("#9a2118")), (new Color("#53d2ff"), new Color("#b13fd6")) };
+        var spots = new[] { (new Vector2(354, 438), -9f), (new Vector2(514, 398), 2.5f), (new Vector2(674, 423), 8f) };
+        for (var i = 0; i < portraits.Count && i < spots.Length; i++)
+            _title.AddChild(new Polaroid { Position = spots[i].Item1, Tilt = spots[i].Item2, Photo = portraits[i], Top = backdrops[i].Item1, Bottom = backdrops[i].Item2, Scale = new Vector2(0.9f, 0.9f) });
+        _title.AddChild(new PressPass { Position = new Vector2(479, 694), Tilt = -9, Photo = new AtlasTexture { Atlas = lou, Region = new Rect2(250, 70, 330, 400) } });
+
+        _title.AddChild(new Logo { Position = new Vector2(64, 14), CustomMinimumSize = new Vector2(610, 368) });
+        var tagline = new Label
+        {
+            Position = new Vector2(236, 368), RotationDegrees = -4,
+            LabelSettings = new LabelSettings { Font = UiStyle.Anton, FontSize = 30, FontColor = UiStyle.Cream, OutlineSize = 8, OutlineColor = UiStyle.Ink, ShadowSize = 0, ShadowColor = new Color(0, 0, 0, 0.5f), ShadowOffset = new Vector2(2, 3) },
+        };
+        Text(tagline, "menu.tagline", upper: true);
+        _title.AddChild(tagline);
+
+        var buttons = new VBoxContainer { Position = new Vector2(86, 430), RotationDegrees = -3 };
+        buttons.AddThemeConstantOverride("separation", 0);
+        _title.AddChild(buttons);
         _play = TitleButton(buttons, "menu.play", Play);
+        var resume = TitleButton(buttons, "menu.continue", () => { });
+        resume.Disabled = true; resume.FocusMode = Control.FocusModeEnum.None;   // until there are saved games
         TitleButton(buttons, "menu.settings", () => OpenSettings(null));
         TitleButton(buttons, "menu.quit", Quit);
 
-        var version = new Label { LabelSettings = UiStyle.Text(UiStyle.Mono, 15, new Color(UiStyle.Cream, 0.6f)) };
-        version.Text = $"{Game.Instance.Version}  ·  {(Quality.ForwardPlus ? "Forward+" : "Compatibility")}  ·  {RenderingServer.GetVideoAdapterName()}";
+        var version = new Label { Text = Game.Instance.Version, LabelSettings = UiStyle.Text(UiStyle.Mono, 15, new Color(UiStyle.Cream, 0.55f)) };
         version.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
-        version.Position = new Vector2(96, -54);
+        version.Position = new Vector2(34, -40);
         _title.AddChild(version);
         _title.AddChild(Hints(back: false));
     }
@@ -108,19 +142,21 @@ public partial class MainMenu : CanvasLayer
         var dim = new ColorRect { Color = new Color(0.05f, 0.04f, 0.035f, 0.55f) };
         dim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _pause.AddChild(dim);
-        var card = new PanelContainer();
-        var box = UiStyle.Box(new Color(0.075f, 0.065f, 0.06f, 0.94f), 24, 44);
-        box.ShadowSize = 24; box.ShadowColor = new Color(0, 0, 0, 0.4f);
-        card.AddThemeStyleboxOverride("panel", box);
+        // the same camera-screen panel as the settings, smaller: perforations and the record dot
+        var card = new CameraPanel { Dial = false, RecDot = new Vector2(84, 66) };
         card.SetAnchorsPreset(Control.LayoutPreset.Center);
-        card.GrowHorizontal = Control.GrowDirection.Both; card.GrowVertical = Control.GrowDirection.Both;
+        card.OffsetLeft = -250; card.OffsetRight = 250; card.OffsetTop = -330; card.OffsetBottom = 330;
         _pause.AddChild(card);
-        var col = new VBoxContainer(); col.AddThemeConstantOverride("separation", 6);
-        card.AddChild(col);
-        var head = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 64, UiStyle.Gold), HorizontalAlignment = HorizontalAlignment.Center };
+        var margin = new MarginContainer();
+        margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        foreach (var (side, px) in new[] { ("margin_left", 60), ("margin_top", 18), ("margin_right", 30), ("margin_bottom", 24) }) margin.AddThemeConstantOverride(side, px);
+        card.AddChild(margin);
+        var col = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; col.AddThemeConstantOverride("separation", 4);
+        margin.AddChild(col);
+        var head = new Label { LabelSettings = new LabelSettings { Font = UiStyle.Anton, FontSize = 70, FontColor = UiStyle.Cream }, HorizontalAlignment = HorizontalAlignment.Center };
         Text(head, "menu.paused", upper: true);
         col.AddChild(head);
-        col.AddChild(new Control { CustomMinimumSize = new Vector2(380, 10) });
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(380, 6) });
         _resume = TitleButton(col, "menu.resume", ClosePause, centred: true);
         TitleButton(col, "menu.photos", () => { ClosePause(); Review.Toggle(true); }, centred: true);
         TitleButton(col, "menu.settings", () => OpenSettings(null), centred: true);
@@ -139,26 +175,22 @@ public partial class MainMenu : CanvasLayer
         return b;
     }
 
-    /// <summary>Key and pad hints, bottom right.</summary>
+    /// <summary>Key hints, bottom right: a key cap and what it does.</summary>
     private Control Hints(bool back)
     {
         var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", 10);
+        row.AddThemeConstantOverride("separation", 26);
         row.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
         row.GrowHorizontal = Control.GrowDirection.Begin;
-        row.Position = new Vector2(-40, -64);
-        foreach (var (keys, text) in new[] { ("Enter · A", "menu.hint_select"), ("Esc · B", "menu.hint_back") })
+        row.Position = new Vector2(-40, -62);
+        var select = new KeyHint { Glyph = "pad" };
+        Text(select, "menu.hint_select");
+        row.AddChild(select);
+        if (back)
         {
-            if (!back && text == "menu.hint_back") continue;
-            var chip = new PanelContainer();
-            chip.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Glass, 10, 10));
-            var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8);
-            h.AddChild(new Label { Text = keys, LabelSettings = UiStyle.Text(UiStyle.Mono, 15, UiStyle.Gold) });
-            var t = new Label { LabelSettings = UiStyle.Text(UiStyle.Nunito(700), 16, UiStyle.Cream) };
-            Text(t, text);
-            h.AddChild(t);
-            chip.AddChild(h);
-            row.AddChild(chip);
+            var esc = new KeyHint { Key = "ESC" };
+            Text(esc, "menu.hint_back");
+            row.AddChild(esc);
         }
         return row;
     }
@@ -171,7 +203,7 @@ public partial class MainMenu : CanvasLayer
         {
             var s = Tr(key);
             if (upper) s = s.ToUpperInvariant();
-            if (node is Label l) l.Text = s; else if (node is Button b) b.Text = s;
+            if (node is Label l) l.Text = s; else if (node is Button b) b.Text = s; else if (node is KeyHint k) k.Caption = s;
         }
     }
 
@@ -184,6 +216,14 @@ public partial class MainMenu : CanvasLayer
         g.ClockRunning = false;
         g.Clock = new Clock(TitleTime);
         Rig.Attract = true;
+        // Lou on his BMX by the cinema, facing down the boulevard (the title's hero shot)
+        if (Rig.Target is Flash.Player.Player lou)
+        {
+            lou.SetMounted(true);
+            lou.GlobalPosition = TitleSpot;
+            lou.RotationDegrees = new Vector3(0, 90, 0);
+            lou.ResetPhysicsInterpolation();
+        }
         Hud.Visible = false;
         DevLabels.SetVisible(false);
         Input.MouseMode = Input.MouseModeEnum.Visible;
