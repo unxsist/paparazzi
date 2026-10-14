@@ -45,12 +45,14 @@ public partial class TimeOfDay : Node
         new(24.0f, 38, -200, new Color(0.55f, 0.65f, 1.00f), 0.18f, new Color(0.03f, 0.05f, 0.14f), new Color(0.10f, 0.13f, 0.28f), new Color(0.30f, 0.34f, 0.62f), 0.45f, new Color(0.08f, 0.10f, 0.22f), 0.006f, 0.0f, 1.1f, 1.00f, 1.10f, 1.05f, new Color(0.05f, 0.06f, 0.16f), new Color(1.00f, 0.90f, 0.78f), 1),
     };
 
-    /// <summary>Volumetric fog density through the day: shafts at golden hour, glow around lamps at night.</summary>
-    private static readonly (float Hour, float Density)[] Volumetric =
-    {
-        // Thin: the camera looks down through 30 m of air, so a little goes a long way.
-        (0, 0.005f), (5.2f, 0.005f), (6.5f, 0.0035f), (9, 0.0012f), (13, 0.0006f), (16.5f, 0.0012f), (18.8f, 0.002f), (19.9f, 0.003f), (20.8f, 0.0035f), (24, 0.005f),
-    };
+    /// <summary>
+    /// How damp the street is, 0..1 (the wet_level shader global): dry and clean by day, damp once
+    /// the city lights come on, so the neon nights get their wet-street reflections.
+    /// </summary>
+    public static float Wetness { get; private set; }
+
+    /// <summary>Where the distance haze is full (m from the camera).</summary>
+    private const float FogReach = 500;
 
     /// <summary>Probes re-capture when the light has moved this much (game hours).</summary>
     public IReadOnlyList<ReflectionProbe> Probes { get; set; } = Array.Empty<ReflectionProbe>();
@@ -68,19 +70,24 @@ public partial class TimeOfDay : Node
         _gradient = new Gradient();
         _grade = new GradientTexture1D { Gradient = _gradient, Width = 256 };
         Env.TonemapMode = Godot.Environment.ToneMapper.Agx;
-        Env.SsilIntensity = 0.8f;
         // The Compatibility renderer (what this VM can play at speed) has no SSIL or SSAO and tonemaps
         // differently: give it Filmic and a little less exposure so it lands near the Forward+ look.
         _compat = RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
         if (_compat) Env.TonemapMode = Godot.Environment.ToneMapper.Filmic;
         Env.AdjustmentEnabled = true;
         Env.AdjustmentColorCorrection = _grade;
+        // Haze in the distance only: none over the play area (the roaming frame reaches about 50 m
+        // from the camera), so the street stays crisp and clean, then thickening down the boulevard
+        // for the long lenses.
         Env.FogEnabled = true;
-        Env.FogMode = Godot.Environment.FogModeEnum.Exponential;
+        Env.FogMode = Godot.Environment.FogModeEnum.Depth;
+        Env.FogDepthBegin = 55; Env.FogDepthEnd = FogReach; Env.FogDepthCurve = 0.7f;
         Env.FogAerialPerspective = 0.35f;
         Env.FogSkyAffect = 0.6f;
         Env.SsaoEnabled = true; Env.SsaoRadius = 1.6f; Env.SsaoIntensity = 2.2f; Env.SsaoDetail = 0.6f;
-        Env.SsilEnabled = true; Env.SsilRadius = 6f; Env.SsilIntensity = 1.2f;
+        // No screen-space bounce light (SSIL): it added little and its half-resolution sampling
+        // left checkered blotches that crawl as the camera moves.
+        Env.SsilEnabled = false;
         Env.GlowEnabled = true; Env.GlowBloom = 0.015f; Env.GlowHdrThreshold = 1.25f;
         var hz = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--haze");
         if (hz >= 0 && hz + 1 < OS.GetCmdlineUserArgs().Length) _hazeOverride = float.Parse(OS.GetCmdlineUserArgs()[hz + 1], System.Globalization.CultureInfo.InvariantCulture);
@@ -92,21 +99,12 @@ public partial class TimeOfDay : Node
         {
             Env.SsrEnabled = true; Env.SsrMaxSteps = 72; Env.SsrFadeIn = 0.12f; Env.SsrFadeOut = 2.5f; Env.SsrDepthTolerance = 0.25f;
         }
-        if (Quality.Volumetrics)
-        {
-            Env.VolumetricFogEnabled = true;
-            Env.VolumetricFogAnisotropy = 0.6f; Env.VolumetricFogLength = 90; Env.VolumetricFogDetailSpread = 2;
-            Env.VolumetricFogGIInject = 0f; Env.VolumetricFogAmbientInject = 0.04f;
-            Sun.LightVolumetricFogEnergy = 1.4f;
-            foreach (var l in Lamps) l.LightVolumetricFogEnergy = 1.6f;
-        }
         if (Quality.BounceLight)
         {
             Env.SdfgiEnabled = true; Env.SdfgiCascades = 4; Env.SdfgiMinCellSize = 0.25f; Env.SdfgiUseOcclusion = true;
             Env.SdfgiBounceFeedback = 0.4f; Env.SdfgiEnergy = 0.9f; Env.SdfgiReadSkyLight = true;
-            Env.SsilIntensity = 0.5f;
         }
-        // harness: --nofx ssr,ssao,ssil,vol,soft,glow,sdfgi switches screen effects off (for A/B captures)
+        // harness: --nofx ssr,ssao,soft,glow,fog,sdfgi switches screen effects off (for A/B captures)
         var nf = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--nofx");
         if (nf >= 0 && nf + 1 < OS.GetCmdlineUserArgs().Length)
             foreach (var fx in OS.GetCmdlineUserArgs()[nf + 1].Split(','))
@@ -114,9 +112,8 @@ public partial class TimeOfDay : Node
                 {
                     case "ssr": Env.SsrEnabled = false; break;
                     case "ssao": Env.SsaoEnabled = false; break;
-                    case "ssil": Env.SsilEnabled = false; break;
-                    case "vol": Env.VolumetricFogEnabled = false; break;
                     case "glow": Env.GlowEnabled = false; break;
+                    case "fog": Env.FogEnabled = false; break;
                     case "sdfgi": Env.SdfgiEnabled = false; break;
                     case "soft": Sun.LightAngularDistance = 0; Sun.ShadowBlur = 0; break;
                     case "sunshadow": Sun.ShadowEnabled = false; break;
@@ -124,13 +121,14 @@ public partial class TimeOfDay : Node
                     case "probes": foreach (var p in Probes) p.Visible = false; break;
                     case "skyhq": if (Env.Sky is { } sky) sky.ProcessMode = Sky.ProcessModeEnum.Quality; break;
                 }
-        RenderingServer.GlobalShaderParameterSet("wet_level", 1f);
         _sky = Env.Sky?.SkyMaterial as ProceduralSkyMaterial;
         if (_sky is not null) { _sky.SunAngleMax = 8; _sky.SunCurve = 0.4f; }
-        // Soft, long shadows: a sun with an angular size gives penumbras that widen with distance.
+        // Clean shadows: a crisp edge with a little filtering. No angular size: its contact-hardening
+        // penumbras are sampled with per-pixel noise, which read as grain.
         Sun.ShadowEnabled = true;
-        Sun.LightAngularDistance = 1.2f;
-        Sun.ShadowBlur = 1.5f;
+        Sun.LightAngularDistance = 0;
+        Sun.ShadowBlur = 1.0f;
+        Sun.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;   // turned every frame by the clock
         Sun.DirectionalShadowMaxDistance = 140;
         Apply(true);
     }
@@ -172,7 +170,8 @@ public partial class TimeOfDay : Node
             _sky.GroundHorizonColor = k.SkyHorizon; _sky.GroundBottomColor = k.SkyHorizon.Darkened(0.5f);
         }
         Env.AmbientLightColor = k.Ambient; Env.AmbientLightEnergy = k.AmbientEnergy;
-        Env.FogLightColor = k.Fog; Env.FogDensity = k.FogDensity; Env.FogSunScatter = k.FogSunScatter;
+        // The keys give an exponential density; depth fog takes the amount that reaches at FogReach.
+        Env.FogLightColor = k.Fog; Env.FogDensity = 1 - Mathf.Exp(-k.FogDensity * FogReach); Env.FogSunScatter = k.FogSunScatter;
         Env.GlowIntensity = k.Glow;
         // Night glows harder: a lower threshold lets neon and lamps bloom onto the pavement.
         Env.GlowHdrThreshold = Mathf.Lerp(1.25f, 0.85f, k.Lamps);
@@ -181,15 +180,8 @@ public partial class TimeOfDay : Node
         Env.TonemapExposure = k.Exposure * (_compat ? 0.8f : 1f);
         Env.AdjustmentSaturation = k.Saturation; Env.AdjustmentContrast = k.Contrast;
         foreach (var l in Lamps) l.LightEnergy = 4.5f * k.Lamps;
-        if (Quality.Volumetrics)
-        {
-            var vd = Volumetric[0].Density;
-            for (var i = 0; i < Volumetric.Length - 1; i++)
-                if (hour >= Volumetric[i].Hour && hour <= Volumetric[i + 1].Hour)
-                    vd = Mathf.Lerp(Volumetric[i].Density, Volumetric[i + 1].Density, (hour - Volumetric[i].Hour) / (Volumetric[i + 1].Hour - Volumetric[i].Hour));
-            Env.VolumetricFogDensity = vd;
-            Env.VolumetricFogAlbedo = k.Fog.Lerp(Colors.White, 0.65f);
-        }
+        Wetness = Mathf.SmoothStep(0.3f, 0.9f, k.Lamps);
+        RenderingServer.GlobalShaderParameterSet("wet_level", Wetness);
         if (Probes.Count > 0 && (force || Mathf.Abs(hour - _probeHour) > 0.35f))
         {
             _probeHour = hour;

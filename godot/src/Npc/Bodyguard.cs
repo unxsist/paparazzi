@@ -39,7 +39,9 @@ public partial class Bodyguard : CharacterBody3D
     {
         Visible = !inside;
         CollisionLayer = inside ? 0u : 2u;
-        if (!inside) GlobalPosition = at + new Vector3(1.0f, 0, at.Z < 0 ? -0.8f : 0.8f);
+        if (inside) return;
+        GlobalPosition = at + new Vector3(1.0f, 0, at.Z < 0 ? -0.8f : 0.8f);
+        ResetPhysicsInterpolation();
     }
 
     public void JoinMoment(Celeb with, double seconds)

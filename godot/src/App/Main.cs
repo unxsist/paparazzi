@@ -161,7 +161,7 @@ public partial class Main : Node3D
         if (_mount) _player.SetMounted(true);
         if (_zoom >= 0) _rig.Zoom = _zoom;
         if (_yaw is { } yaw) _rig.SetYaw(Mathf.DegToRad(yaw));
-        if (_at is { } at) { _player.Position = at; _rig.Position = at; }
+        if (_at is { } at) { _player.Position = at; _rig.Position = at; _player.ResetPhysicsInterpolation(); }
         if (_walk is { } stick) { _player.ScriptedInput = stick; _player.ScriptedSprint = _sprint; }
         AddChild(new Hud { Name = "Hud", Viewfinder = _viewfinder });
         _reviewScreen = new ReviewScreen { Name = "Review" };
@@ -208,6 +208,7 @@ public partial class Main : Node3D
                     }
                     var to = body.GlobalPosition + _frontDir * _front;
                     _player.GlobalPosition = to with { Y = _player.GlobalPosition.Y };
+                    _player.ResetPhysicsInterpolation();
                     _rig.GlobalPosition = _player.GlobalPosition;
                 }
                 if (first && _lens > 0) _viewfinder.SetLens(_lens);

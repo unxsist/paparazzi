@@ -250,6 +250,7 @@ public partial class Celeb : CharacterBody3D
                 {
                     GlobalPosition = car.Door;
                     Rotation = new Vector3(0, car.Rotation.Y + (car.Door.Z < 0 ? 0 : Mathf.Pi), 0);
+                    ResetPhysicsInterpolation();   // out of the car, not sliding over from where it was hidden
                     SetInCar(false);
                     var arrival = Game.Instance.Content.Moments["arrival"];
                     Current = new MomentInstance("arrival", arrival.Duration, null, arrival.Value);

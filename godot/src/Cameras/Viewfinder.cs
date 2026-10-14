@@ -55,6 +55,10 @@ public partial class Viewfinder : Node3D
 
     public override void _Ready()
     {
+        // Lou moves on the physics tick and is drawn interpolated between ticks; the viewfinder is
+        // placed every frame instead (FollowEye), so it is neither parented to his transform nor interpolated.
+        TopLevel = true;
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         Camera = new Camera3D { Name = "ViewfinderCamera", Near = 0.15f, Far = 600 };
         _attrs = new CameraAttributesPractical { DofBlurFarEnabled = true, DofBlurNearEnabled = true, DofBlurAmount = 0.07f };
         Camera.Attributes = _attrs;
@@ -77,6 +81,7 @@ public partial class Viewfinder : Node3D
     {
         var dt = (float)delta;
         var now = Time.GetTicksMsec() / 1000.0;
+        FollowEye();
         _flashLight.LightEnergy = Mathf.MoveToward((float)_flashLight.LightEnergy, 0, 80 * dt);
 
         var wantActive = Input.IsActionPressed("aim") && !Player.Mounted || _forced;
@@ -130,6 +135,9 @@ public partial class Viewfinder : Node3D
         if (Input.IsActionJustPressed("shoot") && now > _cooldownUntil && !_busy) _ = TakePhotoAsync();
     }
 
+    /// <summary>At Lou's eye where he is drawn this frame, turned as he faces now (mouse look stays immediate).</summary>
+    private void FollowEye() => GlobalTransform = new Transform3D(Player.Head.GlobalBasis, Player.Head.GetGlobalTransformInterpolated().Origin);
+
     private bool _forced;
     public void SetFlash(bool on) => Flash = on;
     public void SetLens(float mm) => FocalMm = Mathf.Clamp(mm, (float)Game.Instance.Lens.MinMm, (float)Game.Instance.Lens.MaxMm);
@@ -147,6 +155,7 @@ public partial class Viewfinder : Node3D
         Player.Rotation = new Vector3(0, yaw, 0);
         Pitch = Mathf.Clamp(Mathf.Atan2(d.Y, new Vector2(d.X, d.Z).Length()), Mathf.DegToRad(-60), Mathf.DegToRad(60));
         Player.Head.Rotation = new Vector3(Pitch, 0, 0);
+        FollowEye();
     }
 
     private void Look(float yaw, float pitch)
@@ -154,6 +163,7 @@ public partial class Viewfinder : Node3D
         Player.RotateY(yaw);
         Pitch = Mathf.Clamp(Pitch + pitch, Mathf.DegToRad(-60), Mathf.DegToRad(60));
         Player.Head.Rotation = new Vector3(Pitch, 0, 0);
+        FollowEye();
     }
 
     private void SetActive(bool active)
@@ -215,7 +225,7 @@ public partial class Viewfinder : Node3D
             Captured?.Invoke();
             DevLabels.SetVisible(!Active);
             img.Resize(960, 540, Image.Interpolation.Bilinear);
-            var tex = ImageTexture.CreateFromImage(global::Flash.Photo.PhotoLook.Apply(img, Flash, Game.Instance.Album.Photos.Count + 1));
+            var tex = ImageTexture.CreateFromImage(global::Flash.Photo.PhotoLook.Apply(img, Flash));
             var score = PhotoScorer.Score(shot, Game.Instance.Content);
             var entry = Game.Instance.AddPhoto(score, tex);
             GD.Print($"photo {entry.Id}: {Caption.For(score, Game.Instance.Content)} | moment {score.Moment:0.00} quality {score.Quality:0.00} exclusive {score.Exclusivity:0.00} story {score.Story:0.00} | {string.Join(" ", score.Detail.Select(kv => $"{kv.Key}={kv.Value:0.00}"))}");

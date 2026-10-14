@@ -7,7 +7,8 @@ namespace Flash.Look;
 /// reflections only see what is on screen, and from 65 degrees up the street mirrors the facades
 /// and sky above the top of the frame. So a second camera, mirrored in the road plane, renders the
 /// scene from below into a smaller HDR target every frame, and the surface shader projects each
-/// street point with it to find the reflection (surface.gdshaderinc). High and Ultra quality only.
+/// street point with it to find the reflection (surface.gdshaderinc). High and Ultra quality only,
+/// and only while the street is wet (TimeOfDay.Wetness: after dark); by day it does not render.
 /// </summary>
 public partial class PlanarReflection : Node
 {
@@ -41,7 +42,8 @@ public partial class PlanarReflection : Node
             PositionalShadowAtlasSize = 1024, Size = new Vector2I(8, 8),
         };
         AddChild(_view);
-        _camera = new Camera3D { Name = "MirrorCamera", Environment = _env };
+        // placed every frame from the game camera, so not interpolated between physics ticks
+        _camera = new Camera3D { Name = "MirrorCamera", Environment = _env, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
         _view.AddChild(_camera);
         _camera.MakeCurrent();
         RenderingServer.GlobalShaderParameterSet("planar_tex", _view.GetTexture());
@@ -63,18 +65,28 @@ public partial class PlanarReflection : Node
     /// </summary>
     public float ViewerElevation { get; set; } = 38f;
 
+    private bool _on = true;
+
     public override void _Process(double delta)
     {
         var main = GetViewport();
         var source = main.GetCamera3D();
         if (source is null) return;
+        var t = source.GlobalTransform;
+        // Tells the shaders which camera is the game's, so probes and the mirror itself skip the mirror.
+        RenderingServer.GlobalShaderParameterSet("main_camera", new Vector4(t.Origin.X, t.Origin.Y, t.Origin.Z, 1));
+        var on = TimeOfDay.Wetness > 0.01f;
+        if (on != _on)
+        {
+            _on = on;
+            _view.RenderTargetUpdateMode = on ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
+            RenderingServer.GlobalShaderParameterSet("planar_on", on ? 1f : 0f);
+        }
+        if (!on) return;
         var screen = main.GetVisibleRect().Size;
         var size = (Vector2I)(screen * Scale);
         if (_view.Size != size) _view.Size = size;
         _camera.Near = source.Near; _camera.Far = source.Far; _camera.KeepAspect = Camera3D.KeepAspectEnum.Height;
-        var t = source.GlobalTransform;
-        // Tells the shaders which camera is the game's, so probes and the mirror itself skip the mirror.
-        RenderingServer.GlobalShaderParameterSet("main_camera", new Vector4(t.Origin.X, t.Origin.Y, t.Origin.Z, 1));
         var forward = -t.Basis.Z;
         var height = t.Origin.Y - PlaneY;
         if (height > 4 && forward.Y < -0.5f) PlaceStylised(source, t, forward, height, screen);
@@ -133,5 +145,6 @@ public partial class PlanarReflection : Node
         _env.FogEnabled = s.FogEnabled; _env.FogMode = s.FogMode; _env.FogLightColor = s.FogLightColor;
         _env.FogLightEnergy = s.FogLightEnergy; _env.FogSunScatter = s.FogSunScatter; _env.FogDensity = s.FogDensity;
         _env.FogAerialPerspective = s.FogAerialPerspective; _env.FogSkyAffect = s.FogSkyAffect;
+        _env.FogDepthBegin = s.FogDepthBegin; _env.FogDepthEnd = s.FogDepthEnd; _env.FogDepthCurve = s.FogDepthCurve;
     }
 }

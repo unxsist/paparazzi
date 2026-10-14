@@ -48,6 +48,8 @@ public partial class CelebCar : Node3D
         _speed = 9;
         Current = State.Approach;
         Hide(false);
+        Place();
+        ResetPhysicsInterpolation();   // it appears 55 m up the road, not streaking there from where it was hidden
     }
 
     public void Leave() { if (Current == State.Stopped) Current = State.Leave; }
@@ -88,6 +90,8 @@ public partial class CelebCar : Node3D
         _speed = Mathf.MoveToward(_speed, target, (target > _speed ? 3f : 8f) * dt);
         _x += _dir * _speed * dt;
         foreach (var w in _wheels) w.RotateObjectLocal(Vector3.Right, -_speed * dt / 0.34f);
-        GlobalTransform = new Transform3D(new Basis(Vector3.Up, _dir > 0 ? -Mathf.Pi / 2 : Mathf.Pi / 2), new Vector3(_x, 0, _z));
+        Place();
     }
+
+    private void Place() => GlobalTransform = new Transform3D(new Basis(Vector3.Up, _dir > 0 ? -Mathf.Pi / 2 : Mathf.Pi / 2), new Vector3(_x, 0, _z));
 }

@@ -7,7 +7,9 @@ namespace Flash.Cameras;
 /// boom. Alive like GTA 1/2's: it looks ahead of where Lou is going, pulls back as he speeds up,
 /// swings round behind the bike as it turns (not on foot: with camera-relative walking that
 /// would chase itself in circles; never while you orbit by hand) and banks a touch into fast turns. Q/E and the right stick orbit, the wheel and
-/// the d-pad zoom. Built in code so the scene file stays trivial.
+/// the d-pad zoom. Built in code so the scene file stays trivial. No depth of field: the whole frame
+/// stays sharp. The rig moves every rendered frame (not on the physics tick), so it follows Lou's
+/// interpolated position and is not interpolated itself.
 /// </summary>
 public partial class TopDownRig : Node3D
 {
@@ -40,12 +42,11 @@ public partial class TopDownRig : Node3D
 
     public override void _Ready()
     {
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         _tilt = new Node3D { Name = "Tilt" };
         AddChild(_tilt);
         // No spring arm: the boom keeps the camera above every roofline on purpose, so nothing is in the way.
         Camera = new Camera3D { Name = "RoamCamera", Fov = 38, Near = 1f, Far = 600 };
-        _tilt_shift = new CameraAttributesPractical { DofBlurFarEnabled = true, DofBlurNearEnabled = true, DofBlurAmount = 0.045f };
-        Camera.Attributes = _tilt_shift;
         _tilt.AddChild(Camera);
         if (Target is not null) _lastTargetYaw = Target.GlobalRotation.Y;
         Apply();
@@ -74,7 +75,7 @@ public partial class TopDownRig : Node3D
             var leadGoal = vel * (bike ? LeadBike : LeadFoot);
             if (leadGoal.Length() > 9f) leadGoal = leadGoal.Normalized() * 9f;
             _lead = _lead.Lerp(leadGoal, 1 - Mathf.Exp(-(leadGoal.Length() > _lead.Length() ? 2.2f : 1.4f) * dt));
-            var goal = Target.GlobalPosition + _lead;
+            var goal = Target.GetGlobalTransformInterpolated().Origin + _lead;
             GlobalPosition = GlobalPosition.Lerp(goal, 1 - Mathf.Exp(-Follow * dt));
 
             if (AutoYaw && bike && player is not null && _manualHold <= 0 && speed > 1.2f)
@@ -98,8 +99,6 @@ public partial class TopDownRig : Node3D
         UpdateCutaway();
     }
 
-    private CameraAttributesPractical _tilt_shift = null!;
-
     /// <summary>
     /// The see-through hole: tells the surface shader where Lou is on screen and how far away, so
     /// geometry in front of him dissolves in a soft circle. Off while the viewfinder is up.
@@ -108,16 +107,12 @@ public partial class TopDownRig : Node3D
     {
         var on = Target is not null && Camera.Current;
         if (!on) { RenderingServer.GlobalShaderParameterSet("cut_params", new Vector4(0, 0, 0, 0)); return; }
-        var head = Target!.GlobalPosition + Vector3.Up * 1.0f;
+        var head = Target!.GetGlobalTransformInterpolated().Origin + Vector3.Up * 1.0f;
         var size = GetViewport().GetVisibleRect().Size;
         var screen = Camera.UnprojectPosition(head) / size;
         var depth = -(Camera.GlobalTransform.AffineInverse() * head).Z;
         var radius = 0.13f * (38f / Camera.Fov);
         RenderingServer.GlobalShaderParameterSet("cut_params", new Vector4(screen.X, screen.Y, radius, depth));
-        // Subtle tilt-shift: sharp around Lou, softening toward the top and bottom of the frame.
-        var dist = Camera.GlobalPosition.DistanceTo(Target.GlobalPosition);
-        _tilt_shift.DofBlurFarDistance = dist + 9; _tilt_shift.DofBlurFarTransition = 22;
-        _tilt_shift.DofBlurNearDistance = Mathf.Max(1, dist - 9); _tilt_shift.DofBlurNearTransition = 8;
     }
 
     private void Apply()

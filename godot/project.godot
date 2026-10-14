@@ -37,6 +37,7 @@ locale/fallback="en"
 
 3d/physics_engine="Jolt Physics"
 common/physics_ticks_per_second=60
+common/physics_interpolation=true
 
 [rendering]
 
@@ -45,9 +46,12 @@ renderer/rendering_method.mobile="mobile"
 anti_aliasing/quality/msaa_3d=2
 anti_aliasing/quality/screen_space_aa=0
 lights_and_shadows/directional_shadow/size=4096
-lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
+environment/ssao/half_size=false
 environment/defaults/default_clear_color=Color(0.56, 0.78, 0.95, 1)
 textures/vram_compression/import_etc2_astc=true
+textures/default_filters/anisotropic_filtering_level=4
 
 [shader_globals]
 
@@ -65,7 +69,7 @@ window_level={
 }
 wet_level={
 "type": "float",
-"value": 1.0
+"value": 0.0
 }
 planar_tex={
 "type": "sampler2D",

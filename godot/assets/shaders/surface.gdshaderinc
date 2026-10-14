@@ -1,7 +1,7 @@
 // The Flash! surface: every model's material becomes this (see src/World/Surfaces.cs).
 // Base colour from the Blender material, vertex-colour masks baked in Blender (R ambient occlusion,
 // G edge wear, B grime, A sway), world-space tiling detail for big surfaces, height grime on walls,
-// time-of-day emission for neon and lit windows, the soft see-through hole around Lou, and the
+// time-of-day emission for neon and lit windows, the see-through hole around Lou, and the
 // street mirror from src/Look/PlanarReflection.cs. Define FAR for the backdrop: no scene fog, its own haze.
 // Define FACE for painted character skin: the eyes, brows and mouth drawn on it (face_paint.gdshaderinc).
 
@@ -73,10 +73,6 @@ void vertex() {
 	v_wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
-float ign(vec2 p) {
-	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
-}
-
 void fragment() {
 	// The mirror camera sits below the road plane (y = 0): it must not see the street's underside.
 	// The see-through hole and the street mirror are for the game camera only, not for reflection
@@ -86,16 +82,15 @@ void fragment() {
 	if (mirror_pass && v_wpos.y < 0.02) {
 		discard;
 	}
-	// The see-through hole: fragments in front of Lou, inside a soft screen circle around him,
-	// dissolve with a dither. Only for the main perspective camera (shadow maps are orthographic).
+	// The see-through hole: fragments in front of Lou, inside a screen circle around him, are cut
+	// away with a clean edge (a dithered fade read as grain). Only for the main perspective camera
+	// (shadow maps are orthographic).
 	if (cutaway && main_view && !mirror_pass && cut_params.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
 		float depth = -VERTEX.z;
 		if (depth < cut_params.w - 1.5) {
 			vec2 d = SCREEN_UV - cut_params.xy;
 			d.x *= VIEWPORT_SIZE.x / VIEWPORT_SIZE.y;
-			float r = length(d) / cut_params.z;
-			float keep = smoothstep(0.55, 1.0, r);
-			if (keep < ign(FRAGCOORD.xy)) {
+			if (length(d) < 0.8 * cut_params.z) {
 				discard;
 			}
 		}
@@ -204,14 +199,15 @@ void fragment() {
 		// further away: the taps step away from the camera along the ground.
 		vec3 eye = v_wpos - CAMERA_POSITION_WORLD;
 		vec3 away = normalize(vec3(eye.x, 0.0, eye.z) + vec3(0.0001));
-		float stride = mix(0.03, 0.13, 1.0 - pool) * length(eye) / 30.0;
-		vec2 rip = (wn.xz - n.xz) * (1.0 - 0.6 * wet);
+		// Taps about a mirror texel apart, so the linear filter joins them into one smooth streak
+		// (no per-pixel jitter: that read as grain, and no visible ghost copies either).
+		float stride = mix(0.008, 0.035, 1.0 - pool) * length(eye) / 30.0;
+		vec2 rip = (wn.xz - n.xz) * (0.4 - 0.25 * wet);
 		vec4 r = vec4(0.0);
 		float wsum = 0.0;
-		float jitter = ign(FRAGCOORD.xy); // dithered taps: a smooth streak, not six ghost copies
-		for (int i = 0; i < 6; i++) {
-			float wt = 1.0 - 0.15 * float(i);
-			vec4 c = planar_vp * vec4(v_wpos + vec3(rip.x, 0.0, rip.y) + away * ((float(i) + jitter) * stride), 1.0);
+		for (int i = 0; i < 12; i++) {
+			float wt = 1.0 - 0.075 * float(i);
+			vec4 c = planar_vp * vec4(v_wpos + vec3(rip.x, 0.0, rip.y) + away * ((float(i) + 0.5) * stride), 1.0);
 			vec2 ruv = vec2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
 			r += wt * (c.w > 0.0 ? texture(planar_tex, ruv) : vec4(0.0));
 			wsum += wt;

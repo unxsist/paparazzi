@@ -3,18 +3,17 @@ using Godot;
 namespace Flash.Photo;
 
 /// <summary>
-/// The tabloid photo look applied to a captured frame: a punchy print grade, a vignette, film grain;
-/// flash shots get the harsh flash look (a bright centre falling off into dark edges).
+/// The tabloid photo look applied to a captured frame: a punchy print grade and a vignette, no grain
+/// (photos stay clean); flash shots get the harsh flash look (a bright centre falling off into dark edges).
 /// </summary>
 public static class PhotoLook
 {
-    public static Image Apply(Image source, bool flash, int seed)
+    public static Image Apply(Image source, bool flash)
     {
         var img = (Image)source.Duplicate();
         img.Convert(Image.Format.Rgb8);
         int w = img.GetWidth(), h = img.GetHeight();
         var data = img.GetData();
-        var rng = new Random(seed);
         float cx = w / 2f, cy = h / 2f, maxD = MathF.Sqrt(cx * cx + cy * cy);
         var contrast = flash ? 1.24f : 1.12f;
         for (var y = 0; y < h; y++)
@@ -37,8 +36,7 @@ public static class PhotoLook
                 r = 0.5f + (r - 0.5f) * contrast; g = 0.5f + (g - 0.5f) * contrast; b = 0.5f + (b - 0.5f) * contrast;
                 r += 0.025f * lum; b -= 0.02f * lum;
                 var vig = 1 - (flash ? 0.45f : 0.28f) * Smooth(0.42f, 1.0f, d);
-                var grain = (float)(rng.NextDouble() - 0.5) * 0.055f * (1 - 0.5f * lum);
-                r = r * vig + grain; g = g * vig + grain; b = b * vig + grain;
+                r *= vig; g *= vig; b *= vig;
                 r = r * 0.97f + 0.015f; g = g * 0.97f + 0.015f; b = b * 0.97f + 0.02f;
                 data[i] = ToByte(r); data[i + 1] = ToByte(g); data[i + 2] = ToByte(b);
             }
