@@ -66,15 +66,15 @@ public partial class Viewfinder : Node3D
         _flashLight = new OmniLight3D { LightEnergy = 0, OmniRange = 14, LightColor = new Color(1, 0.97f, 0.9f), ShadowEnabled = false };
         AddChild(_flashLight);
         FocalMm = (float)Game.Instance.Lens.MinMm;
-        _shutterSfx = new AudioStreamPlayer { Stream = global::Flash.Audio.Sfx.Shutter, VolumeDb = -6 };
-        _flashSfx = new AudioStreamPlayer { Stream = global::Flash.Audio.Sfx.Flash, VolumeDb = -10 };
+        _shutterSfx = new AudioStreamPlayer { Stream = global::Flash.Audio.Sfx.Shutter, VolumeDb = -6, Bus = "Effects" };
+        _flashSfx = new AudioStreamPlayer { Stream = global::Flash.Audio.Sfx.Flash, VolumeDb = -10, Bus = "Effects" };
         AddChild(_shutterSfx); AddChild(_flashSfx);
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
         if (!Active) return;
-        if (e is InputEventMouseMotion m) Look(-m.Relative.X * MouseSensitivity, -m.Relative.Y * MouseSensitivity);
+        if (e is InputEventMouseMotion m) Look(-m.Relative.X * MouseSensitivity * Sensitivity, -m.Relative.Y * MouseSensitivity * Sensitivity * Invert);
     }
 
     public override void _Process(double delta)
@@ -84,13 +84,13 @@ public partial class Viewfinder : Node3D
         FollowEye();
         _flashLight.LightEnergy = Mathf.MoveToward((float)_flashLight.LightEnergy, 0, 80 * dt);
 
-        var wantActive = Input.IsActionPressed("aim") && !Player.Mounted || _forced;
+        var wantActive = Input.IsActionPressed("aim") && !Player.Mounted && Game.Instance.InPlay || _forced;
         if (wantActive != Active) SetActive(wantActive);
         if (!Active) return;
 
         var lens = Game.Instance.Lens;
         var stick = Input.GetVector("cam_rotate_left", "cam_rotate_right", "lens_in", "lens_out");
-        if (stick.LengthSquared() > 0.02f) Look(-stick.X * StickSensitivity * dt, -stick.Y * StickSensitivity * dt);
+        if (stick.LengthSquared() > 0.02f) Look(-stick.X * StickSensitivity * Sensitivity * dt, -stick.Y * StickSensitivity * Sensitivity * Invert * dt);
         if (Input.IsActionJustPressed("cam_zoom_in")) FocalMm = Mathf.Min((float)lens.MaxMm, FocalMm * 1.15f);
         if (Input.IsActionJustPressed("cam_zoom_out")) FocalMm = Mathf.Max((float)lens.MinMm, FocalMm / 1.15f);
         if (Input.IsActionJustPressed("shutter_faster")) ShutterIndex = Mathf.Min(Shutters.Length - 1, ShutterIndex + 1);
@@ -137,6 +137,10 @@ public partial class Viewfinder : Node3D
 
     /// <summary>At Lou's eye where he is drawn this frame, turned as he faces now (mouse look stays immediate).</summary>
     private void FollowEye() => GlobalTransform = new Transform3D(Player.Head.GlobalBasis, Player.Head.GetGlobalTransformInterpolated().Origin);
+
+    /// <summary>The look sensitivity and invert settings.</summary>
+    private static float Sensitivity => Settings.Current.LookSensitivity;
+    private static float Invert => Settings.Current.InvertLook ? -1f : 1f;
 
     private bool _forced;
     public void SetFlash(bool on) => Flash = on;

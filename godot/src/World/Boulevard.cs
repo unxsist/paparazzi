@@ -101,10 +101,10 @@ public partial class Boulevard : Node3D
         }
     }
 
-    /// <summary>Box-projected probes along the street so chrome, car paint, glass and wet asphalt reflect the right facades.</summary>
+    /// <summary>Box-projected probes along the street so chrome, car paint, glass and wet asphalt reflect the right facades (Forward+; the settings show or hide them).</summary>
     private void BuildReflections()
     {
-        if (!Flash.Look.Quality.Reflections) return;
+        if (!Flash.Look.Quality.ForwardPlus) return;
         for (var x = MinX + Segment / 2; x < MaxX; x += Segment)
         {
             var probe = new ReflectionProbe

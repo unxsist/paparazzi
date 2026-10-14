@@ -67,6 +67,7 @@ public partial class TimeOfDay : Node
 
     public override void _Ready()
     {
+        ProcessMode = ProcessModeEnum.Always;   // settings changed in the pause menu show at once
         _gradient = new Gradient();
         _grade = new GradientTexture1D { Gradient = _gradient, Width = 256 };
         Env.TonemapMode = Godot.Environment.ToneMapper.Agx;
@@ -84,26 +85,28 @@ public partial class TimeOfDay : Node
         Env.FogDepthBegin = 55; Env.FogDepthEnd = FogReach; Env.FogDepthCurve = 0.7f;
         Env.FogAerialPerspective = 0.35f;
         Env.FogSkyAffect = 0.6f;
-        Env.SsaoEnabled = true; Env.SsaoRadius = 1.6f; Env.SsaoIntensity = 2.2f; Env.SsaoDetail = 0.6f;
+        Env.SsaoRadius = 1.6f; Env.SsaoIntensity = 2.2f; Env.SsaoDetail = 0.6f;
         // No screen-space bounce light (SSIL): it added little and its half-resolution sampling
         // left checkered blotches that crawl as the camera moves.
         Env.SsilEnabled = false;
-        Env.GlowEnabled = true; Env.GlowBloom = 0.015f; Env.GlowHdrThreshold = 1.25f;
+        Env.GlowBloom = 0.015f; Env.GlowHdrThreshold = 1.25f;
         var hz = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--haze");
         if (hz >= 0 && hz + 1 < OS.GetCmdlineUserArgs().Length) _hazeOverride = float.Parse(OS.GetCmdlineUserArgs()[hz + 1], System.Globalization.CultureInfo.InvariantCulture);
         var tm = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--tonemap");
         if (tm >= 0 && tm + 1 < OS.GetCmdlineUserArgs().Length)
             Env.TonemapMode = OS.GetCmdlineUserArgs()[tm + 1] switch { "aces" => Godot.Environment.ToneMapper.Aces, "filmic" => Godot.Environment.ToneMapper.Filmic, _ => Godot.Environment.ToneMapper.Agx };
         Env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
-        if (Quality.Reflections)
-        {
-            Env.SsrEnabled = true; Env.SsrMaxSteps = 72; Env.SsrFadeIn = 0.12f; Env.SsrFadeOut = 2.5f; Env.SsrDepthTolerance = 0.25f;
-        }
-        if (Quality.BounceLight)
-        {
-            Env.SdfgiEnabled = true; Env.SdfgiCascades = 4; Env.SdfgiMinCellSize = 0.25f; Env.SdfgiUseOcclusion = true;
-            Env.SdfgiBounceFeedback = 0.4f; Env.SdfgiEnergy = 0.9f; Env.SdfgiReadSkyLight = true;
-        }
+        Env.SsrFadeIn = 0.12f; Env.SsrFadeOut = 2.5f; Env.SsrDepthTolerance = 0.25f;
+        Env.SdfgiCascades = 4; Env.SdfgiMinCellSize = 0.25f; Env.SdfgiUseOcclusion = true;
+        Env.SdfgiBounceFeedback = 0.4f; Env.SdfgiEnergy = 0.9f; Env.SdfgiReadSkyLight = true;
+        _sky = Env.Sky?.SkyMaterial as ProceduralSkyMaterial;
+        if (_sky is not null) { _sky.SunAngleMax = 8; _sky.SunCurve = 0.4f; }
+        // Clean shadows: a crisp edge with a little filtering. No angular size: its contact-hardening
+        // penumbras are sampled with per-pixel noise, which read as grain.
+        Sun.LightAngularDistance = 0;
+        Sun.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;   // turned every frame by the clock
+        ApplySettings();
+        Settings.Changed += OnSettings;
         // harness: --nofx ssr,ssao,soft,glow,fog,sdfgi switches screen effects off (for A/B captures)
         var nf = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--nofx");
         if (nf >= 0 && nf + 1 < OS.GetCmdlineUserArgs().Length)
@@ -121,16 +124,26 @@ public partial class TimeOfDay : Node
                     case "probes": foreach (var p in Probes) p.Visible = false; break;
                     case "skyhq": if (Env.Sky is { } sky) sky.ProcessMode = Sky.ProcessModeEnum.Quality; break;
                 }
-        _sky = Env.Sky?.SkyMaterial as ProceduralSkyMaterial;
-        if (_sky is not null) { _sky.SunAngleMax = 8; _sky.SunCurve = 0.4f; }
-        // Clean shadows: a crisp edge with a little filtering. No angular size: its contact-hardening
-        // penumbras are sampled with per-pixel noise, which read as grain.
-        Sun.ShadowEnabled = true;
-        Sun.LightAngularDistance = 0;
-        Sun.ShadowBlur = 1.0f;
-        Sun.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;   // turned every frame by the clock
-        Sun.DirectionalShadowMaxDistance = 140;
         Apply(true);
+    }
+
+    public override void _ExitTree() => Settings.Changed -= OnSettings;
+
+    private void OnSettings(string key) => ApplySettings();
+
+    /// <summary>The player's lighting settings: shadows, SSAO, SSR, GI, glow, reflection probes.</summary>
+    private void ApplySettings()
+    {
+        var s = Settings.Current;
+        Sun.ShadowEnabled = s.Shadows > 0;
+        Sun.DirectionalShadowMaxDistance = s.Shadows switch { 1 => 80, 2 => 110, 3 => 140, _ => 180 };
+        Sun.ShadowBlur = s.Shadows switch { 1 => 0f, 2 => 0.8f, _ => 1f };
+        Env.SsaoEnabled = s.Ssao > 0;
+        Env.SsrEnabled = s.Ssr > 0;
+        Env.SsrMaxSteps = s.Ssr >= 2 ? 72 : 48;
+        Env.SdfgiEnabled = s.Gi;
+        Env.GlowEnabled = s.Glow;
+        foreach (var p in Probes) p.Visible = s.Probes;
     }
 
     public override void _Process(double delta) => Apply(false);
@@ -177,7 +190,7 @@ public partial class TimeOfDay : Node
         Env.GlowHdrThreshold = Mathf.Lerp(1.25f, 0.85f, k.Lamps);
         Env.GlowBloom = Mathf.Lerp(0.015f, 0.05f, k.Lamps);
         foreach (var l in ShopLights) l.LightEnergy = 2.2f * k.Lamps;
-        Env.TonemapExposure = k.Exposure * (_compat ? 0.8f : 1f);
+        Env.TonemapExposure = k.Exposure * (_compat ? 0.8f : 1f) * Settings.Current.Brightness;
         Env.AdjustmentSaturation = k.Saturation; Env.AdjustmentContrast = k.Contrast;
         foreach (var l in Lamps) l.LightEnergy = 4.5f * k.Lamps;
         Wetness = Mathf.SmoothStep(0.3f, 0.9f, k.Lamps);

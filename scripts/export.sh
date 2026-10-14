@@ -23,6 +23,7 @@ for target in "${TARGETS[@]}"; do
       "$GODOT" --headless --path godot --export-release "$preset" "$PWD/dist/$name/$bin"
       [ -f "dist/$name/$bin" ] || { echo "export failed: $target" >&2; exit 1; }
       cp -r content "dist/$name/content"
+      echo "$TAG" > "dist/$name/content/version.txt"   # shown on the title screen
       ;;
     macos)
       # Godot zips a universal (Apple Silicon and Intel) Flash!.app; unpack it, add the content,
@@ -35,6 +36,7 @@ for target in "${TARGETS[@]}"; do
       [ -n "$app" ] || { echo "export failed: no .app in the macOS zip" >&2; exit 1; }
       [ "$app" = "dist/$name/Flash.app" ] || mv "$app" "dist/$name/Flash.app"
       cp -r content "dist/$name/Flash.app/Contents/Resources/content"
+      echo "$TAG" > "dist/$name/Flash.app/Contents/Resources/content/version.txt"
       if command -v "$RCODESIGN" >/dev/null 2>&1; then
         "$RCODESIGN" sign "dist/$name/Flash.app" >/dev/null
       else

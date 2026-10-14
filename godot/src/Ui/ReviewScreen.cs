@@ -98,10 +98,16 @@ public partial class ReviewScreen : CanvasLayer
 
     private static Control Rule(int thickness) => new ColorRect { Color = UiStyle.Ink, CustomMinimumSize = new Vector2(0, thickness) };
 
+    /// <summary>The frame the album was closed with the pause button (so the pause menu does not open on the same press).</summary>
+    public static ulong ClosedByPauseFrame { get; private set; }
+
+    public bool IsOpen => _root.Visible;
+
     public override void _Process(double delta)
     {
-        if (Input.IsActionJustPressed("review")) Toggle(!_root.Visible);
-        if (_root.Visible && Input.IsActionJustPressed("pause")) Toggle(false);
+        // Only in play, and not over the pause menu (which pauses the tree).
+        if (Input.IsActionJustPressed("review") && Game.Instance.InPlay && (_root.Visible || !GetTree().Paused)) Toggle(!_root.Visible);
+        if (_root.Visible && Input.IsActionJustPressed("pause")) { Toggle(false); ClosedByPauseFrame = Engine.GetProcessFrames(); }
     }
 
     public void Toggle(bool open)

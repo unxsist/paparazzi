@@ -10,7 +10,8 @@ public partial class Crowd : Node3D
 {
     public Boulevard Street { get; set; } = null!;
     public Signals Signals { get; set; } = null!;
-    [Export] public int Wanderers = 28;
+    /// <summary>From the crowd density setting (10, 18 or 28).</summary>
+    [Export] public int Wanderers = Settings.Current.Wanderers;
 
     private readonly RandomNumberGenerator _rng = new() { Seed = 2026 };
 

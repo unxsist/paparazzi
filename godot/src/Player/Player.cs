@@ -85,10 +85,11 @@ public partial class Player : CharacterBody3D
     public override void _PhysicsProcess(double delta)
     {
         var dt = (float)delta;
-        if (Input.IsActionJustPressed("mount") && !Aiming) SetMounted(!Mounted);
+        var playing = Flash.App.Game.Instance.InPlay;   // not on the title screen
+        if (playing && Input.IsActionJustPressed("mount") && !Aiming) SetMounted(!Mounted);
 
-        var input = ScriptedInput ?? Input.GetVector("move_left", "move_right", "move_forward", "move_back");
-        var sprint = ScriptedInput is not null ? ScriptedSprint : Input.IsActionPressed("sprint");
+        var input = ScriptedInput ?? (playing ? Input.GetVector("move_left", "move_right", "move_forward", "move_back") : Vector2.Zero);
+        var sprint = ScriptedInput is not null ? ScriptedSprint : playing && Input.IsActionPressed("sprint");
         var fwd = Rig?.GroundForward ?? Vector3.Forward;
         var right = Rig?.GroundRight ?? Vector3.Right;
         var velocity = Velocity;

@@ -1,0 +1,108 @@
+key,en,nl
+menu.play,Play,Spelen
+menu.settings,Settings,Instellingen
+menu.quit,Quit,Afsluiten
+menu.resume,Resume,Verder
+menu.photos,Photos,Foto's
+menu.main_menu,Main menu,Hoofdmenu
+menu.paused,Paused,Pauze
+menu.tagline,Shoot the stars. Sell the story.,Schiet de sterren. Verkoop het verhaal.
+menu.hint_select,Select,Kiezen
+menu.hint_back,Back,Terug
+settings.title,Settings,Instellingen
+settings.tab.graphics,Graphics,Graphics
+settings.tab.display,Display,Beeld
+settings.tab.audio,Audio,Geluid
+settings.tab.game,Game,Spel
+settings.group.quality,Quality,Kwaliteit
+settings.group.resolution,Resolution,Resolutie
+settings.group.antialiasing,Anti-aliasing,Anti-aliasing
+settings.group.detail,Detail,Detail
+settings.group.lighting,Lighting and shadows,Licht en schaduw
+settings.group.window,Window,Venster
+settings.group.picture,Picture,Beeld
+settings.group.volume,Volume,Volume
+settings.group.general,General,Algemeen
+settings.group.controls,Controls,Besturing
+settings.reset,Reset to defaults,Standaardwaarden
+settings.back,Back,Terug
+settings.restart_note,Takes effect when the street is next built (a new game).,Werkt zodra de straat opnieuw wordt opgebouwd (een nieuw spel).
+settings.needs_forward,Needs the Forward+ renderer.,Vereist de Forward+-renderer.
+settings.v.off,Off,Uit
+settings.v.on,On,Aan
+settings.v.low,Low,Laag
+settings.v.medium,Medium,Middel
+settings.v.high,High,Hoog
+settings.v.ultra,Ultra,Ultra
+settings.v.custom,Custom,Aangepast
+settings.v.dynamic,Dynamic,Dynamisch
+settings.v.bilinear,Bilinear,Bilineair
+settings.v.fsr2,AMD FSR 2 (temporal),AMD FSR 2 (temporeel)
+settings.v.metalfx,MetalFX,MetalFX
+settings.v.metalfx_temporal,MetalFX (temporal),MetalFX (temporeel)
+settings.v.windowed,Windowed,Venster
+settings.v.borderless,Borderless fullscreen,Randloos volledig scherm
+settings.v.exclusive,Exclusive fullscreen,Exclusief volledig scherm
+settings.v.adaptive,Adaptive,Adaptief
+settings.v.unlimited,Unlimited,Onbeperkt
+settings.v.system,System,Systeem
+settings.preset,Quality preset,Kwaliteitsprofiel
+settings.preset.desc,"Sets every graphics option below at once. Change one by hand and it becomes Custom.","Stelt alle grafische opties hieronder in één keer in. Pas je er zelf een aan, dan wordt het Aangepast."
+settings.render_scale,Render resolution,Renderresolutie
+settings.render_scale.desc,"How many pixels the 3D world is drawn with, as a share of the window. Dynamic lowers it only while frames run late; above 100% supersamples for the sharpest picture.","Met hoeveel pixels de 3D-wereld getekend wordt, als deel van het venster. Dynamisch verlaagt dit alleen als beelden te laat komen; boven 100% wordt er gesupersampled voor het scherpste beeld."
+settings.upscaler,Upscaler,Opschaler
+settings.upscaler.desc,"How a lower render resolution is stretched to the window. FSR 1 and MetalFX stay sharp; the temporal ones also smooth edges but can smear fast motion.","Hoe een lagere renderresolutie naar het venster wordt opgerekt. FSR 1 en MetalFX blijven scherp; de temporele smoothen ook randen maar kunnen snelle beweging uitsmeren."
+settings.sharpness,Sharpness,Scherpte
+settings.sharpness.desc,Sharpening after upscaling.,Verscherping na het opschalen.
+settings.msaa,MSAA,MSAA
+settings.msaa.desc,"Smooths the edges of everything with extra samples per pixel. Sharp and clean; 4x is a good balance.","Maakt de randen van alles glad met extra samples per pixel. Scherp en schoon; 4x is een goede balans."
+settings.screen_aa,Screen-space anti-aliasing,Schermruimte-anti-aliasing
+settings.screen_aa.desc,"Smooths edges MSAA misses, like thin lines and leaves. FXAA is cheap but softens the picture a little; SMAA is sharper.","Maakt randen glad die MSAA mist, zoals dunne lijnen en bladeren. FXAA is licht maar maakt het beeld iets zachter; SMAA is scherper."
+settings.taa,Temporal anti-aliasing,Temporele anti-aliasing
+settings.taa.desc,"Smooths edges and shimmer over several frames. Softens moving things a little.","Maakt randen en flikkering glad over meerdere beelden. Maakt bewegende dingen iets zachter."
+settings.debanding,Debanding,Debanding
+settings.debanding.desc,Hides colour steps in smooth gradients like the sky with a very faint dither.,Verbergt kleurstappen in vloeiende verlopen zoals de lucht met een heel lichte dither.
+settings.lod,Level of detail,Detailniveau
+settings.lod.desc,"How soon distant things swap to simpler models. Higher keeps full detail further away.","Hoe snel dingen in de verte overschakelen op eenvoudigere modellen. Hoger houdt het volle detail verder weg."
+settings.anisotropy,Texture filtering,Textuurfiltering
+settings.anisotropy.desc,Keeps the street and the walls sharp when seen at a slant (anisotropic filtering).,Houdt de straat en de muren scherp als je ze schuin ziet (anisotrope filtering).
+settings.crowd,Crowd density,Drukte op straat
+settings.crowd.desc,How many people walk the boulevard.,Hoeveel mensen er over de boulevard lopen.
+settings.shadows,Shadows,Schaduwen
+settings.shadows.desc,"How crisp shadows are and how far they reach. Low has hard edges; Off is fastest but flat.","Hoe scherp schaduwen zijn en hoe ver ze reiken. Laag heeft harde randen; Uit is het snelst maar plat."
+settings.ssao,Ambient occlusion,Ambient occlusion
+settings.ssao.desc,"Soft contact shadows in corners, under cars and where things meet (SSAO).","Zachte contactschaduwen in hoeken, onder auto's en waar dingen elkaar raken (SSAO)."
+settings.ssr,Screen-space reflections,Schermruimte-reflecties
+settings.ssr.desc,"Reflections in car paint, glass and polished stone of what is on screen.","Reflecties in autolak, glas en gepolijste steen van wat er in beeld is."
+settings.street_reflections,Wet street reflections,Reflecties op natte straat
+settings.street_reflections.desc,"Neon, lamps and people mirrored in the damp street at night. Higher is sharper.","Neon, lantaarns en mensen gespiegeld in de vochtige straat 's nachts. Hoger is scherper."
+settings.probes,Reflection probes,Reflectieprobes
+settings.probes.desc,"The street around reflected in chrome, windows and cars.","De straat eromheen weerspiegeld in chroom, ramen en auto's."
+settings.gi,Global illumination,Globale belichting
+settings.gi.desc,"Light bouncing off walls and the street onto everything around (SDFGI). Costly.","Licht dat van muren en de straat op alles eromheen kaatst (SDFGI). Zwaar."
+settings.sss,Skin shading,Huidweergave
+settings.sss.desc,Light glowing softly through skin and ears (subsurface scattering).,Licht dat zacht door huid en oren schijnt (subsurface scattering).
+settings.glow,Glow,Gloed
+settings.glow.desc,"Neon, lamps and the low sun bloom softly.","Neon, lantaarns en de lage zon stralen zacht."
+settings.window_mode,Window mode,Venstermodus
+settings.window_mode.desc,"A window, borderless fullscreen, or exclusive fullscreen (can lower input lag).","Een venster, randloos volledig scherm of exclusief volledig scherm (kan invoervertraging verlagen)."
+settings.vsync,V-Sync,V-Sync
+settings.vsync.desc,"Syncs frames to the screen so the picture never tears. Adaptive only syncs while the game keeps up.","Synchroniseert beelden met het scherm zodat het beeld nooit scheurt. Adaptief synchroniseert alleen zolang het spel het bijhoudt."
+settings.max_fps,Frame rate limit,Maximale framerate
+settings.max_fps.desc,Caps the frame rate to save power and keep the fans quiet.,Begrenst de framerate om stroom te sparen en de ventilatoren stil te houden.
+settings.ui_scale,Interface size,Grootte van de interface
+settings.ui_scale.desc,Scales the menus and the HUD.,Schaalt de menu's en de HUD.
+settings.brightness,Brightness,Helderheid
+settings.brightness.desc,The overall exposure of the picture.,De algemene belichting van het beeld.
+settings.show_fps,Performance overlay,Prestatie-overlay
+settings.show_fps.desc,"Frame rate, frame time, GPU time and render scale in the corner (also F3).","Framerate, frametijd, GPU-tijd en renderschaal in de hoek (ook F3)."
+settings.master_volume,Master volume,Hoofdvolume
+settings.master_volume.desc,Everything you hear.,Alles wat je hoort.
+settings.effects_volume,Effects volume,Effectvolume
+settings.effects_volume.desc,"The shutter, the flash and the street.","De sluiter, de flitser en de straat."
+settings.language,Language,Taal
+settings.language.desc,The language of menus and text. System follows your computer.,De taal van menu's en tekst. Systeem volgt je computer.
+settings.look_sensitivity,Look sensitivity,Kijkgevoeligheid
+settings.look_sensitivity.desc,How fast the viewfinder turns with the mouse or the stick.,Hoe snel de zoeker draait met de muis of de stick.
+settings.invert_look,Invert look,Kijken omkeren
+settings.invert_look.desc,Pushing up looks down in the viewfinder.,Omhoog duwen kijkt omlaag in de zoeker.

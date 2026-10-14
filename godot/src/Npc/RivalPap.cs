@@ -45,7 +45,7 @@ public partial class RivalPap : CharacterBody3D
         _say = DevLabels.Make("", Height + 0.45f, new Color("#ffd166"), 48);
         AddChild(_say);
         AddChild(DevLabels.Make("Vic", Height + 0.1f, new Color("#cccccc"), 40));
-        _click = new AudioStreamPlayer3D { Stream = Flash.Audio.Sfx.Shutter, UnitSize = 6, MaxDistance = 40, Position = new Vector3(0, 1.5f, 0) };
+        _click = new AudioStreamPlayer3D { Stream = Flash.Audio.Sfx.Shutter, UnitSize = 6, MaxDistance = 40, Position = new Vector3(0, 1.5f, 0), Bus = "Effects" };
         AddChild(_click);
         _walker = new Walker(this, 0.32f, Speed * 1.6f, priority: 0.8f);
         PickGoal();

@@ -20,6 +20,10 @@ namespace Flash.App;
 ///   --walk x,y        hold the stick there (camera-relative; with --mount: steer, throttle);  --sprint  hold sprint
 ///   --trace           print Lou's position, speed and the camera yaw every 10 frames;  --quit  quit after --frames (no capture; works headless)
 ///   --faces a,b       the face studio (FaceStudio.cs): those characters' heads through the expressions;  --exprs e,f  --hold s  --sheet dir
+///   --menu            show the title screen in a harness run (otherwise harness runs go straight into play);  --play  skip it in a normal run
+///   --settings [tab]  open the settings (graphics, display, audio, game);  --pause  open the pause menu
+///   --settings-selftest  step every setting through its values once (with --quit: a headless check)
+/// Harness runs (--shot, --quit, --faces, --fixedres) leave the player's settings file alone (src/App/Settings.cs).
 /// </summary>
 public partial class Main : Node3D
 {
@@ -100,7 +104,7 @@ public partial class Main : Node3D
                     break;
             }
         }
-        GD.Print($"Flash! booted; renderer={RenderingServer.GetCurrentRenderingMethod()} adapter={RenderingServer.GetVideoAdapterName()} quality={Flash.Look.Quality.Current}");
+        GD.Print($"Flash! booted; renderer={RenderingServer.GetCurrentRenderingMethod()} adapter={RenderingServer.GetVideoAdapterName()} preset={Flash.Look.Quality.Name(Settings.Current.PresetIndex)} settings={(Settings.Harness ? "harness defaults" : "user")}");
         AddChild(new Flash.Look.RenderScale { Name = "RenderScale" });
 
         _sun = GetNodeOrNull<DirectionalLight3D>("Sun");
@@ -110,8 +114,8 @@ public partial class Main : Node3D
         if (_sun is not null && _env is not null)
             AddChild(new Flash.Look.TimeOfDay { Name = "TimeOfDay", Sun = _sun, Env = _env, Lamps = _street.Lamps, ShopLights = _street.ShopLights, Probes = _street.Probes });
         // The street mirror (High and Ultra). Harness: --noplanar to compare, --planar <strength>.
-        if (_env is not null && Flash.Look.Quality.Reflections && !OS.GetCmdlineUserArgs().Contains("--noplanar"))
-            AddChild(new Flash.Look.PlanarReflection { Name = "StreetMirror", Source = _env, Scale = Flash.Look.Quality.Current == Flash.Look.Quality.Level.Ultra ? 0.75f : 0.5f });
+        if (_env is not null && Flash.Look.Quality.ForwardPlus && !OS.GetCmdlineUserArgs().Contains("--noplanar"))
+            AddChild(new Flash.Look.PlanarReflection { Name = "StreetMirror", Source = _env });
         var planarArg = Array.IndexOf(OS.GetCmdlineUserArgs(), "--planar");
         if (planarArg >= 0 && planarArg + 1 < OS.GetCmdlineUserArgs().Length && float.TryParse(OS.GetCmdlineUserArgs()[planarArg + 1], System.Globalization.CultureInfo.InvariantCulture, out var planarStrength))
             RenderingServer.GlobalShaderParameterSet("planar_strength", planarStrength);
@@ -163,9 +167,14 @@ public partial class Main : Node3D
         if (_yaw is { } yaw) _rig.SetYaw(Mathf.DegToRad(yaw));
         if (_at is { } at) { _player.Position = at; _rig.Position = at; _player.ResetPhysicsInterpolation(); }
         if (_walk is { } stick) { _player.ScriptedInput = stick; _player.ScriptedSprint = _sprint; }
-        AddChild(new Hud { Name = "Hud", Viewfinder = _viewfinder });
+        var hud = new Hud { Name = "Hud", Viewfinder = _viewfinder };
+        AddChild(hud);
         _reviewScreen = new ReviewScreen { Name = "Review" };
         AddChild(_reviewScreen);
+        // The title screen over the live street (not in harness runs unless --menu), and the pause menu.
+        var title = (!Settings.Harness || args.Contains("--menu")) && !args.Contains("--play");
+        AddChild(new MainMenu { Name = "Menu", Rig = _rig, Hud = hud, Review = _reviewScreen, StartOnTitle = title });
+        if (args.Contains("--settings-selftest")) Callable.From(Settings.SelfTest).CallDeferred();
     }
 
     public override void _Process(double delta)

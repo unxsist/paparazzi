@@ -7,8 +7,9 @@ namespace Flash.Look;
 /// reflections only see what is on screen, and from 65 degrees up the street mirrors the facades
 /// and sky above the top of the frame. So a second camera, mirrored in the road plane, renders the
 /// scene from below into a smaller HDR target every frame, and the surface shader projects each
-/// street point with it to find the reflection (surface.gdshaderinc). High and Ultra quality only,
-/// and only while the street is wet (TimeOfDay.Wetness: after dark); by day it does not render.
+/// street point with it to find the reflection (surface.gdshaderinc). Forward+ only; it renders
+/// only while the street is wet (TimeOfDay.Wetness: after dark) and the street reflections
+/// setting is on, at the resolution that setting picks.
 /// </summary>
 public partial class PlanarReflection : Node
 {
@@ -19,8 +20,6 @@ public partial class PlanarReflection : Node
 
     /// <summary>The world's environment: sky, ambient light and fog are copied from it every frame.</summary>
     public Godot.Environment Source { get; set; } = null!;
-    /// <summary>Mirror resolution relative to the screen.</summary>
-    public float Scale { get; set; } = 0.5f;
 
     private SubViewport _view = null!;
     private Camera3D _camera = null!;
@@ -34,6 +33,7 @@ public partial class PlanarReflection : Node
     public override void _Ready()
     {
         ProcessPriority = 1000; // after the camera rigs have moved this frame
+        ProcessMode = ProcessModeEnum.Always;   // and in the pause menu, where the settings can turn it off
         _view = new SubViewport
         {
             // Transparent: the sky stays out of the mirror image (alpha 0) and the shader adds it per surface.
@@ -75,7 +75,8 @@ public partial class PlanarReflection : Node
         var t = source.GlobalTransform;
         // Tells the shaders which camera is the game's, so probes and the mirror itself skip the mirror.
         RenderingServer.GlobalShaderParameterSet("main_camera", new Vector4(t.Origin.X, t.Origin.Y, t.Origin.Z, 1));
-        var on = TimeOfDay.Wetness > 0.01f;
+        var scale = Flash.App.Settings.Current.StreetMirrorScale;
+        var on = TimeOfDay.Wetness > 0.01f && scale > 0;
         if (on != _on)
         {
             _on = on;
@@ -84,7 +85,7 @@ public partial class PlanarReflection : Node
         }
         if (!on) return;
         var screen = main.GetVisibleRect().Size;
-        var size = (Vector2I)(screen * Scale);
+        var size = (Vector2I)(screen * scale);
         if (_view.Size != size) _view.Size = size;
         _camera.Near = source.Near; _camera.Far = source.Far; _camera.KeepAspect = Camera3D.KeepAspectEnum.Height;
         var forward = -t.Basis.Z;

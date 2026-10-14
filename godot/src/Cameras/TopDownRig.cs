@@ -29,6 +29,10 @@ public partial class TopDownRig : Node3D
     [Export] public float SpeedFov = 10f;
     [Export] public bool AutoYaw = true;
 
+    /// <summary>The title screen: a slow, lower turn round Lou, who sits right of centre (the menu is on the left); no input.</summary>
+    public bool Attract { get; set; }
+    [Export] public float AttractPitch = 50f;
+
     public Node3D? Target { get; set; }
     public Camera3D Camera { get; private set; } = null!;
     public float Yaw { get; private set; }
@@ -55,6 +59,15 @@ public partial class TopDownRig : Node3D
     public override void _Process(double delta)
     {
         var dt = (float)delta;
+        if (Attract)
+        {
+            Yaw += 0.05f * dt;
+            _speed01 = 0; _roll = 0; _lead = Vector3.Zero;
+            if (Target is not null) GlobalPosition = Target.GetGlobalTransformInterpolated().Origin - GroundRight * 7f;
+            Apply();
+            UpdateCutaway();
+            return;
+        }
         var orbit = Input.GetAxis("cam_rotate_left", "cam_rotate_right");
         if (Mathf.Abs(orbit) > 0.01f) { Yaw -= orbit * OrbitSpeed * dt; _manualHold = 2.5f; }
         _manualHold = Mathf.Max(0, _manualHold - dt);
@@ -119,7 +132,7 @@ public partial class TopDownRig : Node3D
     {
         Rotation = new Vector3(0, Yaw, 0);
         // tighter zoom tilts down a little (more faces, less roof); speed tilts up (more street ahead)
-        var pitch = Pitch + Mathf.Lerp(2f, -6f, Zoom) + 6f * _speed01;
+        var pitch = Attract ? AttractPitch : Pitch + Mathf.Lerp(2f, -6f, Zoom) + 6f * _speed01;
         _tilt.Rotation = new Vector3(-Mathf.DegToRad(pitch), 0, 0);
         Camera.Position = new Vector3(0, 0, Distance);
         Camera.Rotation = new Vector3(0, 0, _roll);

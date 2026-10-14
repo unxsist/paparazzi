@@ -72,7 +72,12 @@ public partial class Hud : CanvasLayer
         Viewfinder.Capturing += () => { _capturing = true; Refresh(); };
         Viewfinder.Captured += () => { _capturing = false; _blinkAt = Time.GetTicksMsec() / 1000.0; Refresh(); };
         SetHints(false);
+        Settings.Changed += OnSettings;
     }
+
+    public override void _ExitTree() => Settings.Changed -= OnSettings;
+
+    private void OnSettings(string key) { if (key is "language" or "*") SetHints(Viewfinder.Active); }
 
     private void SetHints(bool aiming)
     {
