@@ -17,7 +17,7 @@ orders. Satire with a conscience: the world remembers whether you were a sleaze 
 celebrities secretly tip off.
 
 - Engine: Godot 4.7.2 .NET (C#), Forward+. Assets generated with Blender 4.5 Python.
-- Target: PC on Steam (Windows, Linux), keyboard+mouse and controller, Steam Deck as a goal.
+- Target: PC on Steam (Windows, Linux, macOS), keyboard+mouse and controller, Steam Deck as a goal.
 - Status: pre-production. Milestone 1 is "the photo toy" (see `docs/PLAN.md`).
 
 See `docs/DESIGN.md` for the design.

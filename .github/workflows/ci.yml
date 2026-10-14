@@ -1,4 +1,4 @@
-# Every push to main: the checks, Linux and Windows builds, then a tag v<VERSION>.<run number> and a
+# Every push to main: the checks, Linux, Windows and macOS builds, then a tag v<VERSION>.<run number> and a
 # GitHub release with the builds. Pull requests get the checks and the builds, without a release.
 name: CI
 
@@ -48,7 +48,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/godot
-          key: godot-${{ env.GODOT_VERSION }}-mono-linux-windows-v1
+          key: godot-${{ env.GODOT_VERSION }}-mono-linux-windows-macos-v2
       - name: Download Godot
         if: steps.godot.outputs.cache-hit != 'true'
         run: scripts/ci/fetch-godot.sh
@@ -62,11 +62,12 @@ jobs:
           path: godot/.godot
           key: import-${{ env.GODOT_VERSION }}-${{ hashFiles('godot/assets/**', 'godot/project.godot') }}
           restore-keys: import-${{ env.GODOT_VERSION }}-
-      - name: Export Linux and Windows
+      - name: Export Linux, Windows and macOS
         run: |
           export GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64/Godot_v${GODOT_VERSION}-stable_mono_linux.x86_64
+          export RCODESIGN=~/godot/bin/rcodesign
           export VERSION_TAG="v$(tr -d '[:space:]' < VERSION).${{ github.run_number }}"
-          scripts/export.sh linux windows
+          scripts/export.sh linux windows macos
       - name: Tag and release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:

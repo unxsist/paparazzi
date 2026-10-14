@@ -7,7 +7,9 @@ TAG="v$(tr -d '[:space:]' < VERSION).${GITHUB_RUN_NUMBER:?}"
 if gh release view "$TAG" >/dev/null 2>&1; then echo "release $TAG exists"; exit 0; fi
 PREV="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
 {
-  echo "Playable builds of \`$(git rev-parse --short HEAD)\`: unzip and run \`Flash.exe\` (Windows) or \`Flash.x86_64\` (Linux)."
+  echo "Playable builds of \`$(git rev-parse --short HEAD)\`: unzip and run \`Flash.exe\` (Windows), \`Flash.x86_64\` (Linux) or \`Flash.app\` (macOS, Apple Silicon and Intel)."
+  echo
+  echo "macOS: the app is not notarized, so the first launch is blocked. Either run \`xattr -dr com.apple.quarantine Flash.app\` in the unzipped folder, or open it once, then System Settings > Privacy & Security > Open Anyway."
   echo
   echo "### Latest changelog entry"
   awk '/^## /{n++} n==1' CHANGELOG.md | tail -n +2

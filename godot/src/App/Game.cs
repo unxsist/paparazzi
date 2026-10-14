@@ -44,11 +44,20 @@ public partial class Game : Node
 
     public override void _Process(double delta) => Clock.Advance(delta);
 
-    /// <summary>`../content` next to the Godot project in development, `content/` next to the executable in an export (scripts/export.sh).</summary>
+    /// <summary>`../content` next to the Godot project in development, `content/` next to the executable in an export
+    /// (scripts/export.sh); on macOS inside the app bundle, `Flash.app/Contents/Resources/content`, so the signed bundle
+    /// is self-contained.</summary>
     public static string ContentDir()
     {
-        if (OS.HasFeature("template")) return Path.Combine(OS.GetExecutablePath().GetBaseDir(), "content");
-        return Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "content"));
+        if (!OS.HasFeature("template"))
+            return Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "content"));
+        var exeDir = OS.GetExecutablePath().GetBaseDir();
+        if (OS.HasFeature("macos"))
+        {
+            var bundled = Path.GetFullPath(Path.Combine(exeDir, "..", "Resources", "content"));
+            if (Directory.Exists(bundled)) return bundled;
+        }
+        return Path.Combine(exeDir, "content");
     }
 
     public PhotoEntry AddPhoto(PhotoScore score, ImageTexture picture)
