@@ -102,6 +102,14 @@ style, still the rules for head shapes):
 Diegetic mix: Lou's phone holds the feed, messages and map; the viewfinder shows the camera's own
 dials and readouts; selling lays the photo out as a tabloid front page.
 
+The title screen floats over the live street at golden hour, the camera turning slowly round Lou
+(right of centre), the words on a dark shade at the left: the logo (godot/assets/ui/logo.png,
+a typographic FLASH! with a flash burst until then), the tagline,
+and big Anton words that get a tabloid-red tag when picked. Play goes off like a camera flash. The
+pause menu and the settings use the same dark glass panels; the settings sit on the left so the
+street on the right shows each change as it is made. Everything works with keyboard, mouse and pad
+(a gold ring marks the focus).
+
 ## Photos
 
 The tabloid photo look: vignette and a punchy print grade, no grain; flash shots get the harsh

@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-10-14 (6)
+
+Extensive graphics settings and a main menu.
+- A title screen over the live street at golden hour, the camera turning slowly round Lou: the
+  logo (a typographic stand-in until the artwork), Play (goes off like a camera flash into day one), Settings,
+  Quit, and the build's version. Esc or Start in play opens a pause menu: resume, photos,
+  settings, main menu (the street is rebuilt), quit.
+- Settings, saved in `user://settings.cfg` and applied at once (the street stays visible beside
+  the panel, so each change shows):
+  - Graphics: Low, Medium, High and Ultra presets (or Custom); render resolution (dynamic, 50% to
+    100%, supersampling at 150% and 200%) with the upscaler (bilinear, FSR 1, FSR 2, MetalFX on
+    a Mac) and sharpness; MSAA (off to 8x), FXAA or SMAA, TAA, debanding; level of detail (mesh
+    LOD), texture filtering (off to 16x), crowd density; shadows (off to ultra: resolution,
+    filtering, distance), ambient occlusion, screen-space reflections, the wet-street
+    reflections, reflection probes, global illumination, skin shading, glow.
+  - Display: window mode (windowed, borderless, exclusive fullscreen), V-Sync, frame rate limit,
+    interface size, brightness, the performance overlay (F3).
+  - Audio: master and effects volume. Game: language, look sensitivity, invert look.
+  Each row explains itself at the bottom; options the renderer cannot do are dimmed.
+- The game's UI theme now actually reaches the HUD, the album and the menus (controls under a
+  CanvasLayer never saw the window's theme), so buttons have the intended look and a gold focus
+  ring for keyboard and pad.
+
 ## 2026-10-14 (5)
 
 Crisp and clean: no more grain, and no blur when moving.
