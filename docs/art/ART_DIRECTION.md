@@ -71,6 +71,15 @@ Faces must be appealing, never uncanny. What that took:
   goggles.
 - Smooth, simple forms: every mesh is shaded with the normals of the shape it was sculpted from,
   so decimated cheeks show no facets. Wrinkles, bags and cheekbones are soft and few.
+- The head is one designed form, not a pile of blobs: cheeks, jaw and chin are a single loft
+  whose front, side and top outlines are smooth curves through a few key heights (heart-shaped
+  for the women, round for kids, square for the action men). Details that sit on the face
+  (eye bags, folds, grooves) are laid on its surface; a blob or a straight capsule stands out as a
+  knob or breaks into islands where the face curves away.
+- Mouths wrap around the face like the teeth behind them: the mouth line bends back toward the
+  corners, the upper lip is the thinner one with a cupid's bow, the fuller lower lip sits over a
+  soft groove above the chin, and the corners tuck into soft dents. The lips meet at the corners
+  (no slot), and the lip colour has a clean, smooth outline.
 - Brows are thin, crisp, tapered shapes lying flat on the brow, darker than the skin. Grown-ups
   get wide mouths.
 - Stubble is a soft cool tint that fades into the skin, not a grey patch.

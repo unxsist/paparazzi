@@ -523,6 +523,8 @@ class Beard(Style):
             r = lz - cheek
             r = np.maximum(r, -(ly + 0.10))                 # in front of the ears
             r = np.maximum(r, (-f.eye_line - 0.10 * Lz) - lz)   # not too far down the neck
+            jy, jz = Hh.lm["jaw_line"]
+            r = np.maximum(r, (np.interp(ly, jy, jz) - 0.05 * Lz) - lz)   # a trimmed neckline under the jaw
             # keep the lips free
             mouth = np.sqrt(((lx) / (cx + 0.025)) ** 2 + ((lz - mz) / 0.050) ** 2) - 1.0
             if self.moustache:
@@ -545,13 +547,18 @@ class Beard(Style):
 
         def beard_f(X, Y, Z):
             d = skin.ev(X, Y, Z)
-            g = d - thick(X, Y, Z)
+            reg = region(X, Y, Z)
+            # thin at every border (cheek line, neckline, round the mouth), so the beard grows out of
+            # the skin instead of ending in a slab edge
+            t = thick(X, Y, Z)
+            t = 0.004 * hh + (t - 0.004 * hh) * U.smoothstep(0.0, 0.035 * hh, -reg)
+            g = d - t
             # combed strands running down and toward the chin
             lx = (X - o[0]) / hh
             n = S.noise3(X, Y, Z * 0.3, 60.0 / hh * 0.29, self.seed)
             u = lx * 70.0 + n * 2.5 + ((Z - o[2]) / hh) * 8.0 * np.sign(lx)
             g = g + 0.0022 * hh * (np.abs(np.sin(u)) - 0.3) + 0.0012 * hh * np.abs(n)
-            return S.smax(g, region(X, Y, Z), 0.012 * hh)
+            return S.smax(g, reg, 0.006 * hh)
         lo = o + hh * np.array([-0.5, -0.25, -f.eye_line - 0.25])
         hi = o + hh * np.array([0.5, 0.65, 0.10])
         node = S.Func(beard_f, lo=lo, hi=hi)

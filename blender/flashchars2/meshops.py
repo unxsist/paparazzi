@@ -206,6 +206,44 @@ def _set_weights(vg, w):
         vg.add(idx, float(val) / 100.0, "REPLACE")
 
 
+def refine_near(obj, value_fn, band, max_len, surface=None, iters=2):
+    """Subdivide the edges longer than max_len near the zero contour of value_fn (within band, or
+    crossing it), putting the new vertices back onto the `surface` field, so a material border cut
+    along the contour is a smooth curve instead of following a decimated mesh's big triangles."""
+    from . import sdf as S
+    for _ in range(iters):
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bm.verts.ensure_lookup_table()
+        V = np.array([v.co[:] for v in bm.verts], np.float64)
+        f = np.asarray(value_fn(V), np.float64)
+        near = np.abs(f) < band
+        edges = [e for e in bm.edges
+                 if (near[e.verts[0].index] or near[e.verts[1].index] or f[e.verts[0].index] * f[e.verts[1].index] < 0)
+                 and e.calc_length() > max_len]
+        if not edges:
+            bm.free()
+            break
+        res = bmesh.ops.subdivide_edges(bm, edges=edges, cuts=1, use_grid_fill=True)
+        new = list({v for v in res["geom_split"] + res["geom_inner"] if isinstance(v, bmesh.types.BMVert)})
+        bm.verts.index_update()
+        idx = np.array([v.index for v in new], np.int64)
+        if surface is not None and len(new):
+            P = S.project_to_surface(surface, np.array([v.co[:] for v in new]), iters=3)
+            for v, p in zip(new, P):
+                v.co = Vector(p.tolist())
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
+        a = obj.data.attributes.get(NORMAL_ATTR)
+        if surface is not None and a is not None and len(idx):
+            n = np.empty(len(obj.data.vertices) * 3, np.float32)
+            a.data.foreach_get("vector", n)
+            n = n.reshape(-1, 3)
+            n[idx] = S.gradient(surface, U.mesh_verts(obj)[idx])
+            a.data.foreach_set("vector", n.ravel())
+
+
 def contour_split(obj, value_fn, eps=1e-7):
     """Cut the mesh along the zero contour of value_fn(verts) so that
     material borders follow a smooth line instead of the face stairs."""

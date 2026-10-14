@@ -4,7 +4,8 @@ golden-hour portrait light. About a minute per character instead of a full rebui
 
 Usage (headless, from the repo root):
     blender --background --threads 2 --python blender/head_preview.py -- \
-        --only celeb_kiki,rival_vic --out build/heads [--samples 24] [--no-wear] [--size 640x640]
+        --only celeb_kiki,rival_vic --out build/heads [--samples 24] [--no-wear] [--size 640x640] \
+        [--yaws 28,0] [--frame 1.35] [--set nasolabial=0,mouth_curve=0.1]
 Writes <out>/<name>.png (three-quarter and front side by side) and <out>/heads.png (all of them).
 """
 import argparse
@@ -40,6 +41,7 @@ def parse_args():
     ap.add_argument("--no-hair", action="store_true")
     ap.add_argument("--yaws", default="28,0")
     ap.add_argument("--frame", type=float, default=1.35, help="frame height in head heights")
+    ap.add_argument("--set", default="", help="face parameter overrides, e.g. nasolabial=0,mouth_curve=0.1")
     return ap.parse_args(argv)
 
 
@@ -90,6 +92,9 @@ def main():
         t0 = time.time()
         U.reset_scene()
         spec = CAST.get(name)
+        for kv in [p for p in args.set.split(",") if p]:
+            k, v = kv.split("=")
+            setattr(spec.face, k, type(getattr(spec.face, k))(float(v)))
         built, objs = head_only(spec, wear=not args.no_wear, hair=not args.no_hair)
         print("HEAD %s built in %.1fs" % (name, time.time() - t0), flush=True)
         PV.upgrade_materials()

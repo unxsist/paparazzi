@@ -463,15 +463,30 @@ def _split_layers(obj, field_node, names):
 
 def _classify_head(obj, Hh, spec, skin_node=None):
     lips = S.Union(Hh.lips)
-    MO.contour_split(obj, lambda V: S.eval_points(lips, V) - Hh.L(0.004))
+    lip_fn = lambda V: S.eval_points(lips, V) - Hh.lip_edge  # noqa: E731
+    front_y = Hh.lm["mouth"][1] - Hh.L(0.035)
+
+    def visible(fn):      # only the borders on the face count (not the ones inside the mouth)
+        return lambda V: np.where(V[:, 1] > front_y, fn(V), 1.0)
+    if skin_node is not None:
+        # a finer mesh along the lip outline, so the colour border is a smooth curve
+        # (crowd faces are seen small: one coarser pass, so the triangles stay on the rest of the body)
+        MO.refine_near(obj, visible(lip_fn), band=Hh.L(0.005), max_len=Hh.L(0.006 if spec.hero else 0.010),
+                       surface=skin_node, iters=2 if spec.hero else 1)
+    MO.contour_split(obj, lip_fn)
     cav = S.Union(Hh.mouth_cav)
-    MO.contour_split(obj, lambda V: S.eval_points(cav, V) - Hh.L(0.002))
+    cav_fn = lambda V: S.eval_points(cav, V) - Hh.L(0.002)  # noqa: E731
+    if skin_node is not None:
+        # (a narrow band: the slit walls themselves sit at -0.002 and need no refining)
+        MO.refine_near(obj, visible(cav_fn), band=Hh.L(0.0012), max_len=Hh.L(0.005 if spec.hero else 0.009),
+                       surface=skin_node, iters=2 if spec.hero else 1)
+    MO.contour_split(obj, cav_fn)
     C = U.face_centers(obj)
     fp = spec.face
     mats = np.array([skin_mat(spec)] * len(C), dtype=object)
     dl = S.eval_points(lips, C)
     lip_mat = ("skin_lipstick_" + fp.lipstick) if fp.lipstick else ("skin_lips_" + spec.skin)
-    mats[dl < Hh.L(0.004)] = lip_mat
+    mats[dl < Hh.lip_edge] = lip_mat
     dc = S.eval_points(cav, C)
     mats[dc < Hh.L(0.002)] = "skin_mouth"
     for reg_fn, mat in getattr(spec, "skin_regions", []):
@@ -677,7 +692,7 @@ def teeth_node(Hh, kind):
     hh = Hh.hh
     up = kind == "up"
     arc_r = (0.082 if up else 0.074) * f.mouth_w * hh
-    c = m + np.array([0, -arc_r - 0.022 * hh, (0.013 if up else -0.020) * hh])
+    c = m + np.array([0, -arc_r - (0.022 if up else 0.030) * hh, (0.017 if up else -0.018) * hh])
     pts = []
     for i in range(9):
         a = -1.15 + 2.3 * i / 8

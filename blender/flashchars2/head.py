@@ -1,10 +1,12 @@
 """Parametric Pixar-style head.
 
-The head is a smooth union of many SDF parts (cranium, face mass, jaw,
-chin, cheeks, cheekbones, brow ridge, nose bridge/tip/wings, lips, ears)
-with smooth subtractions for eye sockets, nostrils, the mouth slit and the
-mouth cavity, then eyelid shells concentric with the eyeballs so blinks are
-clean rotations over the eye.  Head-local units are the head height hh
+The head is a smooth union of SDF parts: the cranium, the face mass (cheeks,
+jaw and chin as one loft of superellipse sections whose outlines are monotone
+curves, so they never read as lumps), the brow ridge, the nose bridge, tip and
+wings, the muzzle and lips (wrapped around the dental arch), the ears; smooth
+subtractions for eye sockets, nostrils, the mouth slit, the mouth cavity and
+the folds and grooves laid on the surface; then eyelid shells concentric with
+the eyeballs so blinks are clean rotations over the eye.  Head-local units are the head height hh
 (chin to crown); the local origin is the cranium centre on the eye line,
 +Y forward, +Z up, +X the character's right.
 
@@ -151,45 +153,27 @@ class Head:
         # back of the skull rounds out above the nape
         self.add(self.E((0, -0.18, cz - 0.10), (cw * 0.86, cd * 0.70, cd * 0.70)), 0.06)
         # forehead: slightly flattened front plane, bulging for kids
-        self.add(self.E((0, 0.16 + 0.03 * f.forehead, 0.17), (cw * 0.80, 0.26, 0.24)), 0.08)
+        self.add(self.E((0, 0.16 + 0.03 * f.forehead, 0.17), (cw * 0.80, 0.26, 0.24)), 0.12)
         self.skull_parts += self.parts[-2:]
         self.lm["cz"] = cz
         self.lm["cw"] = cw
         self.lm["cd"] = cd
 
-        # --- face mass, cheeks, jaw, chin ------------------------------
-        fw = f.face_w * 0.5
-        self.add(self.E((0, 0.12, -0.15), (fw, 0.30, 0.24)), 0.10)
-        self.add(self.E((0, 0.165, -0.035), (0.39 * f.cranium_w / 0.8, 0.235, 0.20)), 0.08)   # front face plane
-        jw = f.jaw_w * 0.5
-        jz = chin + 0.14 - 0.04 * f.jaw_drop
-        if f.jaw_square > 0:
-            # a square jaw that tapers toward the chin (a block reads as a marshmallow)
-            sq = f.jaw_square
-            box = S.RoundBox(self.P(0, 0.10, jz + 0.01), [self.L(jw * 0.98), self.L(0.24), self.L(0.10 + 0.03 * f.jaw_drop)],
-                             self.L(0.095 - 0.035 * sq))
-            ox_, cy_, hy_ = self.o[0], self.o[1] + self.L(0.10), self.L(0.24)
-
-            def taper(X, Y, Z, ox_=ox_, cy_=cy_, hy_=hy_):
-                u = np.clip((Y - cy_) / hy_, -1.0, 1.0) * 0.5 + 0.5
-                return ox_ + (X - ox_) / (1.0 - 0.30 * u * u), Y, Z
-            self.add(S.Warp(box, taper, self.L(0.06)), 0.07)
-        self.add(self.E((0, 0.10, jz), (jw, 0.25, 0.13 + 0.03 * f.jaw_drop)), 0.08)
-        for sx in (-1, 1):   # jaw angles under the ears
-            self.add(self.E((sx * jw * 0.85, -0.02, jz + 0.07), (0.09, 0.11, 0.11)), 0.08)
-        cs = f.chin_size
-        self.add(self.E((0, 0.285 + f.chin_fwd * 0.05, chin + 0.07 - 0.015 * f.jaw_drop),
-                        (f.chin_w * 0.55 * cs, 0.08 * cs, 0.07 * cs)), 0.06)
+        # --- face mass: cheeks, jaw and chin as one lofted form ----------
+        # (a smooth union of separate cheek, jaw and chin blobs reads as lumps; the loft's
+        # front, side and top outlines are monotone curves through a few key heights)
+        self.loft = FaceLoft(self, face_profiles(f))
+        self.add(self.loft, 0.10)
+        # the jaw line in side view (head-local y, z): from under the ear to under the chin
+        lf = self.loft
+        zj = face_profiles(f)["z"][1]
+        ybj, ybc, ywc = float(lf.cv["yb"](zj)[0]), float(lf.cv["yb"](lf.zlo)[0]), float(lf.cv["yw"](lf.zlo)[0])
+        self.lm["jaw_line"] = ([ybj - 0.05, ybj, ybc, ywc], [zj + 0.03, zj, lf.zlo, chin])
         if f.chin_cleft > 0:
             # a shallow vertical groove just under the chin's surface (deeper, it reads as a hole)
             chin_y = self.front(0.0, chin + 0.07)
             self.cut(self.RC((0, chin_y + 0.004, chin + 0.035), (0, chin_y + 0.003, chin + 0.10),
                              0.010 * f.chin_cleft, 0.006 * f.chin_cleft), 0.010)
-        ck = f.cheek
-        for sx in (-1, 1):
-            self.add(self.E((sx * 0.185, 0.275, -0.165), (0.12 * ck, 0.10 * ck, 0.10 * ck)), 0.07)
-            if f.cheekbone > 0:
-                self.add(self.E((sx * 0.25, 0.22, -0.05), (0.085, 0.08, 0.03 + 0.025 * f.cheekbone)), 0.07)
 
         # --- eyes: sockets, then lids -------------------------------
         # The eye depth follows the face: the eyeball's front stands a little proud of the face
@@ -233,40 +217,83 @@ class Head:
         self.lm["nose_tip"] = self.P(*tip_c)
 
         # --- mouth ---------------------------------------------------
+        # The lips wrap around the muzzle like the teeth behind them (the mouth line bends back
+        # toward the corners), the upper lip's two halves make the cupid's bow, the fuller lower
+        # lip sits over a soft groove above the chin, and the corners tuck into small pockets.
         mz = f.mouth_z
         mw = f.mouth_w
-        my = 0.415 + f.lip_fwd * 0.03
         cv = f.mouth_curve
         cx = 0.105 * mw
-        self.lm["mouth"] = self.P(0, my, mz)
-        self.lm["mouth_corner_l"] = self.P(-cx, my - 0.06, mz + cv * 0.9 * cx * cx / 0.0121 * 0.02)
-        self.lm["mouth_corner_r"] = self.P(cx, my - 0.06, mz + cv * 0.9 * cx * cx / 0.0121 * 0.02)
         lu, ll = f.lip_up, f.lip_low
-        self.add(self.E((0, 0.29, mz + 0.01), (0.14 * mw, 0.105, 0.105)), 0.08)    # muzzle
-        upper = [self.E((sx * 0.034 * mw, my - 0.010, mz + 0.017), (0.064 * mw, 0.036 * lu, 0.020 * lu)) for sx in (-1, 1)]
-        lower = [self.E((0, my - 0.014, mz - 0.025), (0.076 * mw, 0.042 * ll, 0.027 * ll))]
+        self.add(self.E((0, 0.27, mz + 0.02), (0.15 * mw, 0.115, 0.115)), 0.09)    # muzzle
+        surf = front(0.0, mz)
+        arch = max(0.0, surf - front(cx, mz)) + 0.004       # how far back the corners sit
+        my = surf + 0.008 + f.lip_fwd * 0.02
+        ox, hh = self.o[0], self.hh
+        bend = cv * 2.0 / hh
+        ka, kc = arch * hh, cx * hh
+
+        def unroll(X, Y, Z):                 # world -> the mouth frame, where the lip line is straight
+            u = (X - ox) / kc
+            return X, Y + ka * u * u, Z - bend * (X - ox) ** 2
+
+        def mouth_part(node, amp=0.0):
+            return Unit(S.Warp(node, unroll, self.L(arch + 0.03 + amp)), self.L(0.002))
+        self.lm["mouth"] = self.P(0, my, mz)
+        corner_z = mz + cv * 2.0 * cx * cx
+        self.lm["mouth_corner_l"] = self.P(-cx, my - arch - 0.012, corner_z)
+        self.lm["mouth_corner_r"] = self.P(cx, my - arch - 0.012, corner_z)
+        upper = [mouth_part(self.E((sx * 0.032 * mw, my - 0.016, mz + 0.013), (0.067 * mw, 0.024 * lu, 0.016 * lu)))
+                 for sx in (-1, 1)]
+        lower = [mouth_part(self.E((0, my - 0.019, mz - 0.019), (0.093 * mw, 0.028 * ll, 0.021 * ll)))]
         for p in upper + lower:
             self.add(p, 0.012)
-        self.lips = upper + lower
-        self.cut(self.E((0, my + 0.018, mz + 0.06), (0.011, 0.008, 0.026)), 0.010)   # philtrum
-        ox, oz, hh = self.o[0], self.o[2] + mz * self.hh, self.hh
-        bend = cv * 2.0 / hh
-
-        def slit_warp(X, Y, Z):
-            return X, Y, Z - bend * (X - ox) ** 2
-        slit = S.Warp(S.Ellipsoid(self.P(0, my - 0.02, mz), [self.L(0.11 * mw), self.L(0.17), self.L(0.0062)]),
-                      slit_warp, self.L(0.03))
-        cav = self.E((0, 0.22, mz - 0.02), (0.10 * mw, 0.14, 0.07))
+        # the lip colour: the lips' outline seen from the front (deep along y), so its border
+        # crosses the surface cleanly instead of following the soft lip-to-skin blend
+        self.lips = [mouth_part(self.E((sx * 0.032 * mw, my - 0.005, mz + 0.012), (0.056 * mw, 0.08, 0.0145 * lu)))
+                     for sx in (-1, 1)]
+        self.lips.append(mouth_part(self.E((0, my - 0.005, mz - 0.017), (0.082 * mw, 0.08, 0.020 * ll))))
+        self.lip_edge = 0.0
+        phil_y = front(0.0, mz + 0.055)
+        self.cut(self.E((0, phil_y + 0.004, mz + 0.055), (0.011, 0.008, 0.024)), 0.010)   # philtrum
+        slit = mouth_part(_slit(self.P(0, my - 0.02, mz), self.L(0.088 * mw), self.L(0.17), self.L(0.0040)))
+        cav = self.E((0, my - 0.20, mz - 0.012), (0.095 * mw, 0.14, 0.05))
         self.cut(slit, 0.003)
         self.cut(cav, 0.02)
         self.mouth_cav = [slit, cav]
         self.lm["jaw_pivot"] = self.P(0, -0.02, -0.12)
-        for sx in (-1, 1):   # mouth corner dimples
-            self.cut(self.Sp((sx * (cx + 0.004), my - 0.048, mz + bend * hh * cx * cx), 0.013), 0.016)
+        for sx in (-1, 1):   # the corners tuck in: a soft dent, not a hole
+            kx = sx * 0.100 * mw
+            kz = mz + cv * 2.0 * kx * kx
+            self.cut(self.Sp((kx, front(kx, kz) - 0.008, kz), 0.012), 0.016)
+        # the groove between the lower lip and the chin, laid on the surface (rising a little
+        # toward the ends, under the lower lip's curve)
+        gz = mz - 0.056 - 0.008 * (ll - 1.0)
+        gw = 0.070 * mw
+        pts, rs = [], []
+        for i in range(7):
+            x = gw * (i / 3.0 - 1.0)
+            z = gz + 0.012 * (x / gw) ** 2
+            r = 0.0045 + 0.0035 * (1.0 - abs(i / 3.0 - 1.0))
+            pts.append((x, front(x, z) + 0.5 * r, z))       # half its radius deep
+            rs.append(r)
+        self.cut(S.Union([self.RC(pts[i], pts[i + 1], rs[i], rs[i + 1]) for i in range(6)]), 0.02)
         if f.nasolabial > 0:
+            # the fold from the nose wing around the muzzle to beside the mouth corner, laid on the
+            # surface (a straight capsule only grazes the curved cheek and breaks into islands);
+            # deepest by the nose and fading out to nothing at its lower end
+            kf = 0.03
             for sx in (-1, 1):
-                self.cut(self.RC((sx * 0.085 * nw, tip_y - 0.06, tip_z - 0.0), (sx * (cx + 0.035), my - 0.075, mz - 0.012),
-                                 0.009 * f.nasolabial, 0.006 * f.nasolabial), 0.03)
+                x0, x1, z0, z1 = 0.085 * nw, cx + 0.028, tip_z, mz - 0.025
+                pts, rs = [], []
+                for i in range(7):
+                    t = i / 6.0
+                    x = sx * (x0 + (x1 - x0) * t + 0.016 * math.sin(math.pi * t))
+                    z = z0 + (z1 - z0) * t
+                    r = 0.012 - 0.004 * t
+                    rs.append(r)
+                    pts.append((x, front(x, z) + r - _cut_depth(0.010 * f.nasolabial * (1.0 - t * t), kf), z))
+                self.cut(S.Union([self.RC(pts[i], pts[i + 1], rs[i], rs[i + 1]) for i in range(6)]), kf)
 
         # --- ears ----------------------------------------------------
         es, eo = f.ear, f.ear_out
@@ -285,9 +312,19 @@ class Head:
 
         # --- age ------------------------------------------------------
         if f.eye_bags > 0:
-            # soft pouches under the lower lids, blended wide so they never read as a ledge
+            # soft crescents under the lower lids, laid on the surface (a blob stands out as a knob
+            # where the cheek turns back), fullest under the pupil and fading into the corners
             for sx in (-1, 1):
-                self.add(self.E((sx * (f.eye_x + 0.01), ey + er * 0.62, -er - 0.030), (0.070, 0.034, 0.012 + 0.016 * f.eye_bags)), 0.04)
+                pts, rs = [], []
+                for i in range(7):
+                    u = i / 3.0 - 1.0
+                    x = sx * (f.eye_x + er * (0.10 + 0.75 * u))
+                    z = -er * 0.62 - 0.018 * (1.0 - u * u)
+                    w = 1.0 - u * u
+                    r = 0.006 + 0.010 * w * min(f.eye_bags, 1.2)
+                    rs.append(r)
+                    pts.append((x, front(x, z) - r + 0.004 * f.eye_bags * w, z))
+                self.add(S.Union([self.RC(pts[i], pts[i + 1], rs[i], rs[i + 1]) for i in range(6)]), 0.025)
 
         # --- eyelid shells ---------------------------------------------
         # one lid shell wraps each eyeball except for the almond opening, and the face in front
@@ -326,6 +363,175 @@ class Head:
             d = d + rays * near * U.smoothstep(0.15, 0.30, ly) * (0.0016 * hh * w)
             return d.astype(np.float32)
         return fn
+
+
+def _slit(c, rx, ry, t):
+    """The mouth line cutter: an elliptic sheet (rx along the mouth, ry deep) whose half thickness t
+    tapers to nothing at the corners.  (A very flat ellipsoid's distance estimate is far too small
+    just past its tips, so it would carve and paint on past the lip corners.)"""
+    c = np.asarray(c, np.float64)
+
+    def fn(X, Y, Z):
+        qx, qy, qz = X - c[0], Y - c[1], Z - c[2]
+        k0 = np.sqrt((qx / rx) ** 2 + (qy / ry) ** 2)
+        k1 = np.sqrt((qx / (rx * rx)) ** 2 + (qy / (ry * ry)) ** 2)
+        e2 = np.where(k1 > 1e-6, k0 * (k0 - 1.0) / np.maximum(k1, 1e-6), -min(rx, ry))
+        tz = t * np.sqrt(np.clip(1.0 - (qx / rx) ** 2, 0.0, 1.0))
+        return np.maximum(e2, np.abs(qz) - tz).astype(np.float32)
+    ext = np.array([rx, ry, t]) + 0.001
+    return S.Func(fn, lo=c - ext, hi=c + ext)
+
+
+def _cut_depth(depth, k):
+    """How far a smooth-subtracted cutter (blend k) must reach under the surface to carve a dent
+    `depth` deep: the blend alone carves k/4 where a cutter just touches, and nothing once the
+    cutter stands k clear (negative: the cutter stays out of the surface)."""
+    if depth >= k * 0.25:
+        return depth - k * 0.25
+    return -(k - math.sqrt(4.0 * k * max(depth, 0.0)))
+
+
+class _Pchip:
+    """Monotone cubic through (xs, ys) (Fritsch-Carlson): no overshoot between the points, so a
+    profile never wobbles.  Clamped outside the range.  __call__ returns values and slopes."""
+
+    def __init__(self, xs, ys):
+        x = np.asarray(xs, np.float64)
+        y = np.asarray(ys, np.float64)
+        h = np.diff(x)
+        dlt = np.diff(y) / h
+        m = np.zeros_like(y)
+        for i in range(1, len(x) - 1):
+            if dlt[i - 1] * dlt[i] > 0:
+                w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
+                m[i] = (w1 + w2) / (w1 / dlt[i - 1] + w2 / dlt[i])
+        m[0], m[-1] = dlt[0] * 0.5, dlt[-1] * 0.5      # ease into the end points
+        self.x, self.y, self.m, self.h = x, y, m, h
+
+    def __call__(self, t):
+        x, y, m, h = self.x, self.y, self.m, self.h
+        t = np.clip(np.asarray(t, np.float64), x[0], x[-1])
+        i = np.clip(np.searchsorted(x, t, "right") - 1, 0, len(x) - 2)
+        hi = h[i]
+        s = (t - x[i]) / hi
+        s2, s3 = s * s, s * s * s
+        v = ((2 * s3 - 3 * s2 + 1) * y[i] + (s3 - 2 * s2 + s) * hi * m[i] + (-2 * s3 + 3 * s2) * y[i + 1]
+             + (s3 - s2) * hi * m[i + 1])
+        dv = ((6 * s2 - 6 * s) * y[i] / hi + (3 * s2 - 4 * s + 1) * m[i] + (-6 * s2 + 6 * s) * y[i + 1] / hi
+              + (3 * s2 - 2 * s) * m[i + 1])
+        return v, dv
+
+
+def face_profiles(f):
+    """Key heights (head-local z) and the face outlines there: a half width (front view), yf the
+    front and yb the back (side view), yw where the section is widest, nf the squareness of the
+    front half of the section (2 round .. 3 boxy)."""
+    C = -f.eye_line
+    cw = f.cranium_w * 0.5
+    fw, jw, chw = f.face_w * 0.5, f.jaw_w * 0.5, f.chin_w * 0.5
+    sq, jd, cs, cf = f.jaw_square, f.jaw_drop, f.chin_size, f.chin_fwd
+    rc = 0.055 * cs + 0.02 * (1.0 - min(sq, 1.0))      # the chin's and jaw's underside: rounder on soft faces
+    zc = C + rc
+    zj = C + 0.135 + 0.03 * jd
+    zs = [zc, zj, -0.15, -0.06, 0.01]
+    return dict(
+        z0=C, rc=rc, z1=0.12, rt=0.11, z=zs,
+        a=[0.035 + 0.8 * chw * cs, jw * (0.95 + 0.05 * sq), fw * (0.96 + 0.08 * (f.cheek - 1.0)), fw + 0.015 * f.cheekbone, 0.93 * cw],
+        yf=[0.36 + 0.04 * cf, 0.37, 0.39, 0.395, 0.38],
+        yb=[0.13, -0.05 - 0.03 * jd, -0.16, -0.22, -0.26],
+        yw=[0.24, 0.04, 0.08, 0.05, 0.03],
+        nf=[2.0 + 0.6 * sq, 2.1 + 0.9 * sq, 2.2 + 0.5 * (f.cheek - 0.8), 2.4 + 0.4 * f.cheekbone, 2.4],
+    )
+
+
+class FaceLoft(S.Node):
+    """The face mass: horizontal superellipse sections lofted along z, with rounded end caps
+    (the chin underneath, inside the cranium on top).  Distance is the first-order estimate
+    (rho - 1) / |grad rho| of the section norm rho, accurate near the surface."""
+
+    def __init__(self, head, prof):
+        self.o, self.hh = head.o, head.hh
+        self.z0, self.rc, self.z1, self.rt = prof["z0"], prof["rc"], prof["z1"], prof["rt"]
+        zs = prof["z"]
+        self.zlo, self.zhi = self.z0 + self.rc, self.z1 - self.rt
+        assert abs(zs[0] - self.zlo) < 1e-9 and zs[-1] <= self.zhi + 1e-9
+        zs = list(zs[:-1]) + [self.zhi]
+        self.cv = {k: _Pchip(zs, prof[k]) for k in ("a", "yf", "yb", "yw", "nf")}
+        a_max = max(prof["a"])
+        self.lo = head.P(-a_max, min(prof["yb"]), self.z0) - 0.002
+        self.hi = head.P(a_max, max(prof["yf"]), self.z1) + 0.002
+
+    def _sections(self, lz):
+        zc = np.clip(lz, self.zlo, self.zhi)
+        inside = (lz > self.zlo) & (lz < self.zhi)
+        (a, da), (yf, dyf), (yb, dyb), (yw, dyw), (n, _) = (self.cv[k](zc) for k in ("a", "yf", "yb", "yw", "nf"))
+        da, dyf, dyb, dyw = (np.where(inside, d, 0.0) for d in (da, dyf, dyb, dyw))
+        # end caps: rho3 = sqrt(rho^2 + w^2), w the fraction into the cap
+        w = np.where(lz < self.zlo, (self.zlo - lz) / self.rc, np.where(lz > self.zhi, (lz - self.zhi) / self.rt, 0.0))
+        dw = np.where(lz < self.zlo, -1.0 / self.rc, np.where(lz > self.zhi, 1.0 / self.rt, 0.0))
+        return a, da, yf, dyf, yb, dyb, yw, dyw, n, w, dw
+
+    def _field(self, lx, ly, lz):
+        a, da, yf, dyf, yb, dyb, yw, dyw, n, w, dw = self._sections(lz)
+        frontside = ly > yw
+        b = np.where(frontside, yf - yw, yw - yb)
+        db = np.where(frontside, dyf - dyw, dyw - dyb)
+        n = np.where(frontside, n, 2.0)
+        u = np.abs(lx) / a
+        v = (ly - yw) / b
+        au, av = np.maximum(u, 1e-9), np.maximum(np.abs(v), 1e-9)
+        rho = (au ** n + av ** n) ** (1.0 / n)
+        r1 = np.maximum(rho, 1e-9) ** (1.0 - n)
+        ru = r1 * au ** (n - 1.0)                    # d rho / d|u|
+        rv = r1 * av ** (n - 1.0) * np.sign(v)       # d rho / dv
+        gx = ru / a * np.sign(lx)
+        gy = rv / b
+        gz = ru * (-u * da / a) + rv * (-(dyw + v * db) / b)
+        rho3 = np.sqrt(rho * rho + w * w)
+        inv = 1.0 / np.maximum(rho3, 1e-9)
+        gx, gy, gz = gx * rho * inv, gy * rho * inv, (gz * rho + w * dw) * inv
+        g = np.maximum(np.sqrt(gx * gx + gy * gy + gz * gz), 1e-6)
+        return (rho3 - 1.0) / g, gx / g, gy / g, gz / g
+
+    def ev(self, X, Y, Z):
+        o, hh = self.o, self.hh          # broadcastable inputs: the sections are computed per z only
+        lx, ly, lz = ((np.asarray(A, np.float64) - c) / hh for A, c in zip((X, Y, Z), o))
+        d, nx, ny, nz = self._field(lx, ly, lz)
+        # Off the surface the first-order estimate falls short where the outline changes fast
+        # (under the jaw it reads a third of the true distance, so anything offset from the skin,
+        # a beard or a collar, bulges out there): step onto the surface twice along the gradient
+        # and measure the way back.
+        m = (d > 0.002) & (d < 0.30)
+        if m.any():
+            P = np.stack([np.broadcast_to(A, d.shape)[m] for A in (lx, ly, lz)], axis=1)
+            Q = P.copy()
+            dq, N = d[m], np.stack([nx[m], ny[m], nz[m]], axis=1)
+            for _ in range(2):
+                Q = Q - N * dq[:, None]
+                dq, qx, qy, qz = self._field(Q[:, 0], Q[:, 1], Q[:, 2])
+                N = np.stack([qx, qy, qz], axis=1)
+            d = np.array(d, np.float64, copy=True)
+            d[m] = np.linalg.norm(P - Q, axis=1) + dq
+        return (d * hh).astype(np.float32)
+
+
+class Unit(S.Node):
+    """A field divided by its gradient length, so a warped shape keeps true distances (the smooth
+    unions and the material borders stay as wide as intended)."""
+
+    def __init__(self, node, h):
+        self.node, self.h = node, float(h)
+        self.lo, self.hi = node.lo, node.hi
+
+    def ev(self, X, Y, Z):
+        X, Y, Z = (np.asarray(a, np.float64) for a in np.broadcast_arrays(X, Y, Z))
+        f, h = self.node.ev, self.h
+        d = np.asarray(f(X, Y, Z), np.float64)
+        gx = np.asarray(f(X + h, Y, Z), np.float64) - np.asarray(f(X - h, Y, Z), np.float64)
+        gy = np.asarray(f(X, Y + h, Z), np.float64) - np.asarray(f(X, Y - h, Z), np.float64)
+        gz = np.asarray(f(X, Y, Z + h), np.float64) - np.asarray(f(X, Y, Z - h), np.float64)
+        g = np.sqrt(gx * gx + gy * gy + gz * gz) / (2 * h)
+        return (d / np.clip(g, 0.5, 4.0)).astype(np.float32)
 
 
 def _rot_xyz(rx, ry, rz):
