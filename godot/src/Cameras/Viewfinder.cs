@@ -8,9 +8,11 @@ using Godot;
 namespace Flash.Cameras;
 
 /// <summary>
-/// The first-person viewfinder at Lou's eye. Hold aim to raise it; the mouse or right stick looks,
-/// the wheel zooms the lens, Z/X nudge focus, C/V change shutter speed, F toggles the flash, the
-/// shutter takes a photo: the frame is captured, measured and scored by the sim.
+/// The first-person viewfinder at Lou's eye. Hold aim to raise it: the view swoops from the street
+/// camera down to his eye in a fifth of a second, turning him toward the nearest star in front of
+/// him on the way, and swoops back out when you let go. The mouse or right stick looks (the stick
+/// slows over a star), the wheel zooms the lens, Z/X nudge focus, C/V change shutter speed, F
+/// toggles the flash, the shutter takes a photo: the frame is captured, measured and scored by the sim.
 /// </summary>
 public partial class Viewfinder : Node3D
 {
@@ -36,6 +38,13 @@ public partial class Viewfinder : Node3D
     public float DepthOfFieldHalf => DofHalf(FocusDistance, FocalMm, (float)Game.Instance.Lens.Brightness);
     public bool FocusLocked => _afTarget > 0 && Mathf.Abs(_afTarget - FocusDistance) < DepthOfFieldHalf * 0.5f;
     public Celeb? SubjectUnderCrosshair { get; private set; }
+    /// <summary>How far the camera is up at his eye: 0 the street view, 1 the viewfinder (the swoop between).</summary>
+    public float Raised { get; private set; }
+    /// <summary>Seconds the swoop between the street camera and his eye takes.</summary>
+    [Export] public float SwoopSeconds = 0.22f;
+    /// <summary>Raising the camera turns Lou toward a star this far off his heading (degrees) and nearer than this (metres).</summary>
+    [Export] public float AssistAngle = 75f;
+    [Export] public float AssistRange = 30f;
 
     [Signal] public delegate void PhotoTakenEventHandler(int photoId);
     public event Action? Capturing;
@@ -51,6 +60,10 @@ public partial class Viewfinder : Node3D
     private double _cooldownUntil;
     private Vector2 _lastShake;
     private bool _busy;
+    private Transform3D _swoopFrom;
+    private float _swoopFromFov;
+    private float _yawFrom, _yawTo, _pitchFrom, _pitchTo;
+    private bool _assisting;
     private AudioStreamPlayer _shutterSfx = null!, _flashSfx = null!;
 
     public override void _Ready()
@@ -73,7 +86,7 @@ public partial class Viewfinder : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!Active) return;
+        if (!Active || _assisting) return;
         if (e is InputEventMouseMotion m) Look(-m.Relative.X * MouseSensitivity * Sensitivity, -m.Relative.Y * MouseSensitivity * Sensitivity * Invert);
     }
 
@@ -86,11 +99,14 @@ public partial class Viewfinder : Node3D
 
         var wantActive = Input.IsActionPressed("aim") && !Player.Mounted && Game.Instance.InPlay || _forced;
         if (wantActive != Active) SetActive(wantActive);
+        Swoop(dt);
         if (!Active) return;
 
         var lens = Game.Instance.Lens;
         var stick = Input.GetVector("cam_rotate_left", "cam_rotate_right", "lens_in", "lens_out");
-        if (stick.LengthSquared() > 0.02f) Look(-stick.X * StickSensitivity * Sensitivity * dt, -stick.Y * StickSensitivity * Sensitivity * Invert * dt);
+        // the stick slows while a star is under the crosshair, so it is easy to stay on them
+        var sticky = SubjectUnderCrosshair is not null ? 0.5f : 1f;
+        if (stick.LengthSquared() > 0.02f && !_assisting) Look(-stick.X * StickSensitivity * Sensitivity * sticky * dt, -stick.Y * StickSensitivity * Sensitivity * sticky * Invert * dt);
         if (Input.IsActionJustPressed("cam_zoom_in")) FocalMm = Mathf.Min((float)lens.MaxMm, FocalMm * 1.15f);
         if (Input.IsActionJustPressed("cam_zoom_out")) FocalMm = Mathf.Max((float)lens.MinMm, FocalMm / 1.15f);
         if (Input.IsActionJustPressed("shutter_faster")) ShutterIndex = Mathf.Min(Shutters.Length - 1, ShutterIndex + 1);
@@ -99,7 +115,7 @@ public partial class Viewfinder : Node3D
         if (Input.IsActionPressed("focus_near")) { FocusDistance = Mathf.Max(0.5f, FocusDistance * (1 - 1.2f * dt)); _manualUntil = now + 1.5; }
         if (Input.IsActionPressed("focus_far")) { FocusDistance = Mathf.Min(300, FocusDistance * (1 + 1.2f * dt)); _manualUntil = now + 1.5; }
 
-        Camera.Fov = Mathf.RadToDeg(2 * Mathf.Atan(12f / FocalMm));
+        if (Raised >= 1) Camera.Fov = Mathf.RadToDeg(2 * Mathf.Atan(12f / FocalMm));
 
         // Autofocus: whatever is under the crosshair, approached at the lens's speed.
         var from = Camera.GlobalPosition;
@@ -130,9 +146,9 @@ public partial class Viewfinder : Node3D
         var shake = new Vector2(_noise.GetNoise1D(t * 2.6f * 100) * amp, _noise.GetNoise1D(t * 2.3f * 100 + 500) * amp);
         ShakeDegPerSec = (shake - _lastShake).Length() / Mathf.Max(dt, 0.001f);
         _lastShake = shake;
-        Camera.RotationDegrees = new Vector3(shake.Y, shake.X, 0);
+        if (Raised >= 1) Camera.Transform = new Transform3D(Basis.FromEuler(new Vector3(Mathf.DegToRad(shake.Y), Mathf.DegToRad(shake.X), 0)), Vector3.Zero);
 
-        if (Input.IsActionJustPressed("shoot") && now > _cooldownUntil && !_busy) _ = TakePhotoAsync();
+        if (Input.IsActionJustPressed("shoot") && Raised >= 1 && now > _cooldownUntil && !_busy) _ = TakePhotoAsync();
     }
 
     /// <summary>At Lou's eye where he is drawn this frame, turned as he faces now (mouse look stays immediate).</summary>
@@ -174,16 +190,100 @@ public partial class Viewfinder : Node3D
     {
         Active = active;
         Player.Aiming = active;
-        Player.Model.Visible = !active;
+        // the swoop starts from wherever the view is now (the street camera, or part-way back)
+        var current = Camera.Current ? Camera.GlobalTransform : Rig.Camera.GlobalTransform;
+        _swoopFrom = current;
+        _swoopFromFov = Camera.Current ? Camera.Fov : Rig.Camera.Fov;
         if (active)
         {
             Camera.Current = true;
             Input.MouseMode = Input.MouseModeEnum.Captured;
+            Raised = 0;
+            if (_forced)
+            {
+                // harness: straight to the eye, aimed where it was told
+                Raised = 1;
+                Camera.Transform = Transform3D.Identity;
+                Player.Model.Visible = false;
+            }
+            else AssistOnRaise();
         }
         else
         {
-            Rig.Camera.Current = true;
             Input.MouseMode = Input.MouseModeEnum.Visible;
+            _assisting = false;
+            Raised = 1;
+        }
+    }
+
+    /// <summary>
+    /// Raising the camera turns Lou toward the star he is most likely after: the nearest one in front
+    /// of him that no wall hides, aimed at their face; the turn rides along with the swoop.
+    /// </summary>
+    private void AssistOnRaise()
+    {
+        _yawFrom = _yawTo = Player.Rotation.Y;
+        _pitchFrom = _pitchTo = Pitch;
+        _assisting = false;
+        var eye = Player.Head.GlobalPosition;
+        Celeb? best = null;
+        var bestScore = float.MaxValue;
+        foreach (var c in Celeb.All)
+        {
+            if (c.InCar || !c.IsVisibleInTree()) continue;
+            var to = c.EyePos - eye;
+            var flat = to with { Y = 0 };
+            if (to.Length() > AssistRange || flat.LengthSquared() < 0.01f) continue;
+            var off = Mathf.RadToDeg(Player.Facing.AngleTo(flat));
+            if (off > AssistAngle) continue;
+            var ray = PhysicsRayQueryParameters3D.Create(eye, c.EyePos, 1);   // walls and cars; people do not stop the turn
+            if (GetWorld3D().DirectSpaceState.IntersectRay(ray).Count > 0) continue;
+            var score = off + to.Length() * 2f;
+            if (score < bestScore) { bestScore = score; best = c; }
+        }
+        if (best is null) return;
+        var d = best.GlobalPosition + Vector3.Up * best.Height * 0.84f - eye;
+        _yawTo = Mathf.Atan2(-d.X, -d.Z);
+        _pitchTo = Mathf.Clamp(Mathf.Atan2(d.Y, new Vector2(d.X, d.Z).Length()), Mathf.DegToRad(-60), Mathf.DegToRad(60));
+        _assisting = true;
+    }
+
+    /// <summary>The view between the street camera and his eye, eased; Lou's model hides once the view is nearly at his eye.</summary>
+    private void Swoop(float dt)
+    {
+        var goal = Active ? 1f : 0f;
+        if (Raised == goal && (Active || !Camera.Current)) return;
+        Raised = Mathf.MoveToward(Raised, goal, dt / Mathf.Max(SwoopSeconds, 0.01f));
+        var e = Active ? 1 - Mathf.Pow(1 - Raised, 3) : Raised * Raised * Raised;   // out of the street fast, settle at the eye
+        if (Active && _assisting)
+        {
+            var k = 1 - Mathf.Pow(1 - Raised, 2);
+            Player.Rotation = new Vector3(0, Mathf.LerpAngle(_yawFrom, _yawTo, k), 0);
+            Pitch = Mathf.Lerp(_pitchFrom, _pitchTo, k);
+            Player.Head.Rotation = new Vector3(Pitch, 0, 0);
+            FollowEye();
+            if (Raised >= 1) _assisting = false;
+        }
+        var eye = GlobalTransform;
+        var street = Active ? _swoopFrom : Rig.Camera.GlobalTransform;
+        var lensFov = Mathf.RadToDeg(2 * Mathf.Atan(12f / FocalMm));
+        var fromFov = Active ? _swoopFromFov : Rig.Camera.Fov;
+        if (Active)
+        {
+            Camera.GlobalTransform = street.InterpolateWith(eye, e);
+            Camera.Fov = Mathf.Lerp(fromFov, lensFov, e);
+        }
+        else
+        {
+            // back out from where the swoop in got to, toward the street camera as it is now
+            Camera.GlobalTransform = street.InterpolateWith(_swoopFrom, e);
+            Camera.Fov = Mathf.Lerp(fromFov, _swoopFromFov, e);
+        }
+        Player.Model.Visible = Raised < 0.75f;
+        if (!Active && Raised <= 0)
+        {
+            Rig.Camera.Current = true;
+            Camera.Transform = Transform3D.Identity;
             Pitch = 0; Player.Head.Rotation = Vector3.Zero;
         }
     }

@@ -127,7 +127,7 @@ public partial class Hud : CanvasLayer
 
     private void Refresh()
     {
-        var show = Viewfinder.Active && !_capturing;
+        var show = Viewfinder.Active && Viewfinder.Raised > 0.85f && !_capturing;
         _overlay.Visible = show; _subject.Visible = show;
         _status.Visible = !_capturing; _hints.Visible = !_capturing;
         if (_capturing) _toast.Visible = false;
@@ -161,7 +161,7 @@ public partial class ViewfinderOverlay : Control
             DrawLine(new Vector2(x, y), new Vector2(x + sx * len, y), white, w, true);
             DrawLine(new Vector2(x, y), new Vector2(x, y + sy * len), white, w, true);
         }
-        var c = new Vector2(size.X / 2, (size.Y - 70) / 2 + 10);
+        var c = size / 2;   // the lens's axis: where the autofocus looks and what the photo centres on
         var locked = Viewfinder.FocusLocked;
         var col = locked ? new Color("#9ef01a") : new Color(1, 0.85f, 0.3f);
         var r = 30f;

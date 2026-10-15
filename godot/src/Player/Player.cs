@@ -57,6 +57,7 @@ public partial class Player : CharacterBody3D
     private float _stepOffset;         // eases the model up after a step instead of popping
     private Vector3 _lastHoriz;
     private float _lean, _pitch;
+    private Node3D? _handCamera, _hipCamera;
 
     public override void _Ready()
     {
@@ -71,7 +72,7 @@ public partial class Player : CharacterBody3D
         _body.AddChild(Model);
         _anim = Model.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
         _face = Flash.Npc.Face.Find(Model);
-        Kit.AttachToBone(Model, "camera_hold", "camera_dslr");
+        HangCamera();
         Head = new Node3D { Name = "Head", Position = new Vector3(0, EyeHeight, 0) };
         AddChild(Head);
         _bike = Kit.Exists("bmx_bike") ? Kit.Instance("bmx_bike", Vector3.One, character: true) : BikeStandIn();
@@ -90,8 +91,9 @@ public partial class Player : CharacterBody3D
 
         var input = ScriptedInput ?? (playing ? Input.GetVector("move_left", "move_right", "move_forward", "move_back") : Vector2.Zero);
         var sprint = ScriptedInput is not null ? ScriptedSprint : playing && Input.IsActionPressed("sprint");
-        var fwd = Rig?.GroundForward ?? Vector3.Forward;
-        var right = Rig?.GroundRight ?? Vector3.Right;
+        // relative to the street camera; with the viewfinder up, to where he looks (forward walks toward the subject)
+        var fwd = Aiming ? (Facing with { Y = 0 }).Normalized() : Rig?.GroundForward ?? Vector3.Forward;
+        var right = Aiming ? fwd.Cross(Vector3.Up) : Rig?.GroundRight ?? Vector3.Right;
         var velocity = Velocity;
         velocity.Y = IsOnFloor() ? 0 : velocity.Y - 20f * dt;   // a snappy fall off kerbs, not a float
         float leanTarget = 0, pitchTarget = 0;
@@ -150,6 +152,8 @@ public partial class Player : CharacterBody3D
             if (horiz.Length() > 0.15f) _playing = Anim.Move(_anim, horiz.Length(), _playing);
             else Play(Aiming ? "aim_camera" : "idle");
         }
+        if (_handCamera is not null) _handCamera.Visible = Aiming;
+        if (_hipCamera is not null) _hipCamera.Visible = !Aiming;
         Velocity = velocity;
         var start = GlobalPosition;
         MoveAndSlide();
@@ -203,6 +207,46 @@ public partial class Player : CharacterBody3D
         Velocity = velocity;               // the kerb was a wall for one move: keep the speed
         _stepOffset -= rise;
         ApplyFloorSnap();
+    }
+
+    /// <summary>
+    /// His camera: in his hands (camera_hold, the right palm) only with the viewfinder up; the rest
+    /// of the time it hangs at the end of its strap (right shoulder to left hip), lens down, riding with his hips, so it is
+    /// not glued to a swinging fist or the handlebars.
+    /// </summary>
+    private void HangCamera()
+    {
+        var skeleton = Model.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().FirstOrDefault();
+        if (skeleton is null || !Kit.Exists("camera_dslr")) return;
+        var hold = skeleton.FindBone("camera_hold");
+        var hips = skeleton.FindBone("Hips");
+        if (hold < 0 || hips < 0) return;
+        var hand = new BoneAttachment3D { Name = "CameraInHand", BoneName = "camera_hold" };
+        skeleton.AddChild(hand);
+        _handCamera = Kit.Instance("camera_dslr", Vector3.One, character: true);
+        hand.AddChild(_handCamera);
+
+        // The lens's axis is camera_hold's orientation in the aim pose (the clip's held end), where it points ahead.
+        var aimBasis = Basis.Identity;
+        if (_anim is not null && _anim.HasAnimation("aim_camera"))
+        {
+            _anim.Play("aim_camera");
+            _anim.Seek(_anim.GetAnimation("aim_camera").Length, true);
+            aimBasis = skeleton.GetBoneGlobalPose(hold).Basis;
+            _anim.Play("idle");
+            _anim.Seek(0, true);
+        }
+        var skelToModel = Model.GlobalTransform.AffineInverse() * skeleton.GlobalTransform;
+        // in the model's space: forward is -Z, his right +X; at his left hip, a little in front of it
+        // (clear of the swinging arm), the lens tipped down to the pavement
+        var lens = new Basis(Vector3.Right, Mathf.DegToRad(-72)) * (skelToModel.Basis * aimBasis).Orthonormalized();
+        var want = new Transform3D(lens, new Vector3(-0.07f, 0.74f, -0.14f));
+        var hip = new BoneAttachment3D { Name = "CameraAtHip", BoneName = "Hips" };
+        skeleton.AddChild(hip);
+        _hipCamera = Kit.Instance("camera_dslr", Vector3.One, character: true);
+        hip.AddChild(_hipCamera);
+        _hipCamera.Transform = skeleton.GetBoneGlobalRest(hips).AffineInverse() * skelToModel.AffineInverse() * want;
+        _handCamera.Visible = false;
     }
 
     public void SetMounted(bool mounted)
