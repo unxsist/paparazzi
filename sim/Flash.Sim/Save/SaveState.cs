@@ -1,0 +1,39 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Flash.Sim.Core;
+using Flash.Sim.Photo;
+
+namespace Flash.Sim.Save;
+
+/// <summary>
+/// A saved game: the clock, the money, the camera and the album (the pictures themselves are files
+/// the view keeps next to it, by photo id). Versioned JSON, so later saves can migrate older ones.
+/// </summary>
+public sealed record SaveState(int Version, GameTime Now, int Money, string LensId, IReadOnlyList<PhotoEntry> Photos)
+{
+    public const int CurrentVersion = 1;
+
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        IncludeFields = false,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+    };
+
+    public string ToJson() => JsonSerializer.Serialize(this, Options);
+
+    /// <summary>The save in <paramref name="json"/>, or null when it is not one this version can read.</summary>
+    public static SaveState? FromJson(string json)
+    {
+        try
+        {
+            var s = JsonSerializer.Deserialize<SaveState>(json, Options);
+            return s is not null && s.Version is > 0 and <= CurrentVersion ? s : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}

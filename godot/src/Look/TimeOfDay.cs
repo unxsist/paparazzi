@@ -40,7 +40,10 @@ public partial class TimeOfDay : Node
         // deep warm-brown shadows against cream highlights (the concept's value range).
         // (2026-10-14, after docs/art/concept/10_title.png: the sun round to the south-west so it lights
         // the shopfronts, more warm fill so the shadows stay rosy rather than dark, a touch more exposure.)
-        new(18.8f, 14, -64, new Color(1.00f, 0.72f, 0.46f), 3.00f, new Color(0.58f, 0.52f, 0.72f), new Color(1.00f, 0.70f, 0.52f), new Color(0.76f, 0.56f, 0.66f), 0.6f, new Color(1.00f, 0.80f, 0.62f), 0.0012f, 0.25f, 0.5f, 1.14f, 1.24f, 1.08f, new Color(0.22f, 0.12f, 0.13f), new Color(1.00f, 0.88f, 0.70f), 0.15f),
+        // Measured against it: brighter overall, hot peach highlights, mauve (not brown-black) shadows, more saturated.
+        // The sun 26 degrees up: low enough for long warm shadows, high enough that the far row's
+        // shadows stop short of the north sidewalk, which stays sunlit with palm-shadow stripes.
+        new(18.8f, 26, -70, new Color(1.00f, 0.70f, 0.54f), 3.60f, new Color(0.58f, 0.52f, 0.72f), new Color(1.00f, 0.70f, 0.52f), new Color(0.86f, 0.60f, 0.76f), 0.74f, new Color(1.00f, 0.80f, 0.62f), 0.0012f, 0.25f, 0.55f, 1.42f, 1.34f, 1.12f, new Color(0.24f, 0.11f, 0.14f), new Color(1.00f, 0.86f, 0.66f), 0.15f),
         new(19.9f, 4, -88, new Color(1.00f, 0.52f, 0.34f), 1.30f, new Color(0.25f, 0.28f, 0.58f), new Color(1.00f, 0.55f, 0.45f), new Color(0.55f, 0.48f, 0.68f), 0.45f, new Color(0.90f, 0.58f, 0.52f), 0.004f, 0.7f, 0.85f, 1.05f, 1.12f, 1.10f, new Color(0.17f, 0.11f, 0.16f), new Color(1.00f, 0.82f, 0.68f), 0.6f),
         // Blue hour: cool sky, warm windows and lamps.
         new(20.8f, 20, -100, new Color(0.55f, 0.62f, 1.00f), 0.25f, new Color(0.10f, 0.16f, 0.42f), new Color(0.42f, 0.38f, 0.72f), new Color(0.40f, 0.45f, 0.80f), 0.50f, new Color(0.30f, 0.32f, 0.62f), 0.010f, 0.2f, 0.95f, 1.05f, 1.18f, 1.05f, new Color(0.08f, 0.08f, 0.24f), new Color(1.00f, 0.86f, 0.70f), 1),

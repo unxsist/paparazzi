@@ -26,6 +26,14 @@ public sealed class Album
         if (i >= 0) _photos[i] = _photos[i] with { Sold = true };
     }
 
+    /// <summary>A loaded game's photos (new ones continue the numbering).</summary>
+    public void Restore(IEnumerable<PhotoEntry> photos)
+    {
+        _photos.Clear();
+        _photos.AddRange(photos);
+        _nextId = _photos.Count == 0 ? 1 : _photos.Max(p => p.Id) + 1;
+    }
+
     /// <summary>Confiscation: everything not yet sold is gone.</summary>
     public int Confiscate()
     {

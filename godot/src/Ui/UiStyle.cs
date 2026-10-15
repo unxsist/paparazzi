@@ -78,7 +78,7 @@ public static class UiStyle
         t.SetColor("font_focus_color", TitleButton, Colors.White);
         t.SetColor("font_hover_pressed_color", TitleButton, Ink);
         t.SetColor("font_pressed_color", TitleButton, Ink);
-        t.SetColor("font_disabled_color", TitleButton, new Color(Cream, 0.42f));
+        t.SetColor("font_disabled_color", TitleButton, new Color(Cream, 0.62f));
         t.SetColor("font_outline_color", TitleButton, new Color(0.08f, 0.05f, 0.03f, 0.85f));
         t.SetConstant("outline_size", TitleButton, 8);
 

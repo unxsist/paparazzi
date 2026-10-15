@@ -1,7 +1,9 @@
 using Flash.Sim.Content;
 using Flash.Sim.Core;
 using Flash.Sim.Photo;
+using Flash.Sim.Save;
 using Godot;
+using FileAccess = Godot.FileAccess;
 
 namespace Flash.App;
 
@@ -62,6 +64,60 @@ public partial class Game : Node
     public override void _Process(double delta)
     {
         if (ClockRunning) Clock.Advance(delta);
+    }
+
+    private const string SaveDir = "user://save";
+    private const string SavePath = SaveDir + "/game.json";
+
+    /// <summary>There is a saved game to continue.</summary>
+    public static bool HasSave => FileAccess.FileExists(SavePath);
+
+    /// <summary>Writes the game (the title's Continue picks it up): the state as JSON, each photo's picture as a PNG beside it.</summary>
+    public void Save()
+    {
+        if (Settings.Harness) return;
+        DirAccess.MakeDirRecursiveAbsolute(SaveDir);
+        var state = new SaveState(SaveState.CurrentVersion, Clock.Now, Money, LensId, Album.Photos.ToList());
+        using (var f = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write))
+        {
+            if (f is null) { GD.PushWarning($"save: cannot write {SavePath}: {FileAccess.GetOpenError()}"); return; }
+            f.StoreString(state.ToJson());
+        }
+        // the pictures, rewritten each time (a new game reuses ids), and the old ones cleared away
+        foreach (var (id, picture) in Pictures) picture.GetImage().SavePng($"{SaveDir}/photo_{id}.png");
+        foreach (var f in DirAccess.GetFilesAt(SaveDir))
+            if (f.StartsWith("photo_") && int.TryParse(f[6..^4], out var id) && !Pictures.ContainsKey(id))
+                DirAccess.RemoveAbsolute($"{SaveDir}/{f}");
+    }
+
+    /// <summary>Loads the saved game; false when there is none or it cannot be read.</summary>
+    public bool Load()
+    {
+        if (!HasSave) return false;
+        var state = SaveState.FromJson(FileAccess.GetFileAsString(SavePath));
+        if (state is null) { GD.PushWarning($"save: {SavePath} is not a save this version can read"); return false; }
+        NewGame();
+        Clock = new Clock(state.Now);
+        Money = state.Money;
+        if (Content.Lenses.ContainsKey(state.LensId)) LensId = state.LensId;
+        var kept = new List<PhotoEntry>();
+        foreach (var p in state.Photos)
+        {
+            var path = $"{SaveDir}/photo_{p.Id}.png";
+            var img = FileAccess.FileExists(path) ? Image.LoadFromFile(ProjectSettings.GlobalizePath(path)) : null;
+            if (img is null) continue;   // a photo without its picture is dropped
+            Pictures[p.Id] = ImageTexture.CreateFromImage(img);
+            kept.Add(p);
+        }
+        Album.Restore(kept);
+        EmitSignal(SignalName.MoneyChanged, Money);
+        return true;
+    }
+
+    public override void _Notification(int what)
+    {
+        // closing the window mid-game saves it
+        if (what == NotificationWMCloseRequest && InPlay) Save();
     }
 
     /// <summary>A fresh day one: the morning clock, no photos, the starting cash and camera.</summary>

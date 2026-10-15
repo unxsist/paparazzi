@@ -271,8 +271,15 @@ public partial class Boulevard : Node3D
                 var z = side * (Kerb + Frontage) / 2;
                 if (Kit.Exists(name)) Place(name, new Vector3(x, 0, z), side < 0 ? Mathf.Pi : 0, Vector3.One, "sidewalk");
                 else AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(Segment, 0.15f, Frontage - Kerb) }, Position = new Vector3(x, 0.075f, z), MaterialOverride = Surfaces.Plain("concrete", new Color("#e8dcc6")) });
-                // A palm in the first tree pit of every other piece.
-                if ((i + (side > 0 ? 1 : 0)) % 2 == 0)
+                // The north sidewalk is palm-lined, a palm in every tree pit: a tall one with its crown at
+                // 12 m, then a slim Washingtonia with its crown far up (docs/art/concept/10_title.png); the
+                // south one has a palm in the first pit of every other piece.
+                if (side < 0)
+                {
+                    Prop("palm_tall", new Vector3(x - 4, 0.15f, side * (Kerb + 1.2f)), _rng.RandfRange(0, Mathf.Tau), new Vector3(0.6f, 12, 0.6f), "palm_trunk", new Vector3(0.6f, 3, 0.6f));
+                    Prop("palm_skinny", new Vector3(x + 4, 0.15f, side * (Kerb + 1.2f)), _rng.RandfRange(0, Mathf.Tau), new Vector3(0.4f, 20, 0.4f), "palm_trunk", new Vector3(0.5f, 4, 0.5f));
+                }
+                else if (i % 2 == 0)
                     Prop("palm_medium", new Vector3(x - 4, 0.15f, side * (Kerb + 1.2f)), _rng.RandfRange(0, Mathf.Tau), new Vector3(0.5f, 8, 0.5f), "palm_trunk", new Vector3(0.6f, 3, 0.6f));
             }
         }
@@ -412,12 +419,13 @@ public partial class Boulevard : Node3D
             Place("cafe_umbrella", new Vector3(x, 0.15f, z), 0, new Vector3(2.4f, 2.4f, 2.4f), "white");
         }
         Prop("sandwich_board", new Vector3(-8.6f, 0.15f, 17.8f), 0.1f, new Vector3(0.6f, 1, 0.5f), "wood", new Vector3(0.6f, 1, 0.5f));
-        // Jacarandas in the tree pits that have no palm, skinny Washingtonias between the median palms.
+        // Jacarandas in the south tree pits that have no palm, skinny Washingtonias between the median palms.
         var i = 0;
         for (var x = MinX + Segment / 2; x < MaxX; x += Segment, i++)
-            foreach (var side in new[] { -1, 1 })
-                if ((i + (side > 0 ? 1 : 0)) % 2 == 1 && Mathf.Abs(x + 4) > 6)
-                    Prop("jacaranda", new Vector3(x + 4, 0.15f, side * (Kerb + 1.2f)), _rng.RandfRange(0, Mathf.Tau), new Vector3(3, 7, 3), "lilac", new Vector3(0.5f, 3, 0.5f));
+            if (i % 2 == 0 && Mathf.Abs(x + 4) > 6)
+                Prop("jacaranda", new Vector3(x + 4, 0.15f, Kerb + 1.2f), _rng.RandfRange(0, Mathf.Tau), new Vector3(3, 7, 3), "lilac", new Vector3(0.5f, 3, 0.5f));
+            else if (i % 2 == 1)
+                Prop("jacaranda", new Vector3(x - 4, 0.15f, Kerb + 1.2f), _rng.RandfRange(0, Mathf.Tau), new Vector3(3, 7, 3), "lilac", new Vector3(0.5f, 3, 0.5f));
         for (var x = MinX + 12; x < MaxX; x += 12)
         {
             if (Mathf.Abs(x - CrosswalkX) < CrosswalkHalf + 3) continue;

@@ -34,13 +34,15 @@ public partial class TopDownRig : Node3D
     /// swaying a little, Lou right of centre (the menu is on the left); no input.
     /// </summary>
     public bool Attract { get; set; }
-    [Export] public float AttractPitch = 33f;
-    [Export] public float AttractFov = 24f;
+    [Export] public float AttractPitch = 42f;
+    [Export] public float AttractFov = 29f;
+    /// <summary>Closer than play's boom, with a wider lens: the near shopfronts loom, the street runs far off.</summary>
+    [Export] public float AttractDistance = 36f;
     /// <summary>From over the street, looking west-north-west down the boulevard: the sidewalk runs
     /// diagonally up the frame, the shopfronts on the right, the road on the left.</summary>
-    [Export] public float AttractYawDeg = 62f;
+    [Export] public float AttractYawDeg = 64f;
     /// <summary>Where the view centres, from Lou, in metres along the screen's right and forward.</summary>
-    [Export] public Vector2 AttractOffset = new(-5.6f, 4f);
+    [Export] public Vector2 AttractOffset = new(-5.4f, 3.2f);
     private float _attractT;
 
     public Node3D? Target { get; set; }
@@ -145,7 +147,7 @@ public partial class TopDownRig : Node3D
         // tighter zoom tilts down a little (more faces, less roof); speed tilts up (more street ahead)
         var pitch = Attract ? AttractPitch : Pitch + Mathf.Lerp(2f, -6f, Zoom) + 6f * _speed01;
         _tilt.Rotation = new Vector3(-Mathf.DegToRad(pitch), 0, 0);
-        Camera.Position = new Vector3(0, 0, Distance);
+        Camera.Position = new Vector3(0, 0, Attract ? AttractDistance : Distance);
         Camera.Rotation = new Vector3(0, 0, _roll);
         Camera.Fov = Attract ? AttractFov : Mathf.Lerp(MaxFov, MinFov, Zoom) + SpeedFov * _speed01 * _speed01;
     }

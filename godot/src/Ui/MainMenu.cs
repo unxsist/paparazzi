@@ -23,7 +23,7 @@ public partial class MainMenu : CanvasLayer
 
     private static readonly GameTime TitleTime = GameTime.At(0, 18, 45);
     /// <summary>Lou's place on the title screen: the sidewalk just west of the cinema.</summary>
-    private static readonly Vector3 TitleSpot = new(-5, 0.15f, -17.6f);
+    private static readonly Vector3 TitleSpot = new(-8, 0.15f, -17.8f);   // between the tree pits, clear of the palms
 
     private Control _title = null!, _pause = null!;
     private SettingsScreen _settings = null!;
@@ -102,12 +102,12 @@ public partial class MainMenu : CanvasLayer
 
         var lou = GD.Load<Texture2D>("res://assets/ui/emblem.png");
         // the press pass's strap runs from its clip out to the right and up behind the polaroids
-        _title.AddChild(new Lanyard { Through = new[] { new Vector2(562, 690), new Vector2(604, 664), new Vector2(668, 636), new Vector2(740, 600) } });
+        _title.AddChild(new Lanyard { Through = new[] { new Vector2(566, 732), new Vector2(612, 700), new Vector2(676, 676), new Vector2(748, 664), new Vector2(800, 640) } });
         var backdrops = new[] { (new Color("#ff7cc0"), new Color("#4a2382")), (new Color("#ffb04a"), new Color("#9a2118")), (new Color("#53d2ff"), new Color("#b13fd6")) };
         var spots = new[] { (new Vector2(354, 438), -9f), (new Vector2(514, 398), 2.5f), (new Vector2(674, 423), 8f) };
         for (var i = 0; i < portraits.Count && i < spots.Length; i++)
             _title.AddChild(new Polaroid { Position = spots[i].Item1, Tilt = spots[i].Item2, Photo = portraits[i], Top = backdrops[i].Item1, Bottom = backdrops[i].Item2, Scale = new Vector2(0.9f, 0.9f) });
-        _title.AddChild(new PressPass { Position = new Vector2(479, 694), Tilt = -9, Photo = new AtlasTexture { Atlas = lou, Region = new Rect2(250, 70, 330, 400) } });
+        _title.AddChild(new PressPass { Position = new Vector2(484, 736), Tilt = -9, Photo = new AtlasTexture { Atlas = lou, Region = new Rect2(250, 70, 330, 400) } });
 
         _title.AddChild(new Logo { Position = new Vector2(64, 14), CustomMinimumSize = new Vector2(610, 368) });
         var tagline = new Label
@@ -121,9 +121,10 @@ public partial class MainMenu : CanvasLayer
         var buttons = new VBoxContainer { Position = new Vector2(86, 430), RotationDegrees = -3 };
         buttons.AddThemeConstantOverride("separation", 0);
         _title.AddChild(buttons);
-        _play = TitleButton(buttons, "menu.play", Play);
-        var resume = TitleButton(buttons, "menu.continue", () => { });
-        resume.Disabled = true; resume.FocusMode = Control.FocusModeEnum.None;   // until there are saved games
+        _play = TitleButton(buttons, "menu.play", () => Play(resume: false));
+        var resume = TitleButton(buttons, "menu.continue", () => Play(resume: true));
+        if (!Game.HasSave) { resume.Disabled = true; resume.FocusMode = Control.FocusModeEnum.None; }   // nothing saved yet
+        else _play = resume;   // a saved game: Continue is the first choice
         TitleButton(buttons, "menu.settings", () => OpenSettings(null));
         TitleButton(buttons, "menu.quit", Quit);
 
@@ -224,6 +225,7 @@ public partial class MainMenu : CanvasLayer
             lou.RotationDegrees = new Vector3(0, 90, 0);
             lou.ResetPhysicsInterpolation();
         }
+        StageTitle();
         Hud.Visible = false;
         DevLabels.SetVisible(false);
         Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -232,8 +234,45 @@ public partial class MainMenu : CanvasLayer
         _play.CallDeferred(Control.MethodName.GrabFocus);
     }
 
-    /// <summary>The flash goes off; behind it the morning of day one begins.</summary>
-    private void Play()
+    /// <summary>
+    /// The title's scene, as in docs/art/concept/10_title.png: Aria and her bodyguard on the
+    /// cinema's red carpet (she strolls off toward the boutique), Vic close by with his lens on
+    /// her, Kiki and her fans along the walk of fame, and a crowd brought into view along the
+    /// sidewalk. Everyone carries on from there.
+    /// </summary>
+    private void StageTitle()
+    {
+        var tree = GetTree();
+        void Put(Node3D n, Vector3 at, float yawDeg)
+        {
+            n.GlobalPosition = at;
+            n.RotationDegrees = new Vector3(0, yawDeg, 0);
+            n.ResetPhysicsInterpolation();
+        }
+        var aria = Flash.Npc.Celeb.All.FirstOrDefault(c => c.Def.Id == "aria_vale");
+        if (aria is not null)
+        {
+            Put(aria, new Vector3(1.5f, 0.15f, -18.8f), 70);
+            foreach (var g in tree.Root.FindChildren("*", "CharacterBody3D", true, false).OfType<Flash.Npc.Bodyguard>().Where(g => g.Principal == aria))
+                Put(g, new Vector3(3f, 0.15f, -19.6f), 80);
+        }
+        foreach (var vic in tree.Root.FindChildren("*", "CharacterBody3D", true, false).OfType<Flash.Npc.RivalPap>())
+            Put(vic, new Vector3(-1.2f, 0.15f, -16.6f), -110);
+        var rng = new RandomNumberGenerator { Seed = 1027 };
+        var walkers = tree.Root.FindChildren("*", "CharacterBody3D", true, false).OfType<Flash.Npc.Pedestrian>()
+            .Where(p => p.Def.Post is null).OrderBy(p => p.GlobalPosition.DistanceTo(TitleSpot)).Take(16).ToList();
+        foreach (var p in walkers)
+        {
+            Vector3 at;
+            var tries = 0;
+            do at = new Vector3(rng.RandfRange(-24f, 7f), 0.15f, rng.RandfRange(-20.2f, -16.3f));
+            while (++tries < 12 && (at.DistanceTo(TitleSpot) < 2f || at.DistanceTo(new Vector3(1.5f, 0.15f, -18.8f)) < 1.6f));
+            Put(p, at, rng.RandfRange(0, 360));
+        }
+    }
+
+    /// <summary>The flash goes off; behind it the morning of day one begins, or the saved game carries on.</summary>
+    private void Play(bool resume)
     {
         _busy = true;
         _flashSfx.Play();
@@ -241,7 +280,7 @@ public partial class MainMenu : CanvasLayer
         tw.TweenProperty(_flash, "color:a", 1f, 0.07f);
         tw.TweenCallback(Callable.From(() =>
         {
-            Game.Instance.NewGame();
+            if (!resume || !Game.Instance.Load()) Game.Instance.NewGame();   // (the old save is replaced when this game saves)
             Game.Instance.InPlay = true;
             Rig.Attract = false;
             Rig.Zoom = 0.42f;
@@ -296,8 +335,12 @@ public partial class MainMenu : CanvasLayer
         (_returnFocus ?? _play).CallDeferred(Control.MethodName.GrabFocus);
     }
 
-    /// <summary>Back to the title: the street is rebuilt from scratch.</summary>
-    private void ToTitle() => Rebuild();
+    /// <summary>Back to the title (the game is saved; the street is rebuilt from scratch).</summary>
+    private void ToTitle()
+    {
+        Game.Instance.Save();
+        Rebuild();
+    }
 
     private void Rebuild()
     {
@@ -314,6 +357,7 @@ public partial class MainMenu : CanvasLayer
 
     private void Quit()
     {
+        if (Game.Instance.InPlay) Game.Instance.Save();
         Settings.Current.Save();
         GetTree().Quit();
     }
