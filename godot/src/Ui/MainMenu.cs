@@ -70,7 +70,7 @@ public partial class MainMenu : CanvasLayer
     /// <summary>
     /// The title, after docs/art/concept/10_title.png: the logo with Lou top left, the tagline,
     /// PLAY on a red tag and the other words below it, three polaroids of the stars (rendered live
-    /// from their models), Lou's press pass on a lanyard, film strips, all on a warm dark shade
+    /// from their models), Lou's press pass on a lanyard, a film strip down the left edge, all on a warm dark shade
     /// that clears toward Lou on the right.
     /// </summary>
     private void BuildTitle()
@@ -98,7 +98,6 @@ public partial class MainMenu : CanvasLayer
         }
 
         _title.AddChild(new FilmStrip { Position = new Vector2(-14, 318), Length = 640, Thickness = 76, Tilt = 4, Pictures = portraits.ToArray() });
-        _title.AddChild(new FilmStrip { Position = new Vector2(452, 940), Length = 560, Thickness = 70, Tilt = -100, Pictures = portraits.ToArray() });
 
         var lou = GD.Load<Texture2D>("res://assets/ui/emblem.png");
         // the press pass's strap runs from its clip out to the right and up behind the polaroids
