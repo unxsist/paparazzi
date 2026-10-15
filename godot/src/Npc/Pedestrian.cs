@@ -32,7 +32,7 @@ public partial class Pedestrian : CharacterBody3D
     private (string, int)? _shotOf;
     private AnimationPlayer? _anim;
     private string _playing = "";
-    private Node3D? _dog;
+    private Dog? _dog;
     private Face? _face;
     private Walker _walker = null!;
     private SpotLight3D? _phoneFlash;
@@ -53,9 +53,8 @@ public partial class Pedestrian : CharacterBody3D
         _walker = new Walker(this, 0.3f, (float)Def.Speed * 1.5f, priority: 0.4f);
         if (Def.Behaviour == "dogwalk")
         {
-            _dog = Kit.Exists("dog") ? Kit.Instance("dog", Vector3.One, character: true) : StandIn.Character(0.45f, "wood", "wood");
+            _dog = new Dog { Name = "Dog", Keeper = this, Rng = Rng };
             AddChild(_dog);
-            _dog.Position = new Vector3(0.6f, 0, 0.9f);
         }
         switch (Def.Behaviour)
         {
@@ -96,7 +95,7 @@ public partial class Pedestrian : CharacterBody3D
                 v.X = 0; v.Z = 0;
                 _walker.Stop();
                 _timer -= delta;
-                Play(Def.Behaviour == "cop" ? "idle" : _timer % 9 < 3 ? "phone" : "idle_bored");
+                Play(Def.Behaviour is "cop" or "dogwalk" ? "idle" : _timer % 9 < 3 ? "phone" : "idle_bored");
                 if (_timer <= 0) PickGoal();
                 break;
             case State.WaitCrossing:
@@ -153,7 +152,6 @@ public partial class Pedestrian : CharacterBody3D
             if (_stuck > 1.5 && _state is State.Walk or State.ToCrossing) { _stuck = 0; PickGoal(); }
             _playing = Anim.Move(_anim, new Vector2(Velocity.X, Velocity.Z).Length(), _playing, Def.Behaviour == "dogwalk" ? "walk_dog" : "walk");
         }
-        if (_dog is not null) _dog.Position = _dog.Position.Lerp(new Vector3(0.55f, 0, 1.1f), 0.1f);
     }
 
     /// <summary>Tourists' phone flashes pop every few seconds while they shoot a celebrity.</summary>
