@@ -10,23 +10,25 @@ uniform float roughness : hint_range(0.0, 1.0) = 0.02;
 uniform bool cutaway = true;
 uniform float night_glow = 0.0;
 
-global uniform vec4 cut_params;
+#include "res://assets/shaders/cutaway.gdshaderinc"
+
 global uniform float window_level;
 global uniform vec4 main_camera;
 
+varying vec3 v_wpos;
+
+void vertex() {
+	v_wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
 void fragment() {
 	bool main_view = main_camera.w < 0.5 || distance(CAMERA_POSITION_WORLD, main_camera.xyz) < 0.05;
-	// The see-through hole around Lou (as in surface.gdshaderinc); glass is blended, so it fades.
+	// The see-through hole around Lou (cutaway.gdshaderinc); glass is blended, so it simply fades.
 	float keep = 1.0;
-	if (cutaway && main_view && cut_params.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
-		float depth = -VERTEX.z;
-		if (depth < cut_params.w - 1.5) {
-			vec2 d = SCREEN_UV - cut_params.xy;
-			d.x *= VIEWPORT_SIZE.x / VIEWPORT_SIZE.y;
-			keep = smoothstep(0.7, 0.9, length(d) / cut_params.z);
-			if (keep <= 0.0) {
-				discard;
-			}
+	if (cutaway && main_view && PROJECTION_MATRIX[3][3] < 0.5) {
+		keep = 1.0 - cut_amount(SCREEN_UV, VIEWPORT_SIZE, -VERTEX.z, v_wpos.y);
+		if (keep <= 0.001) {
+			discard;
 		}
 	}
 	float fres = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 4.0);

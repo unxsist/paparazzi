@@ -1,0 +1,90 @@
+using Godot;
+
+namespace Flash.Look;
+
+/// <summary>
+/// The see-through hole around Lou (assets/shaders/cutaway.gdshaderinc). The opaque pass of every
+/// street surface leaves out all the hole touches; the soft rim is drawn back in by a blended
+/// twin of each mesh (surface_ring.gdshader), and only for the meshes inside the hole this frame,
+/// found by asking the renderer what lies in the cone from the camera to the circle. Drawing every
+/// mesh twice would double the street's draw calls; this adds a handful.
+/// </summary>
+public static class Cutaway
+{
+    private static readonly Shader Ring = GD.Load<Shader>("res://assets/shaders/surface_ring.gdshader");
+    private static readonly Shader RingDouble = GD.Load<Shader>("res://assets/shaders/surface_ring_double.gdshader");
+    private static readonly Shader Single = GD.Load<Shader>("res://assets/shaders/surface.gdshader");
+    private static readonly Shader Double = GD.Load<Shader>("res://assets/shaders/surface_double.gdshader");
+    private static readonly Dictionary<ShaderMaterial, Material> Rings = new();
+    /// <summary>For surfaces with no rim to draw (glass fades by itself).</summary>
+    private static readonly ShaderMaterial Nothing = new() { Shader = new Shader { Code = "shader_type spatial;\nrender_mode unshaded;\nvoid fragment() { discard; }" } };
+    private static readonly Dictionary<ulong, MeshInstance3D> Twins = new();
+    private static HashSet<ulong> _shown = new(), _next = new();
+
+    /// <summary>Marks a mesh as one the hole may cut (street surfaces, not characters).</summary>
+    public const string Meta = "cutaway";
+
+    /// <summary>Show the rim on the meshes inside the hole: centre in pixels, radius in pixels, Lou's depth (m).</summary>
+    public static void Update(Camera3D camera, Vector2 centrePx, float radiusPx, float depth)
+    {
+        _next.Clear();
+        if (radiusPx > 0 && camera.IsInsideTree())
+        {
+            // The cone through the square around the circle, cut off just past Lou's depth.
+            var o = camera.GlobalPosition;
+            var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1) }
+                .Select(c => camera.ProjectRayNormal(centrePx + c * radiusPx)).ToArray();
+            var inside = o + camera.ProjectRayNormal(centrePx) * 5;
+            var planes = new Godot.Collections.Array<Plane>();
+            for (var i = 0; i < 4; i++)
+            {
+                var p = new Plane(o, o + corners[i], o + corners[(i + 1) % 4]);
+                planes.Add(p.DistanceTo(inside) > 0 ? -p : p);
+            }
+            var forward = -camera.GlobalBasis.Z;
+            planes.Add(new Plane(forward, forward.Dot(o) + depth));
+            foreach (var id in RenderingServer.InstancesCullConvex(planes, camera.GetWorld3D().Scenario))
+            {
+                if (GodotObject.InstanceFromId((ulong)id) is not MeshInstance3D mi || !mi.HasMeta(Meta) || !mi.IsVisibleInTree()) continue;
+                var key = mi.GetInstanceId();
+                if (!Twins.TryGetValue(key, out var twin) || !GodotObject.IsInstanceValid(twin)) Twins[key] = twin = MakeTwin(mi);
+                twin.Visible = true;
+                _next.Add(key);
+            }
+        }
+        foreach (var key in _shown)
+            if (!_next.Contains(key) && Twins.TryGetValue(key, out var twin) && GodotObject.IsInstanceValid(twin)) twin.Visible = false;
+        (_shown, _next) = (_next, _shown);
+    }
+
+    /// <summary>The mesh again, its surfaces in the rim's blended materials, riding along as its child.</summary>
+    private static MeshInstance3D MakeTwin(MeshInstance3D mi)
+    {
+        var twin = new MeshInstance3D
+        {
+            Name = "CutRim", Mesh = mi.Mesh, Layers = mi.Layers, Skin = mi.Skin,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            VisibilityRangeBegin = mi.VisibilityRangeBegin, VisibilityRangeEnd = mi.VisibilityRangeEnd,
+        };
+        twin.SetMeta(Meta + "_twin", true);
+        for (var i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+            twin.SetSurfaceOverrideMaterial(i, RingOf(mi.MaterialOverride ?? mi.GetSurfaceOverrideMaterial(i) ?? mi.Mesh.SurfaceGetMaterial(i)));
+        mi.AddChild(twin);
+        return twin;
+    }
+
+    /// <summary>The rim material for a street surface: the same shader and settings, blended.</summary>
+    private static Material RingOf(Material? m)
+    {
+        if (m is not ShaderMaterial sm || (sm.Shader != Single && sm.Shader != Double) || !sm.GetShaderParameter("cutaway").AsBool()) return Nothing;
+        if (Rings.TryGetValue(sm, out var ring)) return ring;
+        var r = new ShaderMaterial { Shader = sm.Shader == Double ? RingDouble : Ring, ResourceName = sm.ResourceName + "_rim" };
+        foreach (var u in sm.Shader.GetShaderUniformList())
+        {
+            var name = u.AsGodotDictionary()["name"].AsString();
+            r.SetShaderParameter(name, sm.GetShaderParameter(name));
+        }
+        Rings[sm] = r;
+        return r;
+    }
+}

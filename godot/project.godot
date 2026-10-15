@@ -61,6 +61,10 @@ cut_params={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+cut_floor={
+"type": "float",
+"value": 0.0
+}
 neon_level={
 "type": "float",
 "value": 0.0

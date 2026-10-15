@@ -160,7 +160,8 @@ public static class Surfaces
     {
         foreach (var mi in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
         {
-            if (mi.Mesh is null) continue;
+            if (mi.Mesh is null || mi.HasMeta(Flash.Look.Cutaway.Meta + "_twin")) continue;
+            if (!character && !far) mi.SetMeta(Flash.Look.Cutaway.Meta, true);   // the see-through hole may cut it
             var paint = character ? FacePaint(mi) : null;
             for (var i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
             {

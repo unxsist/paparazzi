@@ -28,6 +28,10 @@ public partial class TopDownRig : Node3D
     /// <summary>Extra field of view at full bike speed: the GTA pull-back.</summary>
     [Export] public float SpeedFov = 10f;
     [Export] public bool AutoYaw = true;
+    /// <summary>Harness (--closeup): how far above Lou's feet the view centres.</summary>
+    public float LookHeight { get; set; }
+    /// <summary>The see-through hole's radius at the default field of view, in screen heights.</summary>
+    [Export] public float CutRadius = 0.21f;
 
     /// <summary>
     /// The title screen (docs/art/concept/10_title.png): a lower, closer view down the boulevard,
@@ -101,7 +105,7 @@ public partial class TopDownRig : Node3D
             var leadGoal = vel * (bike ? LeadBike : LeadFoot);
             if (leadGoal.Length() > 9f) leadGoal = leadGoal.Normalized() * 9f;
             _lead = _lead.Lerp(leadGoal, 1 - Mathf.Exp(-(leadGoal.Length() > _lead.Length() ? 2.2f : 1.4f) * dt));
-            var goal = Target.GetGlobalTransformInterpolated().Origin + _lead;
+            var goal = Target.GetGlobalTransformInterpolated().Origin + _lead + Vector3.Up * LookHeight;
             GlobalPosition = GlobalPosition.Lerp(goal, 1 - Mathf.Exp(-Follow * dt));
 
             if (AutoYaw && bike && player is not null && _manualHold <= 0 && speed > 1.2f)
@@ -127,18 +131,28 @@ public partial class TopDownRig : Node3D
 
     /// <summary>
     /// The see-through hole: tells the surface shader where Lou is on screen and how far away, so
-    /// geometry in front of him dissolves in a soft circle. Off while the viewfinder is up.
+    /// what stands in front of him dissolves in a circle with a soft rim (Look/Cutaway.cs). Off
+    /// while the viewfinder is up and on the title.
     /// </summary>
     private void UpdateCutaway()
     {
         var on = Target is not null && Camera.Current && !Attract;   // the title's hero shot keeps everything whole
-        if (!on) { RenderingServer.GlobalShaderParameterSet("cut_params", new Vector4(0, 0, 0, 0)); return; }
-        var head = Target!.GetGlobalTransformInterpolated().Origin + Vector3.Up * 1.0f;
+        if (!on)
+        {
+            RenderingServer.GlobalShaderParameterSet("cut_params", Vector4.Zero);
+            Flash.Look.Cutaway.Update(Camera, Vector2.Zero, 0, 0);
+            return;
+        }
+        var feet = Target!.GetGlobalTransformInterpolated().Origin;
+        var head = feet + Vector3.Up * 1.0f;
         var size = GetViewport().GetVisibleRect().Size;
-        var screen = Camera.UnprojectPosition(head) / size;
+        var px = Camera.UnprojectPosition(head);
         var depth = -(Camera.GlobalTransform.AffineInverse() * head).Z;
-        var radius = 0.13f * (38f / Camera.Fov);
-        RenderingServer.GlobalShaderParameterSet("cut_params", new Vector4(screen.X, screen.Y, radius, depth));
+        // in screen heights: about 5 m across at Lou, whatever the zoom; clear in the middle, soft to the rim
+        var radius = CutRadius * (38f / Camera.Fov);
+        RenderingServer.GlobalShaderParameterSet("cut_params", new Vector4(px.X / size.X, px.Y / size.Y, radius, depth));
+        RenderingServer.GlobalShaderParameterSet("cut_floor", feet.Y + 0.35f);
+        Flash.Look.Cutaway.Update(Camera, px, radius * size.Y, depth);
     }
 
     private void Apply()

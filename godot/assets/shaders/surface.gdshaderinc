@@ -4,6 +4,10 @@
 // time-of-day emission for neon and lit windows, the see-through hole around Lou, and the
 // street mirror from src/Look/PlanarReflection.cs. Define FAR for the backdrop: no scene fog, its own haze.
 // Define FACE for painted character skin: the eyes, brows and mouth drawn on it (face_paint.gdshaderinc).
+// Define CUT_RING for the see-through hole's soft rim: a blended pass drawn only where the hole is
+// part-way (surface_ring.gdshader, on the few objects in the hole: src/Look/Cutaway.cs).
+
+#include "res://assets/shaders/cutaway.gdshaderinc"
 
 #ifdef FACE
 #include "res://assets/shaders/face_paint.gdshaderinc"
@@ -48,7 +52,6 @@ uniform float clearcoat_roughness = 0.08;
 uniform float lit = 1.0; // traffic-light lamps get their own material copy and switch this
 uniform float planar = 0.0; // how much of the street mirror this surface shows (asphalt 1)
 
-global uniform vec4 cut_params;
 global uniform float neon_level;
 global uniform float window_level;
 global uniform float wet_level;
@@ -82,19 +85,20 @@ void fragment() {
 	if (mirror_pass && v_wpos.y < 0.02) {
 		discard;
 	}
-	// The see-through hole: fragments in front of Lou, inside a screen circle around him, are cut
-	// away with a clean edge (a dithered fade read as grain). Only for the main perspective camera
-	// (shadow maps are orthographic).
-	if (cutaway && main_view && !mirror_pass && cut_params.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
-		float depth = -VERTEX.z;
-		if (depth < cut_params.w - 1.5) {
-			vec2 d = SCREEN_UV - cut_params.xy;
-			d.x *= VIEWPORT_SIZE.x / VIEWPORT_SIZE.y;
-			if (length(d) < 0.8 * cut_params.z) {
-				discard;
-			}
-		}
+	// The see-through hole: what is in front of Lou inside a screen circle around him. The opaque
+	// pass leaves out everything the hole touches; the ring pass draws its soft rim back in, blended
+	// (a dithered fade read as grain). Only for the main perspective camera (shadow maps are orthographic).
+	float cut = cutaway && main_view && !mirror_pass && PROJECTION_MATRIX[3][3] < 0.5
+		? cut_amount(SCREEN_UV, VIEWPORT_SIZE, -VERTEX.z, v_wpos.y) : 0.0;
+#ifdef CUT_RING
+	if (cut <= 0.001 || cut >= 0.999) {
+		discard;
 	}
+#else
+	if (cut > 0.001) {
+		discard;
+	}
+#endif
 	vec3 n = normalize(v_wnrm);
 	vec3 w = pow(abs(n), vec3(4.0));
 	w /= (w.x + w.y + w.z);
@@ -236,6 +240,9 @@ void fragment() {
 	ALBEDO *= 1.0 - h;
 	EMISSION = EMISSION * (1.0 - 0.5 * h) + hc * h;
 #endif
+#ifdef CUT_RING
+	ALPHA = 1.0 - cut;
+#else
 	if (sss > 0.0) {
 #ifdef FACE
 		SSS_STRENGTH = sss * (1.0 - face.a);
@@ -243,6 +250,7 @@ void fragment() {
 		SSS_STRENGTH = sss;
 #endif
 	}
+#endif
 	if (clearcoat > 0.0) {
 		CLEARCOAT = clearcoat;
 		CLEARCOAT_ROUGHNESS = clearcoat_roughness;
