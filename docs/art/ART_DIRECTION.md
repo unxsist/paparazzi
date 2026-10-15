@@ -22,7 +22,10 @@ Greenery (palms, bougainvillea, topiary) supports but is not the lead.
 
 ## Light (src/Look/TimeOfDay.cs)
 
-- Golden hour: sun about 14 degrees up, warm (#ffb36b), long clean-edged shadows. Warmth comes from the light and a gentle grade, not a wash: local colours survive.
+- Golden hour: sun about 26 degrees up from the west-south-west (it lights the shopfronts and the
+  north sidewalk, palm shadows striping it), warm peach light, pink-mauve fill, long clean-edged
+  shadows; graded to the title picture (concept/10_title.png): overall brightness about 0.42,
+  saturation about 0.63, peach highlights, mauve shadows. Neon is lit from late afternoon. Warmth comes from the light and a gentle grade, not a wash: local colours survive.
   Value range from the concept: shadows warm brown around #41271a, highlights cream around #f6d09c.
 - Noon: bright, slightly cool blue-violet shadows, never flat or harsh.
 - Blue hour: cool sky, warm windows and lamps.

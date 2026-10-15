@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-10-15
+
+Measured against the title picture, and pushed the 3D scene behind the menu, and the game's golden hour, much closer:
+- The north sidewalk is palm-lined: a palm in every tree pit, a tall one with its crown at 12 m
+  then a slim Washingtonia.
+- Golden hour graded to the target's numbers (overall brightness 0.42, saturation 0.63, peach
+  highlights, mauve shadows): the sun 26 degrees up from the west-south-west, so the north
+  sidewalk is sunlit with palm-shadow stripes instead of lying in the far row's shadow, pinker
+  fill, more exposure.
+- The title scene is staged: Aria and her bodyguard on the cinema's red carpet, Vic with his lens
+  on her, a crowd brought along the sidewalk, Lou on his BMX among them; the camera closer and
+  wider, palm crowns overhead.
+- Continue works: the game saves (state as JSON, photos as PNGs in user://save) when you go back
+  to the title, quit, or close the window, and Continue on the title loads it (Flash.Sim.Save,
+  with tests). With a save Continue is the first choice.
+- The press pass hangs lower so its red lanyard shows, running up behind the polaroids.
+
 ## 2026-10-14 (7)
 
 A logo and target pictures for the menus:
