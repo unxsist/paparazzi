@@ -164,6 +164,12 @@ public partial class Main : Node3D
 
         if (_mount) _player.SetMounted(true);
         if (_zoom >= 0) _rig.Zoom = _zoom;
+        if (args.Contains("--closeup"))
+        {
+            // a portrait of Lou from a few metres: how he moves and holds things (--yaw 180 for his front)
+            _rig.Distance = 4.2f; _rig.Pitch = 8; _rig.MinFov = _rig.MaxFov = 34; _rig.SpeedFov = 0; _rig.CutRadius = 0; _rig.LookHeight = 0.85f;
+            _rig.LeadFoot = _rig.LeadBike = 0;
+        }
         if (_yaw is { } yaw) _rig.SetYaw(Mathf.DegToRad(yaw));
         if (_at is { } at) { _player.Position = at; _rig.Position = at; _player.ResetPhysicsInterpolation(); }
         if (_walk is { } stick) { _player.ScriptedInput = stick; _player.ScriptedSprint = _sprint; }
@@ -191,6 +197,17 @@ public partial class Main : Node3D
         if (_shotPath is null || _done) return;
         _frame++;
         if (_frame == 2) NoFx();
+        // harness: --raise N presses aim at frame N (with Godot's --fixed-fps, to catch the swoop part-way)
+        if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--raise") is var ri && ri >= 0 && ri + 1 < OS.GetCmdlineUserArgs().Length
+            && _frame == int.Parse(OS.GetCmdlineUserArgs()[ri + 1])) Input.ActionPress("aim");
+        if (_frame == 2 && Array.IndexOf(OS.GetCmdlineUserArgs(), "--follow") is var fi && fi >= 0 && fi + 1 < OS.GetCmdlineUserArgs().Length)
+        {
+            // harness: the street camera follows a passer-by of this crowd id instead of Lou (with --closeup: a portrait of them)
+            var id = OS.GetCmdlineUserArgs()[fi + 1];
+            var who = GetTree().Root.FindChildren("*", "CharacterBody3D", true, false).OfType<Pedestrian>().FirstOrDefault(p => p.Def.Id == id);
+            if (who is not null) { _rig.Target = who; _rig.GlobalPosition = who.GlobalPosition; }
+            else GD.PushWarning($"--follow: no '{id}' in the crowd");
+        }
         if (_aimAt is { } point && _frame == Math.Max(2, _shotFrames / 2))
         {
             if (_lens > 0) _viewfinder.SetLens(_lens);
@@ -260,7 +277,7 @@ public partial class Main : Node3D
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         var img = GetViewport().GetTexture().GetImage();
         var err = img.SavePng(_shotPath!);
-        GD.Print($"shot {(err == Error.Ok ? "saved" : err.ToString())}: {_shotPath} {img.GetWidth()}x{img.GetHeight()}");
+        GD.Print($"shot {(err == Error.Ok ? "saved" : err.ToString())}: {_shotPath} {img.GetWidth()}x{img.GetHeight()} draws={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} objects={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalObjectsInFrame)} frame={Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0}ms");
         GetTree().Quit();
     }
 }
