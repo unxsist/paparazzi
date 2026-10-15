@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-10-15 (2)
+
+After playing: a weird camera roll at the bottom of the title, dogs not walking and not on a leash, the camera switch and
+targeting a bit wonky, the camera held weirdly, and the see-through circle too small with a hard border.
+- The title loses the film strip under the press pass (it read as a dark bar); the one down the
+  left edge stays.
+- Dogs walk: their own clips play at the speed they move (a trot beside a walker, a run to catch
+  up, sniffing and sitting when the walker stops), they keep ahead and to the right of the walker,
+  and a red lead runs from the walker's fist to the collar, sagging with the slack.
+- Raising the camera swoops the view from the street down to Lou's eye in a fifth of a second
+  (and back out when you let go) instead of cutting, and turns him toward the nearest star in
+  front of him that no wall hides. The focus bracket now sits on the lens's axis (it was drawn
+  25 px above where the autofocus and the photo's centre were), walking with the viewfinder up
+  goes where you look, and the stick slows over a star.
+- Lou's camera hangs at the end of its strap on his left hip while he walks and rides; it is in
+  his hands only with the viewfinder up (it was glued to his right palm, swinging and on the
+  handlebars).
+- The see-through circle is twice as big (about 5 m across at Lou) and soft: clear in the middle,
+  fading back in over its outer half, blended (not dithered). The ground under Lou never goes.
+  Only the meshes inside the circle get the blended rim pass, so it costs a handful of draw calls.
+
 ## 2026-10-15
 
 Measured against the title picture, and pushed the 3D scene behind the menu, and the game's golden hour, much closer:

@@ -58,8 +58,10 @@ are heist routes.
 
 ## Occlusion
 
-A soft see-through hole: only the part of a building between the camera and Lou dissolves (screen
-space, soft dithered edge). The rest of the city stays solid.
+A see-through hole about 5 m across at Lou: only what stands between the camera and him dissolves,
+fully in the middle and fading back in over the outer half, so the rim is soft and blended, never
+a hard border and never dithered (that read as grain). The ground under him never goes; the rest of
+the city stays solid. (assets/shaders/cutaway.gdshaderinc, src/Look/Cutaway.cs)
 
 ## Characters
 
