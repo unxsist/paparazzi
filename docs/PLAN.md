@@ -52,8 +52,9 @@ within it (`docs/DESIGN.md` section 2), with a storyline and a mission catalog t
    blocks, lots, grey boxes), chunk streaming with simple far blocks. A fast debug vehicle so the
    size can be judged. Done when the size and the layout feel right.
    *Status 2026-10-22: the blockout is in (flat terrain, no metro yet, the bike's turbo as the
-   fast vehicle, the county map with click-to-go).* Next in this step: terrain height for the
-   Hills and Pine Ridge, overpasses where freeways cross streets.
+   fast vehicle, the county map with click-to-go). 2026-10-23: terrain height, graded roads,
+   overpasses and bridges, pines and bushes.* Still to come in this step: the Wash sunken in its
+   channel, freeway on- and off-ramps, the metro.
 2. **Starlight and Eastside at full quality:** today's street becomes a stretch of Sunset in
    Starlight; the kit grows intersections, side streets, alleys, curved kerbs.
 3. **Missions as content:** `content/missions/`, steps, place roles, triggers, the phone and feed.

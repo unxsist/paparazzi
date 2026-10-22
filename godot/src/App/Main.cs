@@ -189,7 +189,12 @@ public partial class Main : Node3D
         if (_at is { } at)
         {
             // --onroad: onto the nearest county road (an --at point may be inside a building)
-            if (args.Contains("--onroad") && GetNodeOrNull<County>("County") is { Layout: not null } c) at = c.ToWorld(c.NearestRoad(c.ToCounty(at)), 0.15f);
+            if (args.Contains("--onroad") && GetNodeOrNull<County>("County") is { Layout: not null } c)
+            {
+                var (road, h) = c.NearestRoad(c.ToCounty(at));
+                at = c.ToWorld(road, (float)h + 0.4f);
+                c.RefreshCollision(at);
+            }
             _player.Position = at; _rig.Position = at; _player.ResetPhysicsInterpolation();
         }
         if (_walk is { } stick) { _player.ScriptedInput = stick; _player.ScriptedSprint = _sprint; }

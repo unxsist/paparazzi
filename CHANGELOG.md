@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-10-23
+
+The size of the county is right. Steps 1 and 2, terrain and overpasses:
+- The land has height (`Flash.Sim.World.Terrain`): the Hills rise to about 150 m, Pine Ridge to
+  420 m with snow on the tops, the headland and the island a little; a smooth rise from their
+  edges with rolling ground on top, the same in every playthrough. Lakes in the hills lie level
+  with their shores sloping down to them.
+- Every road is graded to its kind's steepest slope (freeways 6%, boulevards 8%, streets 14%),
+  cutting and filling, the land beside it graded to it; a road that meets one already graded takes
+  its height, and where two ends cannot both be met on the grade it climbs evenly between them.
+- Freeways are overpasses: over every street they cross (7.5 m clear), stacked over each other,
+  ramping down to the ground where nothing crosses; through the hills they run low in cuts and the
+  hill roads bridge over them. Raised roads are decks with girders, railings and pillars that miss
+  the streets below; the see-through hole cuts them, and Lou can ride on them.
+- Buildings stand on the slope; pines on Pine Ridge, bushes and oaks on the Hills.
+- The coast highway is an ordinary highway with junctions (the canyon roads meet it).
+- The generator is version 2: a save from v0.1.17 keeps its seed but gets the new county (before
+  1.0 the county may change between builds).
+
 ## 2026-10-22 (2)
 
 The story and the mission catalog are decided. The first step of the county is in: a drivable blockout of the whole

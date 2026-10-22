@@ -126,6 +126,8 @@ public partial class Game : Node
         if (!HasSave) return false;
         var state = SaveState.FromJson(FileAccess.GetFileAsString(SavePath));
         if (state is null) { GD.PushWarning($"save: {SavePath} is not a save this version can read"); return false; }
+        if (state.CountySeed > 0 && state.CountyVersion != Flash.Sim.World.CountyGenerator.Version)
+            GD.Print($"save: its county was made by generator version {state.CountyVersion}; this build makes version {Flash.Sim.World.CountyGenerator.Version} from the same seed (before 1.0 the county may change between builds)");
         NewGame(state.CountySeed > 0 ? state.CountySeed : null);
         Clock = new Clock(state.Now);
         Money = state.Money;
