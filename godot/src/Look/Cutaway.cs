@@ -87,12 +87,33 @@ public static class Cutaway
         return twin;
     }
 
-    /// <summary>A county chunk's blocks again, in the blockout's rim material.</summary>
+    private static readonly Dictionary<ulong, Mesh> RingMeshes = new();
+
+    /// <summary>
+    /// A batch again (county blocks, the detailed districts' kit buildings), in rim materials: the
+    /// block material's rim as an override, or the merged mesh copied with each surface's rim material.
+    /// </summary>
     private static MultiMeshInstance3D MakeTwin(MultiMeshInstance3D mmi)
     {
+        var src = mmi.Multimesh;
+        MultiMesh mm = src;
+        Material? over = null;
+        if (mmi.MaterialOverride is { } m) over = RingOf(m);
+        else
+        {
+            var id = src.Mesh.GetInstanceId();
+            if (!RingMeshes.TryGetValue(id, out var ringMesh))
+            {
+                var copy = (Mesh)src.Mesh.Duplicate();
+                for (var i = 0; i < copy.GetSurfaceCount(); i++) copy.SurfaceSetMaterial(i, RingOf(src.Mesh.SurfaceGetMaterial(i)));
+                RingMeshes[id] = ringMesh = copy;
+            }
+            mm = new MultiMesh { TransformFormat = src.TransformFormat, UseColors = src.UseColors, UseCustomData = src.UseCustomData, Mesh = ringMesh, InstanceCount = src.InstanceCount };
+            mm.Buffer = src.Buffer;
+        }
         var twin = new MultiMeshInstance3D
         {
-            Name = "CutRim", Multimesh = mmi.Multimesh, Layers = mmi.Layers, MaterialOverride = BlockoutRing.Value,
+            Name = "CutRim", Multimesh = mm, Layers = mmi.Layers, MaterialOverride = over,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             VisibilityRangeEnd = mmi.VisibilityRangeEnd,
         };

@@ -30,6 +30,8 @@ public partial class County : Node3D
     private readonly Dictionary<(int, int), StaticBody3D> _colliders = new();
     private Node3D? _built;
     private Vec2 _origin;
+    private List<Polygon> _detailHoods = new();
+    private readonly Dictionary<(int, int), MultiMeshInstance3D> _detailBlocks = new();
     private Vector3 _lastOnLand;
     private double _collideIn;
 
@@ -64,6 +66,8 @@ public partial class County : Node3D
         Layout = CountyGenerator.Generate(def, seed);
         var generated = Time.GetTicksMsec() - started;
         _origin = def.Origin;
+        _detailHoods = Layout.Hoods.Where(h => def.Neighbourhoods.FirstOrDefault(d => d.Id == h.Id)?.Detail == true).Select(h => new Polygon(h.Polygon)).ToList();
+        _detailBlocks.Clear();
         _built = new Node3D { Name = $"Seed{seed}" };
         AddChild(_built);
         BuildSea();
@@ -72,6 +76,7 @@ public partial class County : Node3D
         BuildRoads();
         BuildBlocks();
         BuildLabels();
+        _built.AddChild(new CountyDetail { Name = "Detail", County = this });
         _lastOnLand = Vector3.Zero;
         _collideIn = 0;
         GD.Print($"county: seed {seed}, {Layout.Roads.Count} roads, {Layout.Buildings.Count} buildings, {_solids.Count} chunks; generated in {generated} ms, built in {Time.GetTicksMsec() - started - generated} ms");
@@ -84,15 +89,16 @@ public partial class County : Node3D
 
     private static readonly Dictionary<string, (Color Colour, float Y)> Grounds = new()
     {
-        ["land"] = (C("#e6d6b6"), -0.060f),
-        ["hills"] = (C("#bdb47c"), -0.056f), ["mountains"] = (C("#8a9262"), -0.056f), ["desert"] = (C("#e8cc96"), -0.056f),
-        ["peninsula"] = (C("#c6bc86"), -0.056f), ["island"] = (C("#cfe0a0"), -0.056f), ["beach"] = (C("#f4dba2"), -0.056f),
-        ["park"] = (C("#9cc276"), -0.052f), ["golf"] = (C("#92c86e"), -0.052f), ["cemetery"] = (C("#a8c48a"), -0.052f),
-        ["airport"] = (C("#cfc9bd"), -0.052f), ["port"] = (C("#bdb8b0"), -0.052f), ["oilfield"] = (C("#cdbd98"), -0.052f),
-        ["dry_lake"] = (C("#f1e6d0"), -0.052f), ["track"] = (C("#c19f72"), -0.052f), ["stadium"] = (C("#ddd6c8"), -0.052f),
-        ["lot"] = (C("#dccfb4"), -0.052f),
-        ["hood"] = (C("#f1e8d8"), -0.048f),
-        ["lake"] = (C("#4fa3c4"), -0.044f), ["marina"] = (C("#4a9fc0"), -0.044f), ["harbour"] = (C("#4a9fc0"), -0.044f),
+        ["land"] = (C("#e6d6b6"), -0.100f),
+        ["hills"] = (C("#bdb47c"), -0.090f), ["mountains"] = (C("#8a9262"), -0.090f), ["desert"] = (C("#e8cc96"), -0.090f),
+        ["peninsula"] = (C("#c6bc86"), -0.090f), ["island"] = (C("#cfe0a0"), -0.090f), ["beach"] = (C("#f4dba2"), -0.090f),
+        ["park"] = (C("#9cc276"), -0.080f), ["golf"] = (C("#92c86e"), -0.080f), ["cemetery"] = (C("#a8c48a"), -0.080f),
+        ["airport"] = (C("#cfc9bd"), -0.080f), ["port"] = (C("#bdb8b0"), -0.080f), ["oilfield"] = (C("#cdbd98"), -0.080f),
+        ["dry_lake"] = (C("#f1e6d0"), -0.080f), ["track"] = (C("#c19f72"), -0.080f), ["stadium"] = (C("#ddd6c8"), -0.080f),
+        ["lot"] = (C("#dccfb4"), -0.080f),
+        ["hood"] = (C("#f1e8d8"), -0.070f),
+        ["parking"] = (C("#86818b"), -0.060f),
+        ["lake"] = (C("#4fa3c4"), -0.050f), ["marina"] = (C("#4a9fc0"), -0.050f), ["harbour"] = (C("#4a9fc0"), -0.050f),
         ["pool"] = (C("#72cfe4"), -0.040f),
     };
 
@@ -153,16 +159,38 @@ public partial class County : Node3D
         st.Begin(Mesh.PrimitiveType.Triangles);
         var (lc, ly) = Grounds["land"];
         Polygon(st, Layout!.Land.Points, lc, ly);
-        foreach (var a in Layout.Areas.Where(a => !AreaDef.WaterKinds.Contains(a.Kind) && a.Kind != "pool").OrderBy(a => Grounds.TryGetValue(a.Kind, out var gy) ? gy.Y : -0.05f))
+        foreach (var a in Layout.Areas.Where(a => !AreaDef.WaterKinds.Contains(a.Kind) && a.Kind is not ("pool" or "parking")).OrderBy(a => Grounds.TryGetValue(a.Kind, out var gy) ? gy.Y : -0.05f))
             if (Grounds.TryGetValue(a.Kind, out var g)) Polygon(st, a.Polygon, g.Colour, g.Y);
         var (hc, hy) = Grounds["hood"];
         foreach (var h in Layout.Hoods) Polygon(st, h.Polygon, hc, hy);
+        foreach (var a in Layout.Areas.Where(a => a.Kind == "parking")) Polygon(st, a.Polygon, Grounds["parking"].Colour, Grounds["parking"].Y);
         foreach (var a in Layout.Areas.Where(a => AreaDef.WaterKinds.Contains(a.Kind) || a.Kind == "pool"))
-            Polygon(st, a.Polygon, Grounds[a.Kind].Colour, a.Level > 0.01 ? (float)a.Level + 0.05f : Grounds[a.Kind].Y + 0.002f);
+            Polygon(st, a.Polygon, Grounds[a.Kind].Colour, a.Level > 0.01 ? (float)a.Level + 0.05f : Grounds[a.Kind].Y);
         _built!.AddChild(new MeshInstance3D { Name = "Ground", Mesh = st.Commit(), MaterialOverride = FlatMaterial(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
-    private static (int, int) KeyOf(Vector3 w) => ((int)Mathf.Floor(w.X / Chunk), (int)Mathf.Floor(w.Z / Chunk));
+    public const float ChunkSize = Chunk;
+    public static (int, int) KeyOf(Vector3 w) => ((int)Mathf.Floor(w.X / Chunk), (int)Mathf.Floor(w.Z / Chunk));
+
+    /// <summary>Inside a district drawn in full detail near Lou (Starlight, Eastside).</summary>
+    public bool InDetail(Vec2 p) => _detailHoods.Any(h => h.Contains(p));
+
+    /// <summary>Collision triangles for a chunk (the detail layer's sidewalks); they join the chunk's body when it is next made.</summary>
+    public void AddSurfaces((int, int) key, IEnumerable<Vector3> triangles) => Surfaces(key).AddRange(triangles);
+
+    /// <summary>The detail layer has (or no longer has) a chunk's kit buildings: their blocks hide (or show).</summary>
+    public void SetDetailShown((int, int) key, bool shown)
+    {
+        if (_detailBlocks.TryGetValue(key, out var blocks) && GodotObject.IsInstanceValid(blocks)) blocks.Visible = !shown;
+    }
+
+    /// <summary>A road other than <paramref name="self"/> runs within <paramref name="margin"/> m of its edge here (junctions: no props).</summary>
+    public bool NearOtherRoad(Vec2 p, Road self, double margin)
+    {
+        UnderARoad(p, self);   // builds the index
+        return _streets!.TryGetValue(((int)Math.Floor(p.X / 64), (int)Math.Floor(p.Z / 64)), out var near)
+            && near.Any(s => s.Id != self.Id && Geo.DistanceToSegment(p, s.A, s.B) < s.Half + margin);
+    }
 
     private List<Vector3> Surfaces((int, int) key)
     {
@@ -389,6 +417,8 @@ public partial class County : Node3D
             return list;
         }).ToList();
         bool Whole((Road Road, List<int> Idx, bool Up) run) => run.Idx.Count == run.Road.Points.Count;
+        // the detailed districts draw their own streets (CountyDetail); decks stay blockout
+        runs = runs.SelectMany(run => run.Up ? new[] { run } : SplitByDetail(run)).Where(run => run.Up || !InDetail(run.Road.Points[run.Idx[run.Idx.Count / 2]])).ToList();
         // sidewalks first (under every road kind), then the carriageways, then the freeways
         foreach (var run in runs.Where(r => !r.Up && r.Road.Kind != RoadKind.Freeway))
         {
@@ -413,6 +443,21 @@ public partial class County : Node3D
         var decks = new MeshInstance3D { Name = "Decks", Mesh = deck.Commit(), MaterialOverride = CutMaterial(TwoSided), CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
         decks.SetMeta(Flash.Look.Cutaway.Meta, true);
         _built.AddChild(decks);
+    }
+
+    /// <summary>A run cut where it enters or leaves a detailed district.</summary>
+    private IEnumerable<(Road Road, List<int> Idx, bool Up)> SplitByDetail((Road Road, List<int> Idx, bool Up) run)
+    {
+        var cur = new List<int>();
+        bool? state = null;
+        foreach (var i in run.Idx)
+        {
+            var d = InDetail(run.Road.Points[i]);
+            if (state is { } st && st != d) { cur.Add(i); yield return (run.Road, cur, false); cur = new List<int>(); }
+            cur.Add(i);
+            state = d;
+        }
+        if (cur.Count > 1) yield return (run.Road, cur, false);
     }
 
     private static List<float> Heights(Road road, float lift) => road.Points.Select((_, i) => (float)road.HeightAt(i) + lift).ToList();
@@ -509,41 +554,48 @@ public partial class County : Node3D
     private void BuildBlocks()
     {
         var items = new Dictionary<(int, int), List<(Transform3D T, Color C)>>();
-        void Add(Vec2 centre, Vec2 along, double w, double d, double h, double bottom, string colour)
+        var detailItems = new Dictionary<(int, int), List<(Transform3D T, Color C)>>();
+        void Add(Vec2 centre, Vec2 along, double w, double d, double h, double bottom, string colour, bool detail = false)
         {
             var pos = ToWorld(centre, (float)(bottom + h / 2) - 0.06f);
             var angle = Mathf.Atan2(-(float)along.Z, (float)along.X);
             var basis = new Basis(Vector3.Up, angle) * Basis.FromScale(new Vector3((float)w, (float)h, (float)d));
             var key = KeyOf(pos);
-            if (!items.TryGetValue(key, out var list)) items[key] = list = new();
+            var into = detail ? detailItems : items;
+            if (!into.TryGetValue(key, out var list)) into[key] = list = new();
             list.Add((new Transform3D(basis, pos), C(colour)));
             if (!_solids.TryGetValue(key, out var solids)) _solids[key] = solids = new();
             solids.Add((Geo.Rect(centre, along, w, d), (float)bottom - 0.1f, (float)(bottom + h)));
         }
-        foreach (var b in Layout!.Buildings) Add(b.Centre, b.Along, b.W, b.D, b.H, b.Base, b.Colour);
+        foreach (var b in Layout!.Buildings) Add(b.Centre, b.Along, b.W, b.D, b.H, b.Base, b.Colour, b.Asset is not null && InDetail(b.Centre));
         foreach (var l in Layout.Landmarks)
             if (Layout.Def.Landmarks.FirstOrDefault(d => d.Id == l.Id)?.Built != false)
                 Add(l.At, l.Along, l.W, l.D, l.H, l.Base, l.Colour);
         foreach (var (at, top, ground, size) in _pillars) Add(at, new Vec2(1, 0), size, size, top - ground + 0.2, ground - 0.1, "#b8b0a4");
         var box = new BoxMesh { Size = Vector3.One };
         var material = CutMaterial(Solid);
-        foreach (var (key, list) in items)
+        foreach (var (key, list) in detailItems)
+            _detailBlocks[key] = Batch($"DetailBlocks_{key.Item1}_{key.Item2}", key, list, box, material);
+        foreach (var (key, list) in items) Batch($"Blocks_{key.Item1}_{key.Item2}", key, list, box, material);
+    }
+
+    private MultiMeshInstance3D Batch(string name, (int, int) key, List<(Transform3D T, Color C)> list, Mesh box, Material material)
+    {
+        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = box, InstanceCount = list.Count };
+        var o = new Vector3(key.Item1 * Chunk, 0, key.Item2 * Chunk);
+        for (var i = 0; i < list.Count; i++)
         {
-            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = box, InstanceCount = list.Count };
-            var o = new Vector3(key.Item1 * Chunk, 0, key.Item2 * Chunk);
-            for (var i = 0; i < list.Count; i++)
-            {
-                mm.SetInstanceTransform(i, new Transform3D(list[i].T.Basis, list[i].T.Origin - o));
-                mm.SetInstanceColor(i, list[i].C);
-            }
-            var inst = new MultiMeshInstance3D
-            {
-                Name = $"Blocks_{key.Item1}_{key.Item2}", Multimesh = mm, Position = o, MaterialOverride = material,
-                VisibilityRangeEnd = 1400, VisibilityRangeEndMargin = 100, VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
-            };
-            inst.SetMeta(Flash.Look.Cutaway.Meta, true);
-            _built!.AddChild(inst);
+            mm.SetInstanceTransform(i, new Transform3D(list[i].T.Basis, list[i].T.Origin - o));
+            mm.SetInstanceColor(i, list[i].C);
         }
+        var inst = new MultiMeshInstance3D
+        {
+            Name = name, Multimesh = mm, Position = o, MaterialOverride = material,
+            VisibilityRangeEnd = 1400, VisibilityRangeEndMargin = 100, VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
+        };
+        inst.SetMeta(Flash.Look.Cutaway.Meta, true);
+        _built!.AddChild(inst);
+        return inst;
     }
 
     /// <summary>The landmarks' names over them, readable from the street camera and the viewfinder.</summary>

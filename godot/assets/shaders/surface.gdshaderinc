@@ -14,6 +14,9 @@
 #endif
 
 uniform vec4 albedo : source_color = vec4(1.0);
+// Merged kit meshes (src/World/KitBatch.cs): surfaces of one kind share a material and carry their
+// own colour in CUSTOM0 (linear), so a building is a handful of draws instead of seventy.
+uniform bool albedo_from_custom = false;
 uniform float roughness : hint_range(0.0, 1.0) = 0.7;
 uniform float metallic : hint_range(0.0, 1.0) = 0.0;
 uniform float specular : hint_range(0.0, 1.0) = 0.5;
@@ -70,10 +73,12 @@ global uniform vec4 main_camera; // xyz the game camera, w 1 when set (by Planar
 
 varying vec3 v_wpos;
 varying vec3 v_wnrm;
+varying vec3 v_albedo;
 
 void vertex() {
 	v_wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_albedo = albedo_from_custom ? CUSTOM0.rgb : albedo.rgb;
 }
 
 void fragment() {
@@ -104,7 +109,7 @@ void fragment() {
 	w /= (w.x + w.y + w.z);
 	vec3 p = v_wpos / detail_repeat_m;
 
-	vec3 base = albedo.rgb;
+	vec3 base = v_albedo;
 	if (use_albedo_texture) {
 		base *= texture(albedo_texture, UV).rgb;
 	}
@@ -183,9 +188,9 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	}
 	if (emission_mode == 1) {
-		EMISSION = albedo.rgb * emission_energy * mix(0.4, 9.0, neon_level) * lit;
+		EMISSION = v_albedo * emission_energy * mix(0.4, 9.0, neon_level) * lit;
 	} else if (emission_mode == 2) {
-		EMISSION = mix(albedo.rgb, vec3(1.0, 0.72, 0.42), 0.6) * emission_energy * 3.2 * window_level * lit;
+		EMISSION = mix(v_albedo, vec3(1.0, 0.72, 0.42), 0.6) * emission_energy * 3.2 * window_level * lit;
 	}
 	// The street mirror: what the mirror camera saw through this street point, rippled by the
 	// surface detail and smeared toward the camera the way lights streak on a wet road. Physically
