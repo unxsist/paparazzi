@@ -10,7 +10,9 @@ public sealed record Road(string Id, RoadKind Kind, double Width, IReadOnlyList<
 }
 
 /// <summary>A building's footprint: centre, frontage w along <see cref="Along"/>, depth d, height h above its base (the lowest ground under it).</summary>
-public sealed record Building(Vec2 Centre, Vec2 Along, double W, double D, double H, string Style, string Colour, string Area, double Base = 0)
+/// <param name="Asset">The kit building it is (detailed hoods), or null for a plain block.</param>
+/// <param name="Front">Which way its front faces (toward its street); zero when it has none.</param>
+public sealed record Building(Vec2 Centre, Vec2 Along, double W, double D, double H, string Style, string Colour, string Area, double Base = 0, string? Asset = null, Vec2 Front = default)
 {
     public Vec2[] Corners => Geo.Rect(Centre, Along, W, D);
 }
@@ -73,7 +75,7 @@ public sealed class CountyLayout
 public static class CountyGenerator
 {
     /// <summary>Bump when the output for a given seed changes; old saves keep the version they were made with.</summary>
-    public const int Version = 2;   // 2: terrain heights, graded roads, overpasses
+    public const int Version = 3;   // 2: terrain heights, graded roads, overpasses; 3: kit buildings in the detailed hoods
 
     private const double SidewalkW = 3;
 
@@ -378,6 +380,24 @@ public static class CountyGenerator
             if (w1 - w0 >= 2 * (style.Depth[0] + style.Setback) + 4) { rows.Add((w0, 1)); rows.Add((w1, -1)); }
             else rows.Add((w0, 1));
             var rowDepth = rows.Count == 2 ? Math.Min(depthMax, (w1 - w0 - 4) / 2) : Math.Min(depthMax, w1 - w0);
+            if (style.Kit.Count > 0)
+            {
+                // kit blocks are lined on all four sides: the long rows, then the short ends between them
+                foreach (var (front, facing) in rows) KitRow(rng, style, h, at, u, w, u0, u1, front, facing);
+                var depth = style.Kit.Max(k => k.Depth) + style.Setback;
+                if (rows.Count == 2 && w1 - w0 - 2 * depth > 8)
+                {
+                    Vec2 Swapped(double along, double across) => at(across, along);
+                    KitRow(rng, style, h, Swapped, w, u, w0 + depth, w1 - depth, u0, 1);
+                    KitRow(rng, style, h, Swapped, w, u, w0 + depth, w1 - depth, u1, -1);
+                    // the middle of the block: a parking lot behind the shops
+                    double pu0 = u0 + depth + 2, pu1 = u1 - depth - 2, pw0 = w0 + depth + 2, pw1 = w1 - depth - 2;
+                    var lot = new[] { at(pu0, pw0), at(pu1, pw0), at(pu1, pw1), at(pu0, pw1) };
+                    if (pu1 - pu0 > 20 && pw1 - pw0 > 16 && !lot.Any(InKeepOut) && !_keepOut.Any(k => k.Overlaps(Box2.Of(lot))))
+                        _areas.Add(new Area("parking", h.Id, lot));
+                }
+                return;
+            }
             foreach (var (front, facing) in rows)
             {
                 var x = u0 + rng.Range(0, 2);
@@ -398,12 +418,57 @@ public static class CountyGenerator
                         {
                             var hgt = rng.Range(style.Height[0], style.Height[1]);
                             if (style.Tall > 0 && rng.Chance(style.Tall)) hgt *= rng.Range(1.4, 2.2);   // the odd taller one
-                            _buildings.Add(new Building(c, u, bw, bd, hgt, h.Style, rng.Pick(style.Colours), h.Id));
+                            _buildings.Add(new Building(c, u, bw, bd, hgt, h.Style, rng.Pick(style.Colours), h.Id, Front: w * -facing));
                             _footprints.Add(corners, 0);
                         }
                     }
                     x += lot;
                 }
+            }
+        }
+
+        /// <summary>A row of kit buildings, wall to wall in their own widths, corner pieces at the ends; the leftover left as a gap.</summary>
+        private void KitRow(Rng rng, StyleDef style, HoodDef h, Func<double, double, Vec2> at, Vec2 u, Vec2 w, double u0, double u1, double front, int facing)
+        {
+            var corners = style.Kit.Where(k => k.Corner).ToList();
+            var middles = style.Kit.Where(k => !k.Corner).ToList();
+            if (middles.Count == 0) middles = style.Kit;
+            KitPiece Pick(List<KitPiece> from)
+            {
+                var total = from.Sum(k => k.Weight);
+                var r = rng.Range(0, total);
+                foreach (var k in from) { r -= k.Weight; if (r <= 0) return k; }
+                return from[^1];
+            }
+            var row = new List<KitPiece>();
+            var length = u1 - u0;
+            var used = 0.0;
+            if (corners.Count > 0 && length > corners.Min(k => k.Width) * 2 + 8) { var c = Pick(corners); row.Add(c); used += c.Width; }
+            var endCorner = corners.Count > 0 && row.Count == 1 ? Pick(corners) : null;
+            var reserve = endCorner?.Width ?? 0;
+            for (var tries = 0; tries < 40; tries++)
+            {
+                var fits = middles.Where(k => used + k.Width + reserve <= length).ToList();
+                if (fits.Count == 0) break;
+                var k = Pick(fits);
+                row.Add(k); used += k.Width;
+            }
+            if (endCorner is not null) { row.Add(endCorner); used += endCorner.Width; }
+            var x = u0 + (length - used) / 2;   // centred, the spare split between the ends
+            for (var i = 0; i < row.Count; i++)
+            {
+                var k = row[i];
+                var cw = front + facing * (style.Setback + k.Depth / 2);
+                var c = at(x + k.Width / 2, cw);
+                var corners4 = Geo.Rect(c, u, k.Width - 0.05, k.Depth);
+                if (rng.Chance(style.Fill) && corners4.All(Buildable) && _corridors.Clear(corners4, 0.5) && _footprints.Free(corners4, 0))
+                {
+                    // the corner piece at the row's far end turns to face the cross street there (its side then runs along the street)
+                    var front4 = i == row.Count - 1 && k.Corner && row.Count > 1 ? u : w * -facing;
+                    _buildings.Add(new Building(c, u, k.Width, k.Depth, k.Height, h.Style, rng.Pick(style.Colours), h.Id, Asset: k.Asset, Front: front4));
+                    _footprints.Add(corners4, 0);
+                }
+                x += k.Width;
             }
         }
 
@@ -437,7 +502,7 @@ public static class CountyGenerator
                             var corners = Geo.Rect(c, dir, bw, bd);
                             if (corners.All(Buildable) && _corridors.Clear(corners, 1.0) && _footprints.Free(corners, 1))
                             {
-                                _buildings.Add(new Building(c, dir, bw, bd, rng.Range(style.Height[0], style.Height[1]), r.Frontage!, rng.Pick(style.Colours), r.Id));
+                                _buildings.Add(new Building(c, dir, bw, bd, rng.Range(style.Height[0], style.Height[1]), r.Frontage!, rng.Pick(style.Colours), r.Id, Front: dir.Perp * -side));
                                 _footprints.Add(corners, 1);
                             }
                         }

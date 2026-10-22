@@ -129,6 +129,15 @@
  ],
  "styles": {
   "shops": {
+   "kit": [
+    {"asset": "bldg_corner_12m", "width": 12, "height": 10, "corner": true},
+    {"asset": "bldg_cafe_8m", "width": 8, "height": 7, "weight": 2},
+    {"asset": "bldg_boutique_12m", "width": 12, "height": 8, "weight": 2},
+    {"asset": "bldg_records_8m", "width": 8, "height": 10.5, "weight": 1.5},
+    {"asset": "bldg_hotel_16m", "width": 16, "height": 20, "weight": 0.8},
+    {"asset": "bldg_apartments_16m", "width": 16, "height": 16, "weight": 1.2},
+    {"asset": "bldg_diner_12m", "width": 12, "height": 5, "weight": 1}
+   ],
    "lot": [10, 18],
    "depth": [14, 22],
    "height": [6, 14],
@@ -211,6 +220,14 @@
    ]
   },
   "eastside": {
+   "kit": [
+    {"asset": "bldg_corner_12m", "width": 12, "height": 10, "corner": true},
+    {"asset": "bldg_diner_12m", "width": 12, "height": 5, "weight": 2.5},
+    {"asset": "bldg_records_8m", "width": 8, "height": 10.5, "weight": 2.5},
+    {"asset": "bldg_apartments_16m", "width": 16, "height": 16, "weight": 2},
+    {"asset": "bldg_cafe_8m", "width": 8, "height": 7, "weight": 1.5},
+    {"asset": "bldg_boutique_12m", "width": 12, "height": 8, "weight": 0.5}
+   ],
    "lot": [9, 15],
    "depth": [12, 18],
    "height": [5, 12],
@@ -344,6 +361,7 @@
    "angle": 0,
    "block": [150, 100],
    "avenueEvery": 4,
+   "detail": true,
    "style": "shops"
   },
   {
@@ -404,6 +422,7 @@
    "angle": -18,
    "block": [95, 95],
    "avenueEvery": 4,
+   "detail": true,
    "style": "eastside"
   },
   {

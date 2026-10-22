@@ -82,6 +82,7 @@ public sealed class AreaDef
         "hills", "mountains", "desert", "island", "peninsula", "beach",                 // land
         "lake", "marina", "harbour",                                                    // water (cut out of the land)
         "park", "golf", "cemetery", "airport", "port", "oilfield", "dry_lake", "track", "stadium", "lot",
+        "parking",   // (made by the generator: the lots behind the shops in the detailed hoods)
     };
     public static readonly HashSet<string> WaterKinds = new() { "lake", "marina", "harbour" };
     /// <summary>Land of its own, outside the coast's polygon (an island).</summary>
@@ -114,6 +115,8 @@ public sealed class HoodDef
     /// <summary>The chance two neighbouring blocks merge into one (a street dropped).</summary>
     public double Merge { get; init; } = 0.08;
     public string Style { get; init; } = "houses";
+    /// <summary>Drawn in full detail near Lou (kit buildings, props, real streets), not just as blocks.</summary>
+    public bool Detail { get; init; }
 }
 
 /// <summary>Channel: the Wash, a concrete river you can ride along.</summary>
@@ -186,6 +189,20 @@ public sealed class StyleDef
     /// <summary>The chance of an odd one out, 1.4 to 2.2 times as tall (mid-rise and towers; low-rise stays under the street camera).</summary>
     public double Tall { get; init; }
     public List<string> Colours { get; init; } = new() { "#f4b49c" };
+    /// <summary>Kit buildings this style is made of (the lots take their widths); empty for plain blocks.</summary>
+    public List<KitPiece> Kit { get; init; } = new();
+}
+
+/// <summary>A kit building a style can use: its asset (godot/assets/models), frontage, depth, height, how often.</summary>
+public sealed class KitPiece
+{
+    public string Asset { get; init; } = "";
+    public double Width { get; init; } = 12;
+    public double Depth { get; init; } = 12;
+    public double Height { get; init; } = 8;
+    public double Weight { get; init; } = 1;
+    /// <summary>Made for a block's corner (it goes at the ends of a row).</summary>
+    public bool Corner { get; init; }
 }
 
 public sealed class SeededRoleDef
