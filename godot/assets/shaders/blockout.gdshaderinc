@@ -9,9 +9,11 @@ uniform float roughness_value = 0.85;
 global uniform vec4 main_camera;
 
 varying vec3 v_wpos;
+varying float v_up; // how far up a block (unit box: 0 at its foot, 1 at its top)
 
 void vertex() {
 	v_wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_up = clamp(VERTEX.y + 0.5, 0.0, 1.0);
 }
 
 vec3 srgb_to_linear(vec3 c) {
@@ -32,8 +34,13 @@ void fragment() {
 		discard;
 	}
 #endif
+#ifdef TWO_SIDED
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+#endif
 	// a little darker toward the ground, so blocks read as solid without textures
-	float base = clamp(v_wpos.y / 6.0, 0.0, 1.0);
+	float base = v_up;
 	ALBEDO = srgb_to_linear(COLOR.rgb) * mix(0.82, 1.0, base);
 	ROUGHNESS = roughness_value;
 	SPECULAR = 0.3;

@@ -20,12 +20,17 @@ public static class Cutaway
     private static readonly ShaderMaterial Nothing = new() { Shader = new Shader { Code = "shader_type spatial;\nrender_mode unshaded;\nvoid fragment() { discard; }" } };
     private static readonly Dictionary<ulong, GeometryInstance3D> Twins = new();
     /// <summary>The county's blockout blocks (MultiMeshes, one colour per instance) share one rim material.</summary>
-    private static readonly Lazy<ShaderMaterial> BlockoutRing = new(() =>
+    private static readonly Lazy<ShaderMaterial> BlockoutRing = new(() => RimMaterial("res://assets/shaders/blockout_ring.gdshader"));
+    private static readonly Lazy<ShaderMaterial> TwoSidedRing = new(() => RimMaterial("res://assets/shaders/blockout_twosided_ring.gdshader"));
+    private static readonly Shader BlockoutSolid = GD.Load<Shader>("res://assets/shaders/blockout.gdshader");
+    private static readonly Shader BlockoutTwoSided = GD.Load<Shader>("res://assets/shaders/blockout_twosided.gdshader");
+
+    private static ShaderMaterial RimMaterial(string shader)
     {
-        var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/blockout_ring.gdshader") };
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>(shader) };
         m.SetShaderParameter("cutaway", true);
         return m;
-    });
+    }
     private static HashSet<ulong> _shown = new(), _next = new();
 
     /// <summary>Marks a mesh as one the hole may cut (street surfaces, not characters).</summary>
@@ -99,6 +104,8 @@ public static class Cutaway
     /// <summary>The rim material for a street surface: the same shader and settings, blended.</summary>
     private static Material RingOf(Material? m)
     {
+        if (m is ShaderMaterial bm && bm.Shader == BlockoutSolid) return BlockoutRing.Value;        // the county blockout
+        if (m is ShaderMaterial tm && tm.Shader == BlockoutTwoSided) return TwoSidedRing.Value;
         if (m is not ShaderMaterial sm || (sm.Shader != Single && sm.Shader != Double) || !sm.GetShaderParameter("cutaway").AsBool()) return Nothing;
         if (Rings.TryGetValue(sm, out var ring)) return ring;
         var r = new ShaderMaterial { Shader = sm.Shader == Double ? RingDouble : Ring, ResourceName = sm.ResourceName + "_rim" };

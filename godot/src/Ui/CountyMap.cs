@@ -133,14 +133,9 @@ public partial class CountyMap : CanvasLayer
     /// <summary>Lou (and his bike) to the nearest road to that county point.</summary>
     private void GoTo(Vector2 countyPoint)
     {
-        var county = County.Instance!;
         var lou = Flash.Player.Player.Instance;
         if (lou is null) return;
-        var road = county.NearestRoad(new Vec2(countyPoint.X, countyPoint.Y));
-        lou.GlobalPosition = county.ToWorld(road, 0.3f);
-        lou.Velocity = Vector3.Zero;
-        lou.ResetPhysicsInterpolation();
-        if (lou.Rig is { } rig) rig.GlobalPosition = lou.GlobalPosition;
+        County.Instance!.Teleport(lou, new Vec2(countyPoint.X, countyPoint.Y));
         Toggle(false);
     }
 
