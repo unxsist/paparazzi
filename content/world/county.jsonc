@@ -1,0 +1,1173 @@
+// The county's fixed skeleton (docs/DESIGN.md section 2): what every playthrough shares. Metres,
+// x east, z south, the north-west corner at 0,0; the game world's origin is `origin` (the hand-built
+// street). The seed fills in the detail (sim/Flash.Sim/World/CountyGenerator.cs). First written from the
+// map sketch (docs/map/county.py); edit this file by hand from here on.
+{
+ "width": 8000,
+ "height": 6000,
+ "origin": [3500, 2400],
+ "coast": [[-60, 1450], [600, 1560], [1200, 1700], [1700, 1850], [2050, 1980], [2280, 2250], [2340, 2600], [2380, 2950], [2420, 3250], [2460, 3520], [2500, 3800], [2520, 4150], [2450, 4500], [2250, 4750], [1950, 4950], [1750, 5250], [1800, 5450], [2100, 5650], [2600, 5700], [3000, 5560], [3500, 5650], [4100, 5720], [4700, 5680], [5300, 5800], [5800, 5900], [6300, 6080]],
+ "areas": [
+  {
+   "kind": "hills",
+   "id": "the_hills",
+   "points": [[-60, 560], [800, 680], [1600, 820], [2400, 780], [3200, 880], [4000, 930], [4700, 1080], [5200, 1300], [5320, 1700], [4950, 2060], [4400, 2150], [3800, 2140], [3200, 2090], [2700, 2030], [2250, 1880], [1700, 1720], [1200, 1580], [600, 1440], [-60, 1340]]
+  },
+  {
+   "kind": "mountains",
+   "id": "pine_ridge",
+   "points": [[5850, -60], [8060, -60], [8060, 2650], [7400, 2880], [6800, 2700], [6300, 2280], [6000, 1700], [5800, 1000], [5700, 400]]
+  },
+  {
+   "kind": "desert",
+   "id": "the_desert",
+   "points": [[6800, 2700], [7400, 2880], [8060, 2650], [8060, 6060], [6500, 6060], [6650, 5000], [6950, 4000], [6650, 3300]]
+  },
+  {
+   "kind": "peninsula",
+   "id": "point_ventura",
+   "points": [[1900, 4950], [2350, 4650], [2750, 5050], [3000, 5450], [2600, 5620], [2000, 5550], [1800, 5300]]
+  },
+  {
+   "kind": "island",
+   "id": "isla_dorada",
+   "points": [[150, 4420], [900, 4290], [1500, 4440], [1420, 4720], [700, 4820], [120, 4660]]
+  },
+  {
+   "kind": "lake",
+   "id": "pine_lake",
+   "points": [[7585, 1080], [7550, 1160], [7430, 1238], [7248, 1298], [7041, 1330], [6850, 1325], [6712, 1286], [6655, 1220], [6690, 1140], [6810, 1062], [6992, 1002], [7199, 970], [7390, 975], [7528, 1014]]
+  },
+  {
+   "kind": "lake",
+   "id": "silver_reservoir",
+   "points": [[4807, 1896], [4768, 1929], [4698, 1935], [4615, 1913], [4541, 1869], [4497, 1814], [4493, 1764], [4532, 1731], [4602, 1725], [4685, 1747], [4759, 1791], [4803, 1846]]
+  },
+  {
+   "kind": "dry_lake",
+   "id": "dry_lake",
+   "points": [[7760, 5353], [7683, 5471], [7521, 5544], [7305, 5560], [7078, 5514], [6886, 5415], [6765, 5284], [6740, 5147], [6817, 5029], [6979, 4956], [7195, 4940], [7422, 4986], [7614, 5085], [7735, 5216]]
+  },
+  {
+   "kind": "marina",
+   "id": "the_marina",
+   "points": [[2470, 3330], [2750, 3300], [2860, 3420], [2780, 3600], [2500, 3610]]
+  },
+  {
+   "kind": "airport",
+   "id": "sbx",
+   "smooth": false,
+   "points": [[2560, 3700], [3320, 3650], [3360, 4110], [2580, 4150]]
+  },
+  {
+   "kind": "stadium",
+   "id": "bay_stadium",
+   "points": [[4820, 4200], [4811, 4233], [4785, 4260], [4746, 4279], [4700, 4285], [4654, 4279], [4615, 4260], [4589, 4233], [4580, 4200], [4589, 4167], [4615, 4140], [4654, 4121], [4700, 4115], [4746, 4121], [4785, 4140], [4811, 4167]]
+  },
+  {
+   "kind": "track",
+   "id": "golden_mile",
+   "points": [[3925, 4366], [3904, 4400], [3859, 4424], [3794, 4436], [3718, 4434], [3639, 4418], [3568, 4391], [3513, 4354], [3481, 4314], [3475, 4274], [3496, 4240], [3541, 4216], [3606, 4204], [3682, 4206], [3761, 4222], [3832, 4249], [3887, 4286], [3919, 4326]]
+  },
+  {
+   "kind": "golf",
+   "id": "royal_palms",
+   "points": [[4167, 3383], [4122, 3437], [4032, 3464], [3916, 3458], [3797, 3421], [3699, 3360], [3640, 3288], [3633, 3217], [3678, 3163], [3768, 3136], [3884, 3142], [4003, 3179], [4101, 3240], [4160, 3312]]
+  },
+  {
+   "kind": "park",
+   "id": "starview_park",
+   "points": [[4573, 1654], [4559, 1746], [4483, 1832], [4361, 1897], [4217, 1926], [4079, 1914], [3976, 1864], [3927, 1786], [3941, 1694], [4017, 1608], [4139, 1543], [4283, 1514], [4421, 1526], [4524, 1576]]
+  },
+  {
+   "kind": "golf",
+   "id": "mirage_golf",
+   "points": [[7709, 3326], [7678, 3375], [7602, 3410], [7496, 3422], [7381, 3411], [7279, 3377], [7212, 3328], [7191, 3274], [7222, 3225], [7298, 3190], [7404, 3178], [7519, 3189], [7621, 3223], [7688, 3272]]
+  },
+  {
+   "kind": "oilfield",
+   "id": "oil_fields",
+   "points": [[4365, 5048], [4308, 5121], [4200, 5160], [4063, 5158], [3922, 5115], [3807, 5039], [3740, 4945], [3735, 4852], [3792, 4779], [3900, 4740], [4037, 4742], [4178, 4785], [4293, 4861], [4360, 4955]]
+  },
+  {
+   "kind": "cemetery",
+   "id": "evergreen",
+   "points": [[4240, 2110], [4219, 2140], [4160, 2162], [4080, 2170], [4000, 2162], [3941, 2140], [3920, 2110], [3941, 2080], [4000, 2058], [4080, 2050], [4160, 2058], [4219, 2080]]
+  },
+  {
+   "kind": "port",
+   "id": "the_port",
+   "smooth": false,
+   "points": [[3050, 5380], [5300, 5480], [5300, 5760], [4700, 5680], [4100, 5720], [3500, 5650], [3020, 5540]]
+  },
+  {
+   "kind": "harbour",
+   "smooth": false,
+   "points": [[3300, 5450], [3420, 5450], [3440, 5760], [3290, 5760]]
+  },
+  {
+   "kind": "harbour",
+   "smooth": false,
+   "points": [[3700, 5460], [3820, 5460], [3840, 5760], [3690, 5760]]
+  },
+  {
+   "kind": "harbour",
+   "smooth": false,
+   "points": [[4150, 5480], [4270, 5480], [4290, 5760], [4140, 5760]]
+  },
+  {
+   "kind": "harbour",
+   "smooth": false,
+   "points": [[4600, 5500], [4720, 5500], [4740, 5760], [4590, 5760]]
+  },
+  {
+   "kind": "lot",
+   "id": "festival_grounds",
+   "smooth": false,
+   "points": [[7500, 4450], [7900, 4430], [7920, 4760], [7520, 4780]]
+  }
+ ],
+ "styles": {
+  "shops": {
+   "lot": [10, 18],
+   "depth": [14, 22],
+   "height": [6, 14],
+   "setback": 0.5,
+   "gap": [0, 0.8],
+   "fill": 0.95,
+   "colours": [
+    "#f4b49c",
+    "#9fd8cf",
+    "#f6d68e",
+    "#c9b5e8",
+    "#f6c4d6",
+    "#b9dca0",
+    "#f2a98a",
+    "#a8c8ee",
+    "#f0e0b8"
+   ]
+  },
+  "suburb": {
+   "lot": [14, 22],
+   "depth": [10, 14],
+   "height": [4, 7],
+   "setback": 6,
+   "gap": [3, 8],
+   "fill": 0.85,
+   "colours": [
+    "#f0e0b8",
+    "#e8d4b0",
+    "#d9e6c4",
+    "#f4c8b0",
+    "#c8d8e8"
+   ]
+  },
+  "houses": {
+   "lot": [12, 18],
+   "depth": [10, 13],
+   "height": [4, 7],
+   "setback": 5,
+   "gap": [2, 5],
+   "fill": 0.88,
+   "colours": [
+    "#f0e0b8",
+    "#f4b49c",
+    "#e8d4b0",
+    "#c9b5e8",
+    "#b9dca0",
+    "#a8c8ee"
+   ]
+  },
+  "midrise": {
+   "tall": 0.08,
+   "lot": [16, 30],
+   "depth": [16, 26],
+   "height": [8, 24],
+   "setback": 1,
+   "gap": [0, 2],
+   "fill": 0.9,
+   "colours": [
+    "#e8d4b0",
+    "#d8c0a0",
+    "#f2a98a",
+    "#c9b5e8",
+    "#b8c8d8"
+   ]
+  },
+  "towers": {
+   "tall": 0.12,
+   "lot": [24, 45],
+   "depth": [24, 40],
+   "height": [30, 110],
+   "setback": 2,
+   "gap": [2, 8],
+   "fill": 0.9,
+   "colours": [
+    "#8a78b0",
+    "#7a8cb0",
+    "#9a8ac0",
+    "#6f86a8",
+    "#a8b4c8"
+   ]
+  },
+  "eastside": {
+   "lot": [9, 15],
+   "depth": [12, 18],
+   "height": [5, 12],
+   "setback": 0.5,
+   "gap": [0, 1],
+   "fill": 0.95,
+   "colours": [
+    "#f6d68e",
+    "#f2a98a",
+    "#e8b04a",
+    "#f4b49c",
+    "#c9b5e8",
+    "#9fd8cf"
+   ]
+  },
+  "beach_town": {
+   "lot": [10, 15],
+   "depth": [10, 14],
+   "height": [4, 9],
+   "setback": 2,
+   "gap": [1, 3],
+   "fill": 0.9,
+   "colours": [
+    "#9fd8cf",
+    "#ffffff",
+    "#a8c8ee",
+    "#f6d68e",
+    "#f6c4d6"
+   ]
+  },
+  "desert_town": {
+   "lot": [18, 30],
+   "depth": [14, 22],
+   "height": [4, 6],
+   "setback": 8,
+   "gap": [4, 10],
+   "fill": 0.7,
+   "colours": [
+    "#f4dcb0",
+    "#ecc890",
+    "#f4b49c",
+    "#ffffff"
+   ]
+  },
+  "resort": {
+   "lot": [14, 24],
+   "depth": [14, 20],
+   "height": [5, 10],
+   "setback": 4,
+   "gap": [3, 6],
+   "fill": 0.85,
+   "colours": [
+    "#ffffff",
+    "#f6efe2",
+    "#9fd8cf"
+   ]
+  },
+  "mansion": {
+   "lot": [30, 40],
+   "depth": [18, 26],
+   "height": [7, 11],
+   "colours": [
+    "#ffffff",
+    "#f6efe2",
+    "#ece4d6",
+    "#f4dcc8"
+   ]
+  },
+  "estate_houses": {
+   "lot": [24, 34],
+   "depth": [16, 22],
+   "height": [6, 9],
+   "setback": 10,
+   "gap": [8, 16],
+   "fill": 0.8,
+   "colours": [
+    "#ffffff",
+    "#f6efe2",
+    "#ece4d6",
+    "#f4dcc8"
+   ]
+  },
+  "beach_houses": {
+   "lot": [12, 18],
+   "depth": [10, 14],
+   "height": [5, 8],
+   "setback": 2,
+   "gap": [2, 5],
+   "fill": 0.9,
+   "colours": [
+    "#ffffff",
+    "#a8c8ee",
+    "#f6d68e",
+    "#9fd8cf"
+   ]
+  },
+  "cabins": {
+   "lot": [14, 20],
+   "depth": [10, 12],
+   "height": [4, 6],
+   "setback": 6,
+   "gap": [10, 30],
+   "fill": 0.5,
+   "colours": [
+    "#a87a50",
+    "#8a6a48",
+    "#c8a070"
+   ]
+  }
+ },
+ "neighbourhoods": [
+  {
+   "id": "the_valley",
+   "name": {
+    "en": "The Valley",
+    "nl": "De Vallei"
+   },
+   "points": [[1700, -60], [5650, -60], [5650, 880], [4700, 1030], [4000, 880], [3200, 830], [2400, 730], [1700, 760]],
+   "angle": 0,
+   "block": [260, 160],
+   "avenueEvery": 5,
+   "style": "suburb"
+  },
+  {
+   "id": "starlight",
+   "name": {
+    "en": "Starlight",
+    "nl": "Starlight"
+   },
+   "points": [[2950, 2170], [4300, 2210], [4520, 2500], [4320, 2860], [3600, 2900], [2960, 2800]],
+   "angle": 0,
+   "block": [150, 100],
+   "avenueEvery": 4,
+   "style": "shops"
+  },
+  {
+   "id": "pier_town",
+   "name": {
+    "en": "Pier Town",
+    "nl": "Pier Town"
+   },
+   "points": [[2400, 2520], [2560, 2810], [2960, 2810], [3020, 3170], [2470, 3180]],
+   "angle": 22,
+   "block": [120, 90],
+   "avenueEvery": 4,
+   "style": "beach_town"
+  },
+  {
+   "id": "venice",
+   "name": {
+    "en": "The Canals",
+    "nl": "De Grachten"
+   },
+   "points": [[2480, 3180], [3020, 3170], [3080, 3620], [2880, 3640]],
+   "angle": 15,
+   "block": [90, 70],
+   "avenueEvery": 4,
+   "style": "beach_town"
+  },
+  {
+   "id": "mid_city",
+   "name": {
+    "en": "Mid-City",
+    "nl": "Mid-City"
+   },
+   "points": [[3010, 2860], [4320, 2870], [4640, 2920], [4560, 3300], [4780, 3760], [3330, 3660], [3060, 3170]],
+   "angle": 0,
+   "block": [190, 110],
+   "avenueEvery": 4,
+   "style": "midrise"
+  },
+  {
+   "id": "downtown",
+   "name": {
+    "en": "Downtown",
+    "nl": "Centrum"
+   },
+   "points": [[4660, 2860], [5260, 2860], [5520, 3220], [5410, 3720], [4800, 3760], [4560, 3300]],
+   "angle": 36,
+   "block": [105, 105],
+   "avenueEvery": 3,
+   "style": "towers"
+  },
+  {
+   "id": "eastside",
+   "name": {
+    "en": "Eastside",
+    "nl": "Oostkant"
+   },
+   "points": [[5260, 2420], [6210, 2360], [6300, 3300], [5560, 3510], [5520, 3220], [5260, 2860]],
+   "angle": -18,
+   "block": [95, 95],
+   "avenueEvery": 4,
+   "style": "eastside"
+  },
+  {
+   "id": "the_basin",
+   "name": {
+    "en": "The Basin",
+    "nl": "Het Bekken"
+   },
+   "points": [[3330, 3660], [4780, 3760], [5410, 3720], [5560, 3510], [6300, 3300], [6520, 4300], [6320, 5200], [5400, 5480], [4600, 5380], [3520, 5380], [3360, 4600], [3360, 4130]],
+   "angle": 0,
+   "block": [210, 125],
+   "avenueEvery": 5,
+   "style": "houses"
+  },
+  {
+   "id": "south_bay",
+   "name": {
+    "en": "South Bay",
+    "nl": "Zuidbaai"
+   },
+   "points": [[2560, 4160], [3360, 4130], [3360, 4600], [3520, 5380], [3020, 5440], [2700, 5000], [2430, 4600]],
+   "angle": 12,
+   "block": [150, 110],
+   "avenueEvery": 4,
+   "style": "beach_town"
+  },
+  {
+   "id": "palm_mirage",
+   "name": {
+    "en": "Palm Mirage",
+    "nl": "Palm Mirage"
+   },
+   "points": [[7020, 3520], [7820, 3500], [7900, 4120], [7120, 4220]],
+   "angle": 0,
+   "block": [170, 170],
+   "avenueEvery": 3,
+   "style": "desert_town"
+  },
+  {
+   "id": "dorada_town",
+   "name": {
+    "en": "Dorada",
+    "nl": "Dorada"
+   },
+   "points": [[1050, 4380], [1420, 4450], [1380, 4680], [1060, 4660]],
+   "angle": 10,
+   "block": [70, 60],
+   "avenueEvery": 3,
+   "style": "resort"
+  }
+ ],
+ "roads": [
+  {
+   "id": "pch_north",
+   "name": {
+    "en": "Coast Highway",
+    "nl": "Kustweg"
+   },
+   "kind": "freeway",
+   "points": [[-60, 1390], [700, 1495], [1500, 1690], [2080, 1900], [2260, 2300]],
+   "frontage": "beach_houses"
+  },
+  {
+   "id": "pch_south",
+   "name": {
+    "en": "Coast Highway",
+    "nl": "Kustweg"
+   },
+   "kind": "freeway",
+   "points": [[2260, 2300], [2330, 2900], [2400, 3300], [2520, 3650], [2540, 4200], [2420, 4580], [2100, 4880], [1880, 5150]]
+  },
+  {
+   "id": "the_10",
+   "name": {
+    "en": "The 10",
+    "nl": "The 10"
+   },
+   "kind": "freeway",
+   "points": [[2400, 2950], [3000, 3000], [3600, 3060], [4200, 3150], [4700, 3230], [5100, 3280], [5700, 3260], [6300, 3050], [6700, 2800], [7100, 3200], [7400, 3600], [8060, 3900]]
+  },
+  {
+   "id": "the_405",
+   "name": {
+    "en": "The 405",
+    "nl": "The 405"
+   },
+   "kind": "freeway",
+   "points": [[3000, -60], [3150, 500], [3320, 1100], [3260, 1700], [3180, 2300], [3200, 3000], [3380, 3700], [3450, 4400], [3600, 5000], [3900, 5400]]
+  },
+  {
+   "id": "the_101",
+   "name": {
+    "en": "The 101",
+    "nl": "The 101"
+   },
+   "kind": "freeway",
+   "points": [[4800, -60], [4650, 700], [4480, 1500], [4560, 2300], [4800, 2850], [5000, 3200]]
+  },
+  {
+   "id": "the_110",
+   "name": {
+    "en": "The 110",
+    "nl": "The 110"
+   },
+   "kind": "freeway",
+   "points": [[5000, 3300], [4950, 4000], [4800, 4700], [4550, 5250], [4300, 5600], [4250, 5760], [4150, 5900]]
+  },
+  {
+   "id": "the_5",
+   "name": {
+    "en": "The 5",
+    "nl": "The 5"
+   },
+   "kind": "freeway",
+   "points": [[5450, 700], [5650, 1700], [5800, 2600], [5950, 3500], [6150, 4400], [6250, 5300], [6350, 6060]]
+  },
+  {
+   "id": "valley_fwy",
+   "name": {
+    "en": "Valley Freeway",
+    "nl": "Valleisnelweg"
+   },
+   "kind": "freeway",
+   "points": [[1700, 600], [2600, 680], [3500, 760], [4300, 820], [5000, 830], [5600, 760], [6100, 900]]
+  },
+  {
+   "id": "sunset",
+   "name": {
+    "en": "Sunset Boulevard",
+    "nl": "Sunset Boulevard"
+   },
+   "kind": "boulevard",
+   "width": 30,
+   "points": [[2060, 1990], [2350, 2200], [2650, 2330], [3000, 2395], [3250, 2401], [3310, 2400], [3690, 2400], [3750, 2402], [4000, 2470], [4150, 2600], [4450, 2760], [4750, 2950], [4980, 3120]]
+  },
+  {
+   "id": "the_wash",
+   "name": {
+    "en": "The Wash",
+    "nl": "The Wash"
+   },
+   "kind": "channel",
+   "width": 24,
+   "points": [[5000, -60], [5150, 300], [5500, 850], [5720, 1600], [5620, 2400], [5560, 3200], [5420, 4000], [5230, 4800], [4950, 5450], [4900, 5720]]
+  },
+  {
+   "id": "ridgeline",
+   "name": {
+    "en": "Ridgeline Drive",
+    "nl": "Ridgeline Drive"
+   },
+   "kind": "street",
+   "width": 10,
+   "points": [[300, 1250], [900, 1180], [1500, 1300], [2100, 1250], [2700, 1420], [3300, 1380], [3900, 1500], [4500, 1420], [5050, 1550]],
+   "estates": 40,
+   "estatesIn": "hills"
+  },
+  {
+   "id": "bel_monte_1",
+   "kind": "street",
+   "width": 9,
+   "closed": true,
+   "points": [[2634, 2341], [2594, 2378], [2519, 2385], [2436, 2360], [2378, 2311], [2366, 2259], [2406, 2222], [2481, 2215], [2564, 2240], [2622, 2289]],
+   "frontage": "estate_houses"
+  },
+  {
+   "id": "bel_monte_2",
+   "kind": "street",
+   "width": 9,
+   "closed": true,
+   "points": [[2841, 2247], [2838, 2293], [2797, 2338], [2735, 2365], [2674, 2363], [2639, 2333], [2642, 2287], [2683, 2242], [2745, 2215], [2806, 2217]],
+   "frontage": "estate_houses"
+  },
+  {
+   "id": "bel_monte_3",
+   "kind": "street",
+   "width": 9,
+   "closed": true,
+   "points": [[2565, 2661], [2508, 2670], [2448, 2637], [2408, 2575], [2403, 2507], [2435, 2459], [2492, 2450], [2552, 2483], [2592, 2545], [2597, 2613]],
+   "frontage": "estate_houses"
+  },
+  {
+   "id": "bel_monte_4",
+   "kind": "street",
+   "width": 9,
+   "closed": true,
+   "points": [[2887, 2586], [2854, 2627], [2784, 2643], [2706, 2627], [2648, 2585], [2633, 2534], [2666, 2493], [2736, 2477], [2814, 2493], [2872, 2535]],
+   "frontage": "estate_houses"
+  },
+  {
+   "id": "bel_monte_5",
+   "kind": "street",
+   "width": 9,
+   "closed": true,
+   "points": [[2799, 2775], [2767, 2807], [2690, 2821], [2598, 2812], [2526, 2783], [2501, 2745], [2533, 2713], [2610, 2699], [2702, 2708], [2774, 2737]],
+   "frontage": "estate_houses"
+  },
+  {
+   "id": "ventura_1",
+   "kind": "street",
+   "width": 10,
+   "points": [[1950, 4980], [2150, 5200], [1900, 5350], [2150, 5500], [2600, 5560], [2900, 5420]],
+   "frontage": "estate_houses"
+  },
+  {
+   "id": "ventura_2",
+   "kind": "street",
+   "width": 10,
+   "points": [[2350, 4700], [2450, 5000], [2300, 5250], [2500, 5400]],
+   "frontage": "estate_houses"
+  },
+  {
+   "id": "dorada_loop",
+   "kind": "street",
+   "width": 10,
+   "closed": true,
+   "points": [[250, 4560], [600, 4420], [1000, 4500], [1350, 4620], [900, 4730], [400, 4700]],
+   "frontage": "resort"
+  },
+  {
+   "id": "lake_loop",
+   "name": {
+    "en": "Lakeshore Drive",
+    "nl": "Lakeshore Drive"
+   },
+   "kind": "street",
+   "width": 10,
+   "closed": true,
+   "points": [[7674, 1066], [7646, 1167], [7538, 1266], [7366, 1346], [7157, 1397], [6943, 1410], [6755, 1384], [6623, 1322], [6566, 1234], [6594, 1133], [6702, 1034], [6874, 954], [7083, 903], [7297, 890], [7485, 916], [7617, 978]],
+   "frontage": "cabins"
+  },
+  {
+   "id": "mirage_road",
+   "kind": "avenue",
+   "points": [[7400, 4200], [7500, 4700], [7700, 5000], [7300, 5550], [7000, 5900]]
+  },
+  {
+   "id": "mirage_north",
+   "kind": "street",
+   "points": [[7800, 3800], [7900, 3000], [7700, 2900]]
+  }
+ ],
+ "switchbacks": [
+  {
+   "id": "canyon_1",
+   "from": [2250, 1880],
+   "to": [2100, 1250],
+   "amplitude": 90,
+   "turns": 7
+  },
+  {
+   "id": "canyon_2",
+   "from": [2900, 2060],
+   "to": [2700, 1420],
+   "amplitude": 90,
+   "turns": 7
+  },
+  {
+   "id": "canyon_3",
+   "from": [3550, 2120],
+   "to": [3300, 1380],
+   "amplitude": 90,
+   "turns": 7
+  },
+  {
+   "id": "canyon_4",
+   "from": [3200, 850],
+   "to": [3300, 1380],
+   "amplitude": 80,
+   "turns": 6
+  },
+  {
+   "id": "canyon_5",
+   "from": [2400, 760],
+   "to": [2100, 1250],
+   "amplitude": 80,
+   "turns": 6
+  },
+  {
+   "id": "canyon_6",
+   "from": [4000, 900],
+   "to": [3900, 1500],
+   "amplitude": 80,
+   "turns": 6
+  },
+  {
+   "id": "canyon_7",
+   "from": [1500, 1690],
+   "to": [1500, 1300],
+   "amplitude": 70,
+   "turns": 5
+  },
+  {
+   "id": "canyon_8",
+   "from": [850, 1520],
+   "to": [900, 1180],
+   "amplitude": 60,
+   "turns": 5
+  },
+  {
+   "id": "observatory_road",
+   "from": [4400, 2140],
+   "to": [4250, 1680],
+   "amplitude": 60,
+   "turns": 5
+  },
+  {
+   "id": "pine_ridge_road",
+   "from": [6600, 2650],
+   "to": [6750, 1350],
+   "amplitude": 160,
+   "turns": 8
+  }
+ ],
+ "landmarks": [
+  {
+   "id": "the_grand",
+   "name": {
+    "en": "The Grand",
+    "nl": "Het Grand"
+   },
+   "at": [3500, 2373],
+   "size": [24, 12, 12],
+   "colour": "#f3d9a0",
+   "roles": [
+    "the_grand",
+    "premiere"
+   ],
+   "built": false
+  },
+  {
+   "id": "hotel_marquise",
+   "name": {
+    "en": "Hotel Marquise",
+    "nl": "Hotel Marquise"
+   },
+   "at": [2620, 2420],
+   "size": [60, 40, 30],
+   "colour": "#f7c9b6"
+  },
+  {
+   "id": "via_bella",
+   "name": {
+    "en": "Via Bella",
+    "nl": "Via Bella"
+   },
+   "at": [2860, 2450],
+   "size": [24, 24, 4],
+   "colour": "#f6c4d6"
+  },
+  {
+   "id": "club_velvet",
+   "name": {
+    "en": "Club Velvet",
+    "nl": "Club Velvet"
+   },
+   "at": [3780, 2440],
+   "size": [30, 24, 10],
+   "colour": "#3d2a4a"
+  },
+  {
+   "id": "juice_bar",
+   "name": {
+    "en": "Juice Junkie",
+    "nl": "Juice Junkie"
+   },
+   "at": [3230, 2430],
+   "size": [14, 12, 6],
+   "colour": "#b9dca0"
+  },
+  {
+   "id": "castellano_pictures",
+   "name": {
+    "en": "Castellano Pictures",
+    "nl": "Castellano Pictures"
+   },
+   "at": [3880, 2340],
+   "size": [24, 18, 14],
+   "colour": "#5a4a4a",
+   "roles": [
+    "vic_office"
+   ]
+  },
+  {
+   "id": "rosas_laundromat",
+   "name": {
+    "en": "Rosa's Wash & Fold",
+    "nl": "Rosa's Wasserette"
+   },
+   "at": [5800, 2800],
+   "size": [16, 14, 8],
+   "colour": "#a8c8ee",
+   "roles": [
+    "home"
+   ]
+  },
+  {
+   "id": "bennys",
+   "name": {
+    "en": "Benny's Pawn & Photo",
+    "nl": "Benny's Pandjeshuis"
+   },
+   "at": [5835, 2785],
+   "size": [12, 12, 6],
+   "colour": "#f6d68e",
+   "roles": [
+    "benny"
+   ]
+  },
+  {
+   "id": "sunset_bay_sign",
+   "name": {
+    "en": "The SUNSET BAY sign",
+    "nl": "Het SUNSET BAY-bord"
+   },
+   "at": [3950, 1950],
+   "size": [160, 6, 14],
+   "colour": "#ffffff",
+   "roles": [
+    "the_sign"
+   ]
+  },
+  {
+   "id": "starview",
+   "name": {
+    "en": "Starview Observatory",
+    "nl": "Sterrenwacht Starview"
+   },
+   "at": [4250, 1640],
+   "size": [40, 40, 14],
+   "colour": "#f4f0e8"
+  },
+  {
+   "id": "reservoir_lookout",
+   "name": {
+    "en": "Silver Reservoir",
+    "nl": "Zilvermeer"
+   },
+   "at": [4500, 1800],
+   "size": [10, 10, 3],
+   "colour": "#6cc2d8"
+  },
+  {
+   "id": "serenity_ranch",
+   "name": {
+    "en": "Serenity Ranch",
+    "nl": "Serenity Ranch"
+   },
+   "at": [1430, 1210],
+   "size": [70, 50, 7],
+   "colour": "#d9c0a0"
+  },
+  {
+   "id": "evergreen",
+   "name": {
+    "en": "Evergreen Memorial",
+    "nl": "Evergreen Memorial"
+   },
+   "at": [4080, 2110],
+   "size": [20, 14, 8],
+   "colour": "#e8e2d4"
+  },
+  {
+   "id": "paragon",
+   "name": {
+    "en": "Paragon Pictures",
+    "nl": "Paragon Pictures"
+   },
+   "at": [4300, 450],
+   "size": [300, 200, 14],
+   "colour": "#e8c8a8",
+   "roles": [
+    "paragon",
+    "closed_set"
+   ]
+  },
+  {
+   "id": "tv_studio",
+   "name": {
+    "en": "Late-night TV studio",
+    "nl": "Late-night tv-studio"
+   },
+   "at": [5050, 380],
+   "size": [80, 60, 12],
+   "colour": "#c9b5e8"
+  },
+  {
+   "id": "the_pier",
+   "name": {
+    "en": "The Pier",
+    "nl": "De Pier"
+   },
+   "at": [2240, 2760],
+   "size": [220, 16, 2],
+   "colour": "#c9a97a"
+  },
+  {
+   "id": "ferris_wheel",
+   "name": {
+    "en": "The Ferris wheel",
+    "nl": "Het reuzenrad"
+   },
+   "at": [2180, 2760],
+   "size": [14, 8, 30],
+   "colour": "#e55aa0"
+  },
+  {
+   "id": "boardwalk",
+   "name": {
+    "en": "The Boardwalk",
+    "nl": "De Boulevard"
+   },
+   "at": [2470, 3080],
+   "size": [14, 240, 1],
+   "colour": "#c9a97a",
+   "rotation": 80
+  },
+  {
+   "id": "yacht_club",
+   "name": {
+    "en": "The Yacht Club",
+    "nl": "De jachtclub"
+   },
+   "at": [2840, 3330],
+   "size": [40, 30, 8],
+   "colour": "#ffffff"
+  },
+  {
+   "id": "dorada_resort",
+   "name": {
+    "en": "Isla Dorada resort",
+    "nl": "Resort Isla Dorada"
+   },
+   "at": [1250, 4560],
+   "size": [80, 50, 12],
+   "colour": "#ffffff"
+  },
+  {
+   "id": "point_light",
+   "name": {
+    "en": "Point Light",
+    "nl": "Point Light-vuurtoren"
+   },
+   "at": [1790, 5330],
+   "size": [12, 12, 24],
+   "colour": "#ffffff"
+  },
+  {
+   "id": "daily_exposure",
+   "name": {
+    "en": "The Daily Exposure",
+    "nl": "The Daily Exposure"
+   },
+   "at": [4880, 3020],
+   "size": [40, 40, 90],
+   "colour": "#c8202a",
+   "roles": [
+    "daily_exposure",
+    "voss_media"
+   ]
+  },
+  {
+   "id": "courthouse",
+   "name": {
+    "en": "The courthouse",
+    "nl": "Het gerechtshof"
+   },
+   "at": [5230, 3620],
+   "size": [60, 50, 20],
+   "colour": "#e8e2d4",
+   "roles": [
+    "courthouse",
+    "county_jail"
+   ]
+  },
+  {
+   "id": "awards_hall",
+   "name": {
+    "en": "Awards Hall",
+    "nl": "De Awards Hall"
+   },
+   "at": [4760, 3480],
+   "size": [80, 60, 25],
+   "colour": "#e8c060"
+  },
+  {
+   "id": "st_mercy",
+   "name": {
+    "en": "St. Mercy hospital",
+    "nl": "St. Mercy-ziekenhuis"
+   },
+   "at": [5320, 2990],
+   "size": [70, 50, 40],
+   "colour": "#f4f0e8"
+  },
+  {
+   "id": "union_station",
+   "name": {
+    "en": "Union Station",
+    "nl": "Union Station"
+   },
+   "at": [5440, 3330],
+   "size": [100, 40, 14],
+   "colour": "#d9b07a"
+  },
+  {
+   "id": "sbx_terminal",
+   "name": {
+    "en": "SBX Airport",
+    "nl": "Luchthaven SBX"
+   },
+   "at": [2950, 3900],
+   "size": [300, 70, 15],
+   "colour": "#efe8dc",
+   "roles": [
+    "sbx",
+    "arrivals"
+   ]
+  },
+  {
+   "id": "private_jets",
+   "name": {
+    "en": "The private jet terminal",
+    "nl": "De priv\u00e9jetterminal"
+   },
+   "at": [3250, 4060],
+   "size": [60, 40, 10],
+   "colour": "#d9d3c7"
+  },
+  {
+   "id": "bay_stadium",
+   "name": {
+    "en": "Bay Stadium",
+    "nl": "Bay Stadium"
+   },
+   "at": [4700, 4200],
+   "size": [200, 150, 25],
+   "colour": "#e8e2d4"
+  },
+  {
+   "id": "golden_mile",
+   "name": {
+    "en": "Golden Mile racetrack",
+    "nl": "Renbaan Golden Mile"
+   },
+   "at": [3700, 4200],
+   "size": [120, 20, 14],
+   "colour": "#c9a77a"
+  },
+  {
+   "id": "oil_derricks",
+   "name": {
+    "en": "The oil fields",
+    "nl": "De olievelden"
+   },
+   "at": [4050, 4950],
+   "size": [20, 20, 12],
+   "colour": "#3a2c20"
+  },
+  {
+   "id": "cruise_terminal",
+   "name": {
+    "en": "The cruise terminal",
+    "nl": "De cruiseterminal"
+   },
+   "at": [4450, 5530],
+   "size": [150, 50, 18],
+   "colour": "#ffffff",
+   "roles": [
+    "the_port",
+    "cruise_terminal"
+   ]
+  },
+  {
+   "id": "pine_ridge_lodge",
+   "name": {
+    "en": "Pine Ridge lodge",
+    "nl": "Pine Ridge-lodge"
+   },
+   "at": [7400, 1020],
+   "size": [30, 20, 8],
+   "colour": "#a87a50"
+  },
+  {
+   "id": "mirage_resort",
+   "name": {
+    "en": "Palm Mirage resort",
+    "nl": "Palm Mirage resort"
+   },
+   "at": [7450, 3800],
+   "size": [100, 60, 10],
+   "colour": "#f4dcb0"
+  },
+  {
+   "id": "festival_stage",
+   "name": {
+    "en": "The festival",
+    "nl": "Het festival"
+   },
+   "at": [7700, 4600],
+   "size": [60, 30, 14],
+   "colour": "#e55aa0"
+  },
+  {
+   "id": "stunt_hangar",
+   "name": {
+    "en": "The dry lake",
+    "nl": "Het droge meer"
+   },
+   "at": [6950, 5120],
+   "size": [40, 30, 10],
+   "colour": "#d9d3c7",
+   "roles": [
+    "dry_lake"
+   ]
+  }
+ ],
+ "seededRoles": [
+  {
+   "role": "mansion:aria_vale",
+   "style": "mansion"
+  },
+  {
+   "role": "mansion:dirk_steelman",
+   "style": "mansion"
+  },
+  {
+   "role": "mansion:kiki_belmont",
+   "style": "mansion"
+  },
+  {
+   "role": "mansion:tanner_blox",
+   "style": "mansion"
+  },
+  {
+   "role": "house:lady_pearl",
+   "style": "beach_houses"
+  },
+  {
+   "role": "house:prince_maximilian",
+   "style": "estate_houses"
+  },
+  {
+   "role": "cabin:mrs_lake",
+   "style": "cabins"
+  },
+  {
+   "role": "darkroom_garage",
+   "style": "eastside",
+   "hood": "eastside"
+  },
+  {
+   "role": "marconi_photo",
+   "style": "shops",
+   "hood": "starlight"
+  },
+  {
+   "role": "foodtruck:rocco",
+   "style": "eastside",
+   "hood": "eastside"
+  }
+ ],
+ "keepOut": [
+  [3436, 2348, 3564, 2452],
+  [3316, 2364, 3684, 2436]
+ ]
+}

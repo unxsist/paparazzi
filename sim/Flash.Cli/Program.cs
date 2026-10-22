@@ -2,10 +2,27 @@ using Flash.Sim.Content;
 using Flash.Sim.Core;
 using Flash.Sim.Economy;
 using Flash.Sim.Photo;
+using Flash.Sim.World;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
 
 // `flash`: content validation and headless checks.
 //   flash content validate <dir>   exit 1 and list problems if the content is invalid
 //   flash content summary <dir>    the cast, outlets and lenses at a glance, with example prices
+//   flash county svg <dir> <seed> <out.svg> [x0,z0,x1,z1] [px per m]   a generated county drawn as a map (all of it, or a box)
+if (args.Length >= 5 && args[0] == "county" && args[1] == "svg")
+{
+    var def = CountyDef.Load(Path.Combine(args[2], "world", "county.jsonc"));
+    var seed = ulong.Parse(args[3], CultureInfo.InvariantCulture);
+    var sw = Stopwatch.StartNew();
+    var layout = CountyGenerator.Generate(def, seed);
+    Console.WriteLine($"county: seed {seed}, {layout.Roads.Count} roads ({layout.Roads.Sum(r => Geo.Length(r.Points)) / 1000:0} km), {layout.Buildings.Count} buildings, {layout.Places.Count} places, {sw.ElapsedMilliseconds} ms");
+    var box = args.Length > 5 ? args[5].Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray() : new[] { 0.0, 0, def.Width, def.Height };
+    var scale = args.Length > 6 ? double.Parse(args[6], CultureInfo.InvariantCulture) : 0.25;
+    File.WriteAllText(args[4], CountySvg.Draw(layout, box, scale));
+    return 0;
+}
 if (args.Length >= 3 && args[0] == "content")
 {
     var dir = args[2];
@@ -16,6 +33,18 @@ if (args.Length >= 3 && args[0] == "content")
     {
         case "validate":
             var problems = db.Validate();
+            var countyPath = Path.Combine(dir, "world", "county.jsonc");
+            if (File.Exists(countyPath))
+            {
+                try
+                {
+                    var county = CountyDef.Load(countyPath);
+                    problems.AddRange(county.Validate());
+                    var layout = CountyGenerator.Generate(county, 1);
+                    if (layout.Buildings.Count == 0) problems.Add("county: generated no buildings");
+                }
+                catch (Exception e) { problems.Add($"county: {e.Message}"); }
+            }
             foreach (var p in problems) Console.Error.WriteLine($"content: {p}");
             Console.WriteLine(problems.Count == 0
                 ? $"content: ok ({db.Celebs.Count} celebs, {db.Moments.Count} moments, {db.Outlets.Count} outlets, {db.Lenses.Count} lenses)"
@@ -42,5 +71,52 @@ if (args.Length >= 3 && args[0] == "content")
             return 0;
     }
 }
-Console.Error.WriteLine("usage: flash content validate <dir> | flash content summary <dir>");
+Console.Error.WriteLine("usage: flash content validate <dir> | flash content summary <dir> | flash county svg <dir> <seed> <out.svg> [box] [scale]");
 return 2;
+
+/// <summary>A generated county as an SVG map (design checks; the game draws it in 3D).</summary>
+static class CountySvg
+{
+    private static readonly Dictionary<string, string> AreaColour = new()
+    {
+        ["hills"] = "#c4bd86", ["mountains"] = "#a99d78", ["desert"] = "#ecd3a0", ["island"] = "#d3e3a6", ["peninsula"] = "#cdc48e",
+        ["lake"] = "#5fb4d0", ["marina"] = "#4fa9c8", ["harbour"] = "#4fa9c8", ["park"] = "#b2cf8c", ["golf"] = "#a9d68a",
+        ["cemetery"] = "#b5cf98", ["airport"] = "#dcd6ca", ["port"] = "#cfcac2", ["oilfield"] = "#d9c9a6", ["dry_lake"] = "#f4ead6",
+        ["track"] = "#c9a77a", ["stadium"] = "#e8e2d4", ["lot"] = "#e8dcc4", ["pool"] = "#7ed3e6", ["beach"] = "#f4dba2",
+    };
+
+    public static string Draw(CountyLayout c, double[] box, double s)
+    {
+        var sb = new StringBuilder();
+        double w = (box[2] - box[0]) * s, h = (box[3] - box[1]) * s;
+        string P(Vec2 p) => $"{((p.X - box[0]) * s).ToString("0.#", CultureInfo.InvariantCulture)},{((p.Z - box[1]) * s).ToString("0.#", CultureInfo.InvariantCulture)}";
+        string Path_(IEnumerable<Vec2> pts, bool close) => "M" + string.Join(" L", pts.Select(P)) + (close ? " Z" : "");
+        string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+        sb.Append($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{F(w)}\" height=\"{F(h)}\">");
+        sb.Append($"<rect width=\"{F(w)}\" height=\"{F(h)}\" fill=\"#4fa9c8\"/>");
+        sb.Append($"<path d=\"{Path_(c.Land.Points, true)}\" fill=\"#efe3c8\"/>");
+        foreach (var a in c.Areas.Where(a => a.Kind != "pool")) sb.Append($"<path d=\"{Path_(a.Polygon, true)}\" fill=\"{AreaColour.GetValueOrDefault(a.Kind, "#ccc")}\"/>");
+        foreach (var hd in c.Hoods) sb.Append($"<path d=\"{Path_(hd.Polygon, true)}\" fill=\"#fbf5ea\" opacity=\"0.7\"/>");
+        foreach (var a in c.Areas.Where(a => AreaDef.WaterKinds.Contains(a.Kind))) sb.Append($"<path d=\"{Path_(a.Polygon, true)}\" fill=\"{AreaColour[a.Kind]}\"/>");
+        var order = new[] { RoadKind.Channel, RoadKind.Lane, RoadKind.Street, RoadKind.Avenue, RoadKind.Boulevard, RoadKind.Freeway };
+        var fill = new Dictionary<RoadKind, string> { [RoadKind.Channel] = "#d8d2c6", [RoadKind.Lane] = "#fbf3e2", [RoadKind.Street] = "#ffffff", [RoadKind.Avenue] = "#fff6e4", [RoadKind.Boulevard] = "#ffe9c8", [RoadKind.Freeway] = "#f2a444" };
+        foreach (var k in order)
+            foreach (var r in c.Roads.Where(r => r.Kind == k))
+                sb.Append($"<path d=\"{Path_(r.Points, r.Closed)}\" stroke=\"{fill[k]}\" stroke-width=\"{F(Math.Max(0.8, r.Width * s))}\" fill=\"none\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>");
+        foreach (var b in c.Buildings) sb.Append($"<path d=\"{Path_(b.Corners, true)}\" fill=\"{b.Colour}\" stroke=\"#6b4a3a\" stroke-width=\"0.3\"/>");
+        foreach (var a in c.Areas.Where(a => a.Kind == "pool")) sb.Append($"<path d=\"{Path_(a.Polygon, true)}\" fill=\"#7ed3e6\"/>");
+        foreach (var l in c.Landmarks)
+        {
+            sb.Append($"<path d=\"{Path_(l.Corners, true)}\" fill=\"{l.Colour}\" stroke=\"#2b1d16\" stroke-width=\"1.2\"/>");
+            var p = P(l.At).Split(',');
+            sb.Append($"<text x=\"{p[0]}\" y=\"{p[1]}\" font-family=\"Nunito\" font-weight=\"900\" font-size=\"11\" fill=\"#2b1d16\" stroke=\"#fff6e4\" stroke-width=\"2.5\" paint-order=\"stroke\" text-anchor=\"middle\">{System.Security.SecurityElement.Escape(l.Name.En)}</text>");
+        }
+        foreach (var pl in c.Places.Values.Where(p => p.Landmark is null))
+        {
+            var p = P(pl.At).Split(',');
+            sb.Append($"<circle cx=\"{p[0]}\" cy=\"{p[1]}\" r=\"4\" fill=\"#e55aa0\"/><text x=\"{p[0]}\" y=\"{p[1]}\" dy=\"-6\" font-family=\"Nunito\" font-size=\"9\" fill=\"#a0285e\" text-anchor=\"middle\">{pl.Role}</text>");
+        }
+        sb.Append("</svg>");
+        return sb.ToString();
+    }
+}
