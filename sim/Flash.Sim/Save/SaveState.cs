@@ -9,9 +9,11 @@ namespace Flash.Sim.Save;
 /// A saved game: the clock, the money, the camera and the album (the pictures themselves are files
 /// the view keeps next to it, by photo id). Versioned JSON, so later saves can migrate older ones.
 /// </summary>
-public sealed record SaveState(int Version, GameTime Now, int Money, string LensId, IReadOnlyList<PhotoEntry> Photos)
+/// <param name="CountySeed">The playthrough's county (Sim.World.CountyGenerator); 0 in saves from before the county.</param>
+/// <param name="CountyVersion">The generator version the county was made with.</param>
+public sealed record SaveState(int Version, GameTime Now, int Money, string LensId, IReadOnlyList<PhotoEntry> Photos, ulong CountySeed = 0, int CountyVersion = 0)
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     private static readonly JsonSerializerOptions Options = new()
     {

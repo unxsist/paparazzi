@@ -41,6 +41,19 @@ public class SaveTests
     }
 
     [Fact]
+    public void KeepsTheCountySeedAndReadsOlderSaves()
+    {
+        var saved = new SaveState(SaveState.CurrentVersion, GameTime.At(2, 9), 50, "grandpa_compact", Array.Empty<PhotoEntry>(), 0xC0FFEE12345UL, 1);
+        var loaded = SaveState.FromJson(saved.ToJson());
+        Assert.Equal(0xC0FFEE12345UL, loaded!.CountySeed);
+        Assert.Equal(1, loaded.CountyVersion);
+        // a version-1 save (before the county) has no seed: it reads as 0, a new county is made for it
+        var old = SaveState.FromJson("{\"version\":1,\"now\":{\"day\":0,\"secondsOfDay\":36000},\"money\":20,\"lensId\":\"grandpa_compact\",\"photos\":[]}");
+        Assert.NotNull(old);
+        Assert.Equal(0UL, old!.CountySeed);
+    }
+
+    [Fact]
     public void RejectsGarbageAndFutureVersions()
     {
         Assert.Null(SaveState.FromJson("not json"));

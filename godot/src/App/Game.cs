@@ -36,6 +36,24 @@ public partial class Game : Node
     /// <summary>Photos as pictures, by album entry id.</summary>
     public Dictionary<int, ImageTexture> Pictures { get; } = new();
 
+    /// <summary>
+    /// The playthrough's county (World.County, docs/DESIGN.md section 2): kept in the save, so the
+    /// county is the same every time you come back; a new game makes a new one. Harness runs use 1
+    /// (or --seed n) so captures compare.
+    /// </summary>
+    public ulong CountySeed { get; private set; }
+    public event Action<ulong>? CountySeedChanged;
+    private bool _countyUsed;
+
+    private void SetCountySeed(ulong seed)
+    {
+        if (seed == CountySeed) return;
+        CountySeed = seed;
+        CountySeedChanged?.Invoke(seed);
+    }
+
+    private static ulong FreshSeed() => ((ulong)DateTime.UtcNow.Ticks * 0x9E3779B97F4A7C15UL) ^ ((ulong)GD.Randi() << 32 | GD.Randi());
+
     [Signal] public delegate void MoneyChangedEventHandler(int money);
     [Signal] public delegate void PhotoTakenEventHandler(int photoId);
 
@@ -50,6 +68,7 @@ public partial class Game : Node
         var version = Path.Combine(dir, "version.txt");
         if (File.Exists(version)) Version = File.ReadAllText(version).Trim();
         Settings.Load();
+        CountySeed = StartingSeed();
         // Controls under a CanvasLayer (the HUD, the album, the menus) never see the window's theme:
         // they fall back to Godot's default theme, so the game's theme is merged into that.
         var theme = Flash.Ui.UiStyle.Build();
@@ -77,7 +96,7 @@ public partial class Game : Node
     {
         if (Settings.Harness) return;
         DirAccess.MakeDirRecursiveAbsolute(SaveDir);
-        var state = new SaveState(SaveState.CurrentVersion, Clock.Now, Money, LensId, Album.Photos.ToList());
+        var state = new SaveState(SaveState.CurrentVersion, Clock.Now, Money, LensId, Album.Photos.ToList(), CountySeed, Flash.Sim.World.CountyGenerator.Version);
         using (var f = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write))
         {
             if (f is null) { GD.PushWarning($"save: cannot write {SavePath}: {FileAccess.GetOpenError()}"); return; }
@@ -90,13 +109,24 @@ public partial class Game : Node
                 DirAccess.RemoveAbsolute($"{SaveDir}/{f}");
     }
 
+    /// <summary>The county on the title screen: the saved game's (Continue shows the city you left), or a new one.</summary>
+    private static ulong StartingSeed()
+    {
+        var args = OS.GetCmdlineUserArgs();
+        var i = Array.IndexOf(args, "--seed");
+        if (i >= 0 && i + 1 < args.Length && ulong.TryParse(args[i + 1], out var forced)) return forced;
+        if (Settings.Harness) return 1;
+        if (HasSave && SaveState.FromJson(FileAccess.GetFileAsString(SavePath)) is { CountySeed: > 0 } s) return s.CountySeed;
+        return FreshSeed();
+    }
+
     /// <summary>Loads the saved game; false when there is none or it cannot be read.</summary>
     public bool Load()
     {
         if (!HasSave) return false;
         var state = SaveState.FromJson(FileAccess.GetFileAsString(SavePath));
         if (state is null) { GD.PushWarning($"save: {SavePath} is not a save this version can read"); return false; }
-        NewGame();
+        NewGame(state.CountySeed > 0 ? state.CountySeed : null);
         Clock = new Clock(state.Now);
         Money = state.Money;
         if (Content.Lenses.ContainsKey(state.LensId)) LensId = state.LensId;
@@ -120,9 +150,14 @@ public partial class Game : Node
         if (what == NotificationWMCloseRequest && InPlay) Save();
     }
 
-    /// <summary>A fresh day one: the morning clock, no photos, the starting cash and camera.</summary>
-    public void NewGame()
+    /// <summary>
+    /// A fresh day one: the morning clock, no photos, the starting cash and camera, and a county:
+    /// the one given (a loaded game's), else the one on the title screen the first time, a new one after.
+    /// </summary>
+    public void NewGame(ulong? countySeed = null)
     {
+        SetCountySeed(countySeed ?? (Settings.Harness || !(_countyUsed || HasSave) ? CountySeed : FreshSeed()));
+        _countyUsed = true;
         Clock = new Clock(Start);
         ClockRunning = true;
         Album = new Album();
