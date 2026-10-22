@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-22
+
+A bigger map first. Three sketches later the direction is a county, not a grid: Sunset Bay and its surroundings, about 8 by 6 km, grid
+neighbourhoods at their own angles stitched together by curving freeways, a river, the coast,
+bridges, hills, an island, mountains and desert (`docs/map/county.png`, drawn by
+`docs/map/county.py`). It is open from the start and generated per playthrough, the
+same every time you come back (`docs/DESIGN.md` section 2). A storyline and a mission catalog to fit: first drafts in `docs/STORY.md` (Nonno Enzo's undeveloped roll, Vic as his old
+assistant, the vanished star Celeste Moreau and the mogul Harlan Voss, four acts, three endings)
+and `docs/MISSIONS.md` (40 story missions, 13 star arcs, operations, timed jobs, surprise
+appearances, business, side work). `docs/PLAN.md` has the order of work.
+
 ## 2026-10-15 (2)
 
 After playing: a weird camera roll at the bottom of the title, dogs not walking and not on a leash, the camera switch and

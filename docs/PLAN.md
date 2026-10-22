@@ -39,6 +39,24 @@ Look and gameplay passes alternate; each pass ends with captures next to the con
 3. **Look pass 2:** the Pixar cast and crowd archetypes from Blender, faces with expressions.
 4. **Gameplay pass 2:** the core loop (milestone 2 below).
 
+## The county and the story (decided 2026-10-22)
+
+A much bigger map comes before the core loop: a county (about 8 by 6 km,
+`docs/map/county.png`), open from the start, generated per playthrough from a seed and stable
+within it (`docs/DESIGN.md` section 2), with a storyline and a mission catalog that use all of it
+(`docs/STORY.md`, `docs/MISSIONS.md`). Proposed order:
+
+1. **The skeleton and the generator, as a blockout.** `content/world/` (coast, terrain, regions,
+   neighbourhood outlines with grid angle and block size, freeways, Sunset Boulevard, the Wash, the
+   metro, landmark footprints), a seeded generator (curved road meshes, junctions at any angle,
+   blocks, lots, grey boxes), chunk streaming with simple far blocks. A fast debug vehicle so the
+   size can be judged. Done when the size and the layout feel right.
+2. **Starlight and Eastside at full quality:** today's street becomes a stretch of Sunset in
+   Starlight; the kit grows intersections, side streets, alleys, curved kerbs.
+3. **Missions as content:** `content/missions/`, steps, place roles, triggers, the phone and feed.
+4. **Act 1** (the ten missions of `docs/MISSIONS.md`) on that slice, with the core loop of
+   milestone 2 below.
+
 ## Milestone 2: the core loop slice
 
 The whole loop, rough: the Boulevard district (one street grid), the day clock and schedules for

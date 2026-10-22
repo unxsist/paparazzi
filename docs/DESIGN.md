@@ -29,19 +29,40 @@ zoom, focus, shutter speed and flash. Chases stay top-down. One unique hook, two
 
 ## 2. The world
 
-**City. [D]** A fictional Hollywood-style city on a sunny coast, "Sunset Bay" (working name).
-Districts, in unlock order:
+**City. [D]** A fictional Hollywood-style city on a sunny coast, "Sunset Bay" (working name),
+and its county: about 8 by 6 km, GTA VI style (decided 2026-10-22, sketch in `docs/map/county.png`).
+City blocks in neighbourhoods that each run at their own angle (Downtown tilted, Eastside the other
+way, Pier Town along the coast), stitched together by curving freeways, Sunset Boulevard cutting
+across the grid, a concrete river (the Wash), the coast highway, a harbour bridge and ferries. Around
+the city: the Hills with the Valley and the film studios behind them, the coast (Seacliff, the Pier,
+the Marina, Isla Dorada, Point Ventura), the Port, Pine Ridge's mountains and lake, and the desert
+(Palm Mirage, the festival grounds, a dry lake). The four districts of the original design are its
+regions:
 
-| District | Vibe | Tier | Gameplay |
+| Region | Vibe | Story act | Gameplay |
 |---|---|---|---|
-| **The Boulevard [D]** | walk-of-fame strip, boutiques, cafes, premieres, tourists | 1, bike era | street-level shots, learning the camera, first outlets |
-| **The Hills [D]** | gated mansions, pool parties, winding roads | 2 | walls, guards, long lenses, drones, first real heists |
-| **Beach, Pier and Marina [D]** | beach bodies, yachts, jet skis, pier rides | 3 | boats, water escapes, yacht parties |
-| **Downtown and Studio Lots [D]** | studios, talent agencies, courthouse, rehab clinic, airport arrivals | 4 | professional access, trials, arrivals hall, disguises |
+| **Starlight and Eastside** | walk-of-fame strip, boutiques, cafes, premieres, tourists; Lou's home turf | 1, bike era | street-level shots, learning the camera, first outlets |
+| **The Hills and the Valley** | gated mansions, pool parties, winding roads; the studios | 2 | walls, guards, long lenses, first real operations |
+| **The coast** | beach, pier, canals, yachts, an island resort | 3 | boats, water escapes, yacht parties |
+| **Downtown and the Basin** | towers, the tabloids, courthouse, hospital, stadium, airport, port | 4 | professional access, trials, arrivals, the endgame |
 
-Each district is a hand-built open area with streaming between them; one contiguous city at full
-scope, grown one district at a time. Lou's home (mum's apartment above a laundromat) is at the
-cheap end of the Boulevard.
+**Open from the start. [D]** Nothing is locked by district. What keeps the early game in Starlight
+is practical: a BMX, no money, and who will talk to a fifteen-year-old. The story (`docs/STORY.md`)
+is what spreads Lou across the county.
+
+**Generated per playthrough, stable within it. [D]** Each new game generates its county from a seed
+kept in the save; the same seed always gives the same county, so coming back to a place finds it
+as you left it. To feel familiar from one playthrough to the next, the skeleton is fixed and
+authored (`content/world/`): the coast and terrain, the regions, each neighbourhood's outline, grid
+angle and block size, the freeways, Sunset Boulevard, the Wash, the metro, and the landmarks (the
+Grand, the sign, the observatory, the Pier, Point Light, the Awards Hall and the rest). The seed
+fills in the detail: the side streets and how blocks split, which buildings and shops stand where
+and what they are called, which mansion is whose, alley shortcuts, ladders and holes in fences,
+informant posts, the venues star arcs use, parked cars. What the player changes (properties
+bought, gates broken, crew posted) is saved on top. The generator is versioned: a save keeps the
+version it was made with. Missions name places by role ("Aria's mansion", "a rooftop over the hotel
+pool"), resolved once from the seed (`docs/MISSIONS.md`). Lou's home (mum's flat above the
+laundromat) is in Eastside.
 
 **Time. [D]** A continuous clock. Days pass; sleeping skips to morning. Celebrities follow daily
 schedules (gym at 8, brunch at 11, boutique at 14, club at 23) with randomness. A calendar carries
@@ -195,13 +216,17 @@ A **heat** value per district and a **celeb-specific** anger value.
 
 **Eras.** Progress is gated by money, reputation and story, and expressed in eras:
 
-1. **The Kid** (15 to 16): BMX, grandpa's camera, the Boulevard, Benny buys your photos.
-2. **The Hustler** (17 to 18): scooter then hatchback, first real lens, the Hills open, first heist,
-   first outlet retainer, Vic notices you.
-3. **The Pro** (19 to 21): motorbike and a sports car, the Beach and Marina, a boat, a drone, the
-   first employee, your own office.
+1. **The Kid** (15 to 16): BMX, grandpa's camera, Starlight and Eastside, Benny buys your photos.
+2. **The Hustler** (17 to 18): scooter then hatchback, first real lens, the Hills' parties, first
+   operation, first outlet retainer, Vic notices you.
+3. **The Pro** (19 to 21): motorbike and a sports car, the coast, a boat, a drone, the first
+   employee, your own office.
 4. **The Agency** (22+): Downtown, the full crew, helicopter, media-mogul decisions, the nemesis
    endgame, and the question of what Lou became.
+
+The story of the four eras, and its missions, is in `docs/STORY.md` and `docs/MISSIONS.md`. The
+county is open in every era; the eras change what Lou can afford, reach in time and talk his way
+into.
 
 **Gear ladder.** Grandpa's compact (fixed lens, weak flash) -> used DSLR -> telephoto lens (reach)
 -> fast lens (low light) -> stabilised lens (less shake) -> silent shutter -> remote trigger and
