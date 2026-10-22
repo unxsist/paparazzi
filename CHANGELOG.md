@@ -19,6 +19,17 @@ The size of the county is right. Steps 1 and 2, terrain and overpasses:
 - The generator is version 2: a save from v0.1.17 keeps its seed but gets the new county (before
   1.0 the county may change between builds).
 
+Step 3, Starlight and Eastside in full detail:
+- Their blocks are built from the Blender kit: shops, cafes, record stores, diners, hotels and
+  apartments wall to wall in their real widths, corner buildings on the corners, every side of a
+  block lined, a parking lot with painted stalls and parked cars behind them.
+- Their streets are real: asphalt with lane lines, raised sidewalks with kerbs (Lou steps up),
+  crosswalks at the junctions, Sunset's planted median with palms; palms, jacarandas, lamps, bins,
+  news boxes and hydrants along them, cars parked at the kerb.
+- Near Lou (190 m) it all streams in as batched meshes (a kit model's surfaces merged by kind, its
+  colours per vertex: a building is 28 draws instead of 75); further off the blocks stand in.
+- The generator is version 3.
+
 ## 2026-10-22 (2)
 
 The story and the mission catalog are decided. The first step of the county is in: a drivable blockout of the whole

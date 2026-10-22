@@ -104,6 +104,17 @@ public partial class Main : Node3D
                     break;
             }
         }
+        if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--kitdump") is var kd && kd >= 0 && kd + 1 < OS.GetCmdlineUserArgs().Length)
+            foreach (var name in OS.GetCmdlineUserArgs()[kd + 1].Split(','))
+            {
+                // harness: a kit model's parts (what the county's batched detail copies)
+                var n = Kit.Instance(name, Vector3.One);
+                foreach (var node in n.FindChildren("*", "", true, false))
+                    GD.Print($"kit {name}: {node.GetType().Name} {n.GetPathTo(node)}" + (node is MeshInstance3D mi && mi.Mesh is { } m ? $" surfaces={m.GetSurfaceCount()} aabb={m.GetAabb().Size}" : ""));
+                n.Free();
+                var parts = Flash.World.KitBatch.Parts(name);
+                GD.Print($"kit {name}: merged into {parts?.Sum(p => p.Mesh.GetSurfaceCount())} surfaces");
+            }
         GD.Print($"Flash! booted; renderer={RenderingServer.GetCurrentRenderingMethod()} adapter={RenderingServer.GetVideoAdapterName()} preset={Flash.Look.Quality.Name(Settings.Current.PresetIndex)} settings={(Settings.Harness ? "harness defaults" : "user")}");
         AddChild(new Flash.Look.RenderScale { Name = "RenderScale" });
 

@@ -56,7 +56,10 @@ within it (`docs/DESIGN.md` section 2), with a storyline and a mission catalog t
    overpasses and bridges, pines and bushes.* Still to come in this step: the Wash sunken in its
    channel, freeway on- and off-ramps, the metro.
 2. **Starlight and Eastside at full quality:** today's street becomes a stretch of Sunset in
-   Starlight; the kit grows intersections, side streets, alleys, curved kerbs.
+   Starlight; the kit grows intersections, side streets, alleys, curved kerbs. *2026-10-23: kit
+   blocks, real streets, furniture, parked cars and lots, streamed and batched. Next for them: the
+   landmarks as their own models (Rosa's, Benny's), alleys, traffic and crowds beyond the hand-built
+   street.*
 3. **Missions as content:** `content/missions/`, steps, place roles, triggers, the phone and feed.
 4. **Act 1** (the ten missions of `docs/MISSIONS.md`) on that slice, with the core loop of
    milestone 2 below.
