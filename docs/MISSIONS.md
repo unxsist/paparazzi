@@ -1,7 +1,7 @@
 # Flash! Missions
 
 The mission catalog: every kind of mission, the story chain, the star arcs, the operations, and
-the work that fills the days between them. First draft (2026-10-22). The story
+the work that fills the days between them. Drafted and accepted 2026-10-22. The story
 is in `docs/STORY.md`; places are numbered as on the county map (`docs/map/county.png`).
 
 ## The kinds

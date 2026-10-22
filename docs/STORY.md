@@ -1,6 +1,6 @@
 # Flash! Story
 
-The main storyline, the people in it and how it uses the map. First draft (2026-10-22). Places are named as on the county map (`docs/map/county.png`, the
+The main storyline, the people in it and how it uses the map. Drafted and accepted 2026-10-22; it steers the missions from here. Places are named as on the county map (`docs/map/county.png`, the
 numbers in brackets); missions are catalogued in `docs/MISSIONS.md`.
 
 ## The spine in one paragraph
@@ -186,3 +186,11 @@ After the ending the city stays open: the agency keeps running, star arcs keep r
   section 2), so missions name places by role ("the Grand", "Aria's mansion", "a rooftop that
   overlooks the hotel pool", "an alley behind the club") and the world resolves them once, from the
   playthrough's seed, and keeps them.
+
+## Decided (2026-10-22)
+
+The draft stands as it is:
+- The spine: Nonno's roll, Vic as his old assistant, Celeste and Voss, three endings.
+- About 40 story missions over 20 to 25 hours, plus the arcs and the side work.
+- The city moves on without you for star arcs and surprise moments; story missions wait.
+- The plot is the same in every playthrough; the seed varies places, not the story.
