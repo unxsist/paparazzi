@@ -109,8 +109,12 @@ public partial class Main : Node3D
 
         _sun = GetNodeOrNull<DirectionalLight3D>("Sun");
         _env = GetNodeOrNull<WorldEnvironment>("WorldEnvironment")?.Environment;
-        _street = new Boulevard { Name = "Street" };
+        var county = !OS.GetCmdlineUserArgs().Contains("--nocounty");
+        _street = new Boulevard { Name = "Street", InCounty = county };
         AddChild(_street);
+        // the county round the street (World.County): the playthrough's seed; --nocounty for the old single street
+        if (county) AddChild(new County { Name = "County" });
+        Flash.Ui.CountyMap.EnsureActions();
         if (_sun is not null && _env is not null)
             AddChild(new Flash.Look.TimeOfDay { Name = "TimeOfDay", Sun = _sun, Env = _env, Lamps = _street.Lamps, ShopLights = _street.ShopLights, Probes = _street.Probes });
         // The street mirror (High and Ultra). Harness: --noplanar to compare, --planar <strength>.
@@ -163,7 +167,18 @@ public partial class Main : Node3D
         AddChild(_rival);
 
         if (_mount) _player.SetMounted(true);
+        if (args.Contains("--turbo")) Flash.Player.Player.SetTurbo(true);   // harness: the blockout's turbo bike
+        if (Array.IndexOf(args, "--face") is var fa && fa >= 0 && fa + 1 < args.Length)   // harness: Lou's heading in degrees (90 west, 0 north)
+            _player.Rotation = new Vector3(0, Mathf.DegToRad(float.Parse(args[fa + 1], System.Globalization.CultureInfo.InvariantCulture)), 0);
         if (_zoom >= 0) _rig.Zoom = _zoom;
+        if (Array.IndexOf(args, "--rig") is var rigArg && rigArg >= 0 && rigArg + 1 < args.Length)
+        {
+            // harness: the street camera's boom length and pitch (--rig 400,70 for a look over the county)
+            var rv = args[rigArg + 1].Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            _rig.Distance = rv[0];
+            if (rv.Length > 1) _rig.Pitch = rv[1];
+            _rig.Camera.Far = Mathf.Max(_rig.Camera.Far, rv[0] * 3);
+        }
         if (args.Contains("--closeup"))
         {
             // a portrait of Lou from a few metres: how he moves and holds things (--yaw 180 for his front)
@@ -171,10 +186,16 @@ public partial class Main : Node3D
             _rig.LeadFoot = _rig.LeadBike = 0;
         }
         if (_yaw is { } yaw) _rig.SetYaw(Mathf.DegToRad(yaw));
-        if (_at is { } at) { _player.Position = at; _rig.Position = at; _player.ResetPhysicsInterpolation(); }
+        if (_at is { } at)
+        {
+            // --onroad: onto the nearest county road (an --at point may be inside a building)
+            if (args.Contains("--onroad") && GetNodeOrNull<County>("County") is { Layout: not null } c) at = c.ToWorld(c.NearestRoad(c.ToCounty(at)), 0.15f);
+            _player.Position = at; _rig.Position = at; _player.ResetPhysicsInterpolation();
+        }
         if (_walk is { } stick) { _player.ScriptedInput = stick; _player.ScriptedSprint = _sprint; }
         var hud = new Hud { Name = "Hud", Viewfinder = _viewfinder };
         AddChild(hud);
+        if (county) AddChild(new CountyMap { Name = "Map" });
         _reviewScreen = new ReviewScreen { Name = "Review" };
         AddChild(_reviewScreen);
         // The title screen over the live street (not in harness runs unless --menu), and the pause menu.
@@ -197,6 +218,16 @@ public partial class Main : Node3D
         if (_shotPath is null || _done) return;
         _frame++;
         if (_frame == 2) NoFx();
+        if (_frame == 5 && Array.IndexOf(OS.GetCmdlineUserArgs(), "--probe") is var pi && pi >= 0 && pi + 1 < OS.GetCmdlineUserArgs().Length)
+        {
+            // harness: what is drawn around a world point (--probe x,z,radius)
+            var pv = OS.GetCmdlineUserArgs()[pi + 1].Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            var aabb = new Aabb(new Vector3(pv[0] - pv[2], -5, pv[1] - pv[2]), new Vector3(pv[2] * 2, 200, pv[2] * 2));
+            GD.Print($"probe: lou {_player.GlobalPosition} camera {GetViewport().GetCamera3D()?.GlobalPosition} rig {_rig.GlobalPosition}");
+            foreach (var id in RenderingServer.InstancesCullAabb(aabb, GetWorld3D().Scenario))
+                if (GodotObject.InstanceFromId((ulong)id) is Node3D n) GD.Print($"probe: {n.GetType().Name} {n.GetPath()} at {n.GlobalPosition}");
+        }
+        if (_frame == Math.Max(3, _shotFrames - 6) && OS.GetCmdlineUserArgs().Contains("--map")) GetNodeOrNull<CountyMap>("Map")?.Toggle(true, pause: false);   // harness: the county map
         // harness: --raise N presses aim at frame N (with Godot's --fixed-fps, to catch the swoop part-way)
         if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--raise") is var ri && ri >= 0 && ri + 1 < OS.GetCmdlineUserArgs().Length
             && _frame == int.Parse(OS.GetCmdlineUserArgs()[ri + 1])) Input.ActionPress("aim");
