@@ -462,7 +462,8 @@
     "en": "Coast Highway",
     "nl": "Kustweg"
    },
-   "kind": "freeway",
+   "kind": "boulevard",
+   "width": 26,
    "points": [[-60, 1390], [700, 1495], [1500, 1690], [2080, 1900], [2260, 2300]],
    "frontage": "beach_houses"
   },
@@ -472,7 +473,8 @@
     "en": "Coast Highway",
     "nl": "Kustweg"
    },
-   "kind": "freeway",
+   "kind": "boulevard",
+   "width": 26,
    "points": [[2260, 2300], [2330, 2900], [2400, 3300], [2520, 3650], [2540, 4200], [2420, 4580], [2100, 4880], [1880, 5150]]
   },
   {

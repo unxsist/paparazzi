@@ -68,6 +68,63 @@ public class WorldTests
     }
 
     [Fact]
+    public void TheCityIsFlatTheHillsRise()
+    {
+        var c = CountyGenerator.Generate(Def.Value, 4);
+        Assert.Equal(0, c.Terrain.Height(Def.Value.Origin), 3);   // the hand-built street
+        var ridge = c.Roads.First(r => r.Id.StartsWith("ridgeline"));
+        Assert.True(ridge.Heights!.Max() > 60, $"Ridgeline Drive tops out at {ridge.Heights!.Max():0} m");
+        var lodge = Def.Value.Landmarks.First(l => l.Id == "pine_ridge_lodge").At;
+        Assert.True(c.Terrain.Natural(lodge) > 100, $"Pine Ridge lodge at {c.Terrain.Natural(lodge):0} m");
+        Assert.All(c.Buildings.Where(b => b.Style == "shops"), b => Assert.True(b.Base < 1, $"a shop {b.Base:0.0} m up at {b.Centre}"));
+    }
+
+    [Fact]
+    public void RoadsKeepTheirGradeAndFreewaysClearTheStreets()
+    {
+        var c = CountyGenerator.Generate(Def.Value, 4);
+        foreach (var r in c.Roads.Where(r => r.Kind != RoadKind.Freeway))
+            for (var i = 1; i < r.Points.Count; i++)
+            {
+                var run = Vec2.Distance(r.Points[i - 1], r.Points[i]);
+                if (run < 1) continue;
+                var grade = Math.Abs(r.HeightAt(i) - r.HeightAt(i - 1)) / run;
+                Assert.True(grade < 0.25, $"{r.Id} climbs {grade:P0} at {r.Points[i]}");
+            }
+        // where a freeway crosses a street, one passes over the other
+        var streets = c.Roads.Where(r => r.Kind is RoadKind.Street or RoadKind.Avenue or RoadKind.Boulevard).ToList();
+        var checkedCrossings = 0;
+        foreach (var f in c.Roads.Where(r => r.Kind == RoadKind.Freeway))
+            for (var i = 0; i < f.Points.Count - 1; i++)
+            {
+                var fb = Box2.Of(new[] { f.Points[i], f.Points[i + 1] });
+                foreach (var s in streets)
+                    for (var j = 0; j < s.Points.Count - 1; j++)
+                    {
+                        if (!fb.Overlaps(Box2.Of(new[] { s.Points[j], s.Points[j + 1] }))) continue;
+                        if (Cross(f.Points[i], f.Points[i + 1], s.Points[j], s.Points[j + 1]) is not { } at) continue;
+                        var deck = f.HeightAt(i) + (f.HeightAt(i + 1) - f.HeightAt(i)) * at.T;
+                        var under = s.HeightAt(j) + (s.HeightAt(j + 1) - s.HeightAt(j)) * at.U;
+                        // grade-separated: the freeway over the street, or (in a cut through the hills) the street over it
+                        Assert.True(Math.Abs(deck - under) > Terrain.Clearance - 1.5, $"{f.Id} and {s.Id} at {f.Points[i]}: {deck - under:0.0} m apart");
+                        checkedCrossings++;
+                    }
+            }
+        Assert.True(checkedCrossings > 20, $"only {checkedCrossings} crossings checked");
+    }
+
+    private static (double T, double U)? Cross(Vec2 a, Vec2 b, Vec2 c, Vec2 d)
+    {
+        var r = b - a; var q = d - c;
+        var den = r.X * q.Z - r.Z * q.X;
+        if (Math.Abs(den) < 1e-9) return null;
+        var ac = c - a;
+        var t = (ac.X * q.Z - ac.Z * q.X) / den;
+        var u = (ac.X * r.Z - ac.Z * r.X) / den;
+        return t is >= 0 and <= 1 && u is >= 0 and <= 1 ? (t, u) : null;
+    }
+
+    [Fact]
     public void QuickEnoughToMakeAtLoad()
     {
         CountyGenerator.Generate(Def.Value, 5);   // warm up

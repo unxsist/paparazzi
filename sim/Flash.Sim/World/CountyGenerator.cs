@@ -2,20 +2,25 @@ using Flash.Sim.Core;
 
 namespace Flash.Sim.World;
 
-/// <summary>A road as generated: a dense polyline with its width.</summary>
-public sealed record Road(string Id, RoadKind Kind, double Width, IReadOnlyList<Vec2> Points, bool Closed);
+/// <summary>A road as generated: a dense polyline with its width, and its height at each point once graded (<see cref="Terrain"/>).</summary>
+public sealed record Road(string Id, RoadKind Kind, double Width, IReadOnlyList<Vec2> Points, bool Closed, IReadOnlyList<double>? Heights = null)
+{
+    /// <summary>The road's height at point i (0 before grading).</summary>
+    public double HeightAt(int i) => Heights is { } h ? h[i] : 0;
+}
 
-/// <summary>A building's footprint: centre, frontage w along <see cref="Along"/>, depth d, height h.</summary>
-public sealed record Building(Vec2 Centre, Vec2 Along, double W, double D, double H, string Style, string Colour, string Area)
+/// <summary>A building's footprint: centre, frontage w along <see cref="Along"/>, depth d, height h above its base (the lowest ground under it).</summary>
+public sealed record Building(Vec2 Centre, Vec2 Along, double W, double D, double H, string Style, string Colour, string Area, double Base = 0)
 {
     public Vec2[] Corners => Geo.Rect(Centre, Along, W, D);
 }
 
-public sealed record Area(string Kind, string? Id, IReadOnlyList<Vec2> Polygon);
+/// <param name="Level">The water's (or a pool's) surface height; 0 in the flat city.</param>
+public sealed record Area(string Kind, string? Id, IReadOnlyList<Vec2> Polygon, double Level = 0);
 
 public sealed record Hood(string Id, Content.LocText Name, string Style, IReadOnlyList<Vec2> Polygon);
 
-public sealed record Landmark(string Id, Content.LocText Name, Vec2 At, double W, double D, double H, double RotationDeg, string Colour)
+public sealed record Landmark(string Id, Content.LocText Name, Vec2 At, double W, double D, double H, double RotationDeg, string Colour, double Base = 0)
 {
     public Vec2 Along => new(Math.Cos(RotationDeg * Math.PI / 180), Math.Sin(RotationDeg * Math.PI / 180));
     public Vec2[] Corners => Geo.Rect(At, Along, W, D);
@@ -37,6 +42,8 @@ public sealed class CountyLayout
     public required List<Building> Buildings { get; init; }
     public required List<Landmark> Landmarks { get; init; }
     public required Dictionary<string, Place> Places { get; init; }
+    /// <summary>The ground's height (hills, graded roads, overpasses).</summary>
+    public required Terrain Terrain { get; init; }
 
     /// <summary>On land and not in the water (the sea, a lake, the marina).</summary>
     public bool IsLand(Vec2 p)
@@ -51,7 +58,8 @@ public sealed class CountyLayout
         ulong h = 1469598103934665603UL;
         void Mix(double v) { h ^= (ulong)BitConverter.DoubleToInt64Bits(Math.Round(v, 3)); h *= 1099511628211UL; }
         foreach (var r in Roads) foreach (var p in r.Points) { Mix(p.X); Mix(p.Z); }
-        foreach (var b in Buildings) { Mix(b.Centre.X); Mix(b.Centre.Z); Mix(b.W); Mix(b.D); Mix(b.H); }
+        foreach (var b in Buildings) { Mix(b.Centre.X); Mix(b.Centre.Z); Mix(b.W); Mix(b.D); Mix(b.H); Mix(b.Base); }
+        foreach (var r in Roads) if (r.Heights is { } hs) foreach (var v in hs) Mix(v);
         return h;
     }
 }
@@ -65,7 +73,7 @@ public sealed class CountyLayout
 public static class CountyGenerator
 {
     /// <summary>Bump when the output for a given seed changes; old saves keep the version they were made with.</summary>
-    public const int Version = 1;
+    public const int Version = 2;   // 2: terrain heights, graded roads, overpasses
 
     private const double SidewalkW = 3;
 
@@ -123,10 +131,32 @@ public static class CountyGenerator
             foreach (var fill in lots) fill();
             Frontages();
             var places = Places();
+            // the land's height, then everything stands on it
+            var terrain = Terrain.Build(_def, _areas, _roads, out var graded);
+            double Lowest(Vec2[] corners, out double highest)
+            {
+                var hs = corners.Select(terrain.Height).ToArray();
+                highest = hs.Max();
+                return hs.Min();
+            }
+            for (var i = 0; i < _buildings.Count; i++)
+            {
+                var b = _buildings[i];
+                var low = Lowest(b.Corners, out var high);
+                _buildings[i] = b with { Base = low, H = b.H + (high - low) };
+            }
+            for (var i = 0; i < _landmarks.Count; i++)
+            {
+                var l = _landmarks[i];
+                var low = Lowest(l.Corners, out var high);
+                _landmarks[i] = l with { Base = low, H = l.H + (high - low) };
+            }
+            for (var i = 0; i < _areas.Count; i++)
+                if (_areas[i].Kind == "pool") _areas[i] = _areas[i] with { Level = terrain.Height(Vec2.Lerp(_areas[i].Polygon[0], _areas[i].Polygon[2], 0.5)) };
             return new CountyLayout
             {
                 Seed = _seed, Version = CountyGenerator.Version, Def = _def, Land = _land, Areas = _areas, Hoods = _hoods,
-                Roads = _roads, Buildings = _buildings, Landmarks = _landmarks, Places = places,
+                Roads = graded, Buildings = _buildings, Landmarks = _landmarks, Places = places, Terrain = terrain,
             };
         }
 

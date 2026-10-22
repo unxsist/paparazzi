@@ -107,6 +107,15 @@ public static class Geo
         return c;
     }
 
+    /// <summary>Distance from p to segment a-b, and where along it (0 at a, 1 at b) the nearest point is.</summary>
+    public static (double D, double T) SegmentDistance(Vec2 p, Vec2 a, Vec2 b)
+    {
+        var ab = b - a;
+        var l2 = ab.Dot(ab);
+        var t = l2 > 1e-12 ? Math.Clamp((p - a).Dot(ab) / l2, 0, 1) : 0;
+        return ((p - (a + ab * t)).Length, t);
+    }
+
     public static double DistanceToSegment(Vec2 p, Vec2 a, Vec2 b)
     {
         var ab = b - a;
