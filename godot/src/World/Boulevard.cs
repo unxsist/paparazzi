@@ -41,6 +41,9 @@ public partial class Boulevard : Node3D
         ("bldg_records_8m", 8, 10.5f, "#f2c14e"), ("bldg_apartments_16m", 16, 16, "#c3a6e8"), ("bldg_cafe_8m", 8, 7, "#7fd1b9"),
     };
 
+    /// <summary>The county is built round the street (World.County): its ground shows, the far buildings get colliders.</summary>
+    public bool InCounty { get; init; }
+
     public override void _Ready()
     {
         BuildGround();
@@ -64,8 +67,8 @@ public partial class Boulevard : Node3D
 
     /// <summary>
     /// The boulevard carries on past the playable slice so long lenses see a real street fading into
-    /// haze: more road, sidewalks, buildings, median palms and lamps out to 184 m each way. Visual only:
-    /// no colliders, no navigation, no props.
+    /// haze: more road, sidewalks, buildings, median palms and lamps out to 184 m each way. No navigation
+    /// or props; colliders for the buildings when the county is round it (Lou can ride out there).
     /// </summary>
     private void BuildDistance()
     {
@@ -95,6 +98,7 @@ public partial class Boulevard : Node3D
                     node.Position = new Vector3(centre, 0, side * (Frontage + 6));
                     node.Rotation = new Vector3(0, side < 0 ? Mathf.Pi : 0, 0);
                     AddChild(node);
+                    if (InCounty) AddChild(At(Kit.Collider(new Vector3(b.Width, Mathf.Max(b.Height, 4), 12)), new Vector3(centre, 0, side * (Frontage + 6))));
                     x += dir * b.Width;
                 }
             }
@@ -225,11 +229,12 @@ public partial class Boulevard : Node3D
 
     private void BuildGround()
     {
-        AddChild(new MeshInstance3D
-        {
-            Name = "Ground", Mesh = new PlaneMesh { Size = new Vector2(400, 400) }, Position = new Vector3(0, -0.02f, 0),
-            MaterialOverride = Surfaces.Plain("concrete", new Color("#b9a68e")),
-        });
+        if (!InCounty)
+            AddChild(new MeshInstance3D
+            {
+                Name = "Ground", Mesh = new PlaneMesh { Size = new Vector2(400, 400) }, Position = new Vector3(0, -0.02f, 0),
+                MaterialOverride = Surfaces.Plain("concrete", new Color("#b9a68e")),
+            });
         var body = new StaticBody3D { Name = "GroundBody", CollisionLayer = 1, CollisionMask = 0 };
         body.AddChild(new CollisionShape3D { Shape = new WorldBoundaryShape3D { Plane = new Plane(Vector3.Up, 0) } });
         AddChild(body);
@@ -383,7 +388,8 @@ public partial class Boulevard : Node3D
     {
         const float N = Mathf.Pi; // north-side things face +Z, the road
         // Backdrop: hills, the distant city and the SUNSET BAY sign, about 560 m out.
-        Surfaces.Apply(Place("backdrop_hills", Vector3.Zero, 0, Vector3.One, "palm_leaf"), false, far: true);
+        // the ring of hills and far blocks round the street (not when the county is there: it is the real thing)
+        if (!InCounty) Surfaces.Apply(Place("backdrop_hills", Vector3.Zero, 0, Vector3.One, "palm_leaf"), false, far: true);
         // Cafe Luna's terrace: umbrellas over the tables, a heater, a menu board, lights overhead.
         foreach (var (x, z) in new[] { (-42f, -18.6f), (-38.5f, -18.9f) }) Place("cafe_umbrella", new Vector3(x, 0.15f, z), 0, new Vector3(2.4f, 2.4f, 2.4f), "white");
         Prop("patio_heater", new Vector3(-36.8f, 0.15f, -20.2f), 0, new Vector3(0.5f, 2.2f, 0.5f), "dark_metal", new Vector3(0.5f, 2.2f, 0.5f));

@@ -18,7 +18,14 @@ public static class Cutaway
     private static readonly Dictionary<ShaderMaterial, Material> Rings = new();
     /// <summary>For surfaces with no rim to draw (glass fades by itself).</summary>
     private static readonly ShaderMaterial Nothing = new() { Shader = new Shader { Code = "shader_type spatial;\nrender_mode unshaded;\nvoid fragment() { discard; }" } };
-    private static readonly Dictionary<ulong, MeshInstance3D> Twins = new();
+    private static readonly Dictionary<ulong, GeometryInstance3D> Twins = new();
+    /// <summary>The county's blockout blocks (MultiMeshes, one colour per instance) share one rim material.</summary>
+    private static readonly Lazy<ShaderMaterial> BlockoutRing = new(() =>
+    {
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/blockout_ring.gdshader") };
+        m.SetShaderParameter("cutaway", true);
+        return m;
+    });
     private static HashSet<ulong> _shown = new(), _next = new();
 
     /// <summary>Marks a mesh as one the hole may cut (street surfaces, not characters).</summary>
@@ -45,9 +52,11 @@ public static class Cutaway
             planes.Add(new Plane(forward, forward.Dot(o) + depth));
             foreach (var id in RenderingServer.InstancesCullConvex(planes, camera.GetWorld3D().Scenario))
             {
-                if (GodotObject.InstanceFromId((ulong)id) is not MeshInstance3D mi || !mi.HasMeta(Meta) || !mi.IsVisibleInTree()) continue;
-                var key = mi.GetInstanceId();
-                if (!Twins.TryGetValue(key, out var twin) || !GodotObject.IsInstanceValid(twin)) Twins[key] = twin = MakeTwin(mi);
+                if (GodotObject.InstanceFromId((ulong)id) is not GeometryInstance3D gi || gi is not (MeshInstance3D or MultiMeshInstance3D)
+                    || !gi.HasMeta(Meta) || !gi.IsVisibleInTree()) continue;
+                var key = gi.GetInstanceId();
+                if (!Twins.TryGetValue(key, out var twin) || !GodotObject.IsInstanceValid(twin))
+                    Twins[key] = twin = gi is MeshInstance3D mi ? MakeTwin(mi) : MakeTwin((MultiMeshInstance3D)gi);
                 twin.Visible = true;
                 _next.Add(key);
             }
@@ -70,6 +79,20 @@ public static class Cutaway
         for (var i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
             twin.SetSurfaceOverrideMaterial(i, RingOf(mi.MaterialOverride ?? mi.GetSurfaceOverrideMaterial(i) ?? mi.Mesh.SurfaceGetMaterial(i)));
         mi.AddChild(twin);
+        return twin;
+    }
+
+    /// <summary>A county chunk's blocks again, in the blockout's rim material.</summary>
+    private static MultiMeshInstance3D MakeTwin(MultiMeshInstance3D mmi)
+    {
+        var twin = new MultiMeshInstance3D
+        {
+            Name = "CutRim", Multimesh = mmi.Multimesh, Layers = mmi.Layers, MaterialOverride = BlockoutRing.Value,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            VisibilityRangeEnd = mmi.VisibilityRangeEnd,
+        };
+        twin.SetMeta(Meta + "_twin", true);
+        mmi.AddChild(twin);
         return twin;
     }
 
