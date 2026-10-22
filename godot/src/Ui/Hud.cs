@@ -73,9 +73,25 @@ public partial class Hud : CanvasLayer
         Viewfinder.Captured += () => { _capturing = false; _blinkAt = Time.GetTicksMsec() / 1000.0; Refresh(); };
         SetHints(false);
         Settings.Changed += OnSettings;
+        Flash.Player.Player.TurboChanged += OnTurbo;
     }
 
-    public override void _ExitTree() => Settings.Changed -= OnSettings;
+    public override void _ExitTree()
+    {
+        Settings.Changed -= OnSettings;
+        Flash.Player.Player.TurboChanged -= OnTurbo;
+    }
+
+    private void OnTurbo(bool on) => Toast(Tr(on ? "ui.turbo.on" : "ui.turbo.off"), Tr("ui.turbo.body"));
+
+    /// <summary>A note in the corner for a few seconds.</summary>
+    public void Toast(string title, string body)
+    {
+        _toastTitle.Text = title;
+        _toastBody.Text = body;
+        _toast.Visible = true;
+        _toastUntil = Time.GetTicksMsec() / 1000.0 + 3;
+    }
 
     private void OnSettings(string key) { if (key is "language" or "*") SetHints(Viewfinder.Active); }
 
@@ -84,7 +100,7 @@ public partial class Hud : CanvasLayer
         foreach (var c in _hints.GetChildren()) c.QueueFree();
         var hints = aiming
             ? new[] { ("LMB · RT", Tr("ui.hint.shoot")), ("Wheel", Tr("ui.hint.lens")), ("Z X", Tr("ui.hint.focus")), ("C V", Tr("ui.hint.shutter")), ("F", Tr("ui.hint.flash")) }
-            : new[] { ("RMB · LT", Tr("ui.hint.aim")), ("R · Y", Tr("ui.hint.mount")), ("Tab · LB", Tr("ui.hint.review")) };
+            : new[] { ("RMB · LT", Tr("ui.hint.aim")), ("R · Y", Tr("ui.hint.mount")), ("Tab · LB", Tr("ui.hint.review")), ("M", Tr("ui.hint.map")), ("T", Tr("ui.hint.turbo")) };
         foreach (var (key, text) in hints)
         {
             var chip = new PanelContainer();

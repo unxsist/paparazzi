@@ -32,3 +32,10 @@ review.tagline,Sunset Bay's favourite gossip,Sunset Bay's favoriete roddels
 review.offers,Offers,Biedingen
 review.sell_short,Sell,Verkoop
 review.blocked,"Blocked! {0} got in the way.","Geblokkeerd! {0} stond in de weg."
+ui.hint.map,Map,Kaart
+ui.hint.turbo,Turbo,Turbo
+ui.map.title,SUNSET BAY,SUNSET BAY
+ui.map.help,"Scroll to zoom, drag to look around, click to go there (the nearest road). M or Esc closes the map.","Scroll om te zoomen, sleep om rond te kijken, klik om erheen te gaan (de dichtstbijzijnde weg). M of Esc sluit de kaart."
+ui.turbo.on,TURBO BIKE: ON,TURBOFIETS: AAN
+ui.turbo.off,TURBO BIKE: OFF,TURBOFIETS: UIT
+ui.turbo.body,"On the bike, at a car's speed, to get round the county until there are cars. T switches it.","Op de fiets, zo snel als een auto, om door het county te komen tot er auto's zijn. T zet hem aan en uit."

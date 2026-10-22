@@ -30,6 +30,10 @@ public partial class Player : CharacterBody3D
     [Export] public float StepHeight = 0.35f;
 
     public bool Mounted { get; private set; }
+    /// <summary>The blockout's turbo (T): the bike at a car's speed, to get round the county while it has no cars.</summary>
+    public static bool Turbo { get; private set; }
+    public static event Action<bool>? TurboChanged;
+    public static void SetTurbo(bool on) { Turbo = on; TurboChanged?.Invoke(on); }
     /// <summary>True while the viewfinder is up; movement is slow and the body turns with the mouse.</summary>
     public bool Aiming { get; set; }
     public Node3D Head { get; private set; } = null!;
@@ -88,6 +92,7 @@ public partial class Player : CharacterBody3D
         var dt = (float)delta;
         var playing = Flash.App.Game.Instance.InPlay;   // not on the title screen
         if (playing && Input.IsActionJustPressed("mount") && !Aiming) SetMounted(!Mounted);
+        if (playing && InputMap.HasAction("turbo") && Input.IsActionJustPressed("turbo")) SetTurbo(!Turbo);
 
         var input = ScriptedInput ?? (playing ? Input.GetVector("move_left", "move_right", "move_forward", "move_back") : Vector2.Zero);
         var sprint = ScriptedInput is not null ? ScriptedSprint : playing && Input.IsActionPressed("sprint");
@@ -101,9 +106,9 @@ public partial class Player : CharacterBody3D
         if (Mounted)
         {
             var throttle = -input.Y;
-            var top = BikeMaxSpeed * (sprint ? BikeBoost : 1f);
+            var top = BikeMaxSpeed * (sprint ? BikeBoost : 1f) * (Turbo ? 3f : 1f);
             // strong off the line, easing toward the top speed
-            var pull = BikeAccel * (1.4f - 0.8f * Mathf.Clamp(_bikeSpeed / top, 0, 1));
+            var pull = BikeAccel * (Turbo ? 2.5f : 1f) * (1.4f - 0.8f * Mathf.Clamp(_bikeSpeed / top, 0, 1));
             if (throttle > 0) _bikeSpeed = Mathf.MoveToward(_bikeSpeed, top * throttle, pull * dt);
             else if (throttle < 0) _bikeSpeed = Mathf.MoveToward(_bikeSpeed, _bikeSpeed > 0.5f ? 0 : -2.5f, BikeBrake * dt);
             else _bikeSpeed = Mathf.MoveToward(_bikeSpeed, 0, 3f * dt);
