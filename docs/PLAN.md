@@ -51,6 +51,9 @@ within it (`docs/DESIGN.md` section 2), with a storyline and a mission catalog t
    metro, landmark footprints), a seeded generator (curved road meshes, junctions at any angle,
    blocks, lots, grey boxes), chunk streaming with simple far blocks. A fast debug vehicle so the
    size can be judged. Done when the size and the layout feel right.
+   *Status 2026-10-22: the blockout is in (flat terrain, no metro yet, the bike's turbo as the
+   fast vehicle, the county map with click-to-go).* Next in this step: terrain height for the
+   Hills and Pine Ridge, overpasses where freeways cross streets.
 2. **Starlight and Eastside at full quality:** today's street becomes a stretch of Sunset in
    Starlight; the kit grows intersections, side streets, alleys, curved kerbs.
 3. **Missions as content:** `content/missions/`, steps, place roles, triggers, the phone and feed.

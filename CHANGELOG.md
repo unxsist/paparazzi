@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-10-22 (2)
+
+The story and the mission catalog are decided. The first step of the county is in: a drivable blockout of the whole
+8 by 6 km map.
+- The skeleton is content: `content/world/county.jsonc` (the coast, hills, mountains, desert, the
+  island and the peninsula, lakes and the marina, eleven neighbourhoods each with its grid angle,
+  block size and style, the freeways, Sunset Boulevard, the Wash, Ridgeline Drive and the canyon
+  switchbacks, 36 landmarks, the places the seed assigns).
+- The generator is in the sim (`Flash.Sim.World.CountyGenerator`): jittered grids with merged
+  blocks, lots and buildings per style, estates with a mansion at the end of each cul-de-sac,
+  houses along the curving streets, the stars' homes picked per seed. About 10,000 buildings and
+  270 km of road in under a second; the same seed always gives the same county (tests), a new
+  game a new one, and the save keeps it (save version 2; older saves get a new county).
+- In the game it is a blockout round the hand-built street: ground and water, roads with
+  sidewalks and freeway dashes, buildings and landmarks as coloured blocks (named), the soft
+  see-through hole on them too, collision near Lou, and the shore stops him.
+- M opens the county map: zoom, drag, click to go there. T is a turbo for the bike (a car's
+  speed) until there are cars.
+- `flash county svg` draws a generated county as a map in a second, for checking the skeleton.
+
 ## 2026-10-22
 
 A bigger map first. Three sketches later the direction is a county, not a grid: Sunset Bay and its surroundings, about 8 by 6 km, grid
