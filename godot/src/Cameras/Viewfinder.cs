@@ -97,7 +97,7 @@ public partial class Viewfinder : Node3D
         FollowEye();
         _flashLight.LightEnergy = Mathf.MoveToward((float)_flashLight.LightEnergy, 0, 80 * dt);
 
-        var wantActive = Input.IsActionPressed("aim") && !Player.Mounted && Game.Instance.InPlay || _forced;
+        var wantActive = Input.IsActionPressed("aim") && !Player.Mounted && Game.Instance.HasControl || _forced;
         if (wantActive != Active) SetActive(wantActive);
         Swoop(dt);
         if (!Active) return;

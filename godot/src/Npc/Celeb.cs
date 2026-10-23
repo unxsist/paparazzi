@@ -73,6 +73,15 @@ public partial class Celeb : CharacterBody3D
     private CelebCar? _car;
     private double _away;
 
+    /// <summary>Put somewhere by a mission (Story.MissionDirector): out of the routine, standing at a spot doing these moments in turn.</summary>
+    public bool Staged => _stage is not null;
+    private (Vector3 At, float Yaw, string[] Moments, string? Companion)? _stage;
+    private int _stageIndex;
+    private double _stageTimer, _groundIn;
+    private bool _grounded;
+    /// <summary>Unstaged, still standing there: back to the street once Lou is out of sight.</summary>
+    private bool _leaving;
+
     private RoutinePlanner _planner = null!;
     private RoutineStep? _step;
     private double _stepTimer;
@@ -93,6 +102,7 @@ public partial class Celeb : CharacterBody3D
         "phone" => ("neutral", true),
         "stumble" => ("shock", false),
         "secret_meeting" => ("smug", true),
+        "glance" => ("smile", false),
         _ => ("neutral", false),
     };
 
@@ -127,6 +137,7 @@ public partial class Celeb : CharacterBody3D
     public override void _PhysicsProcess(double delta)
     {
         var dt = (float)delta;
+        if (_stage is not null || _leaving) { StageProcess(dt, delta); return; }
         if (_ride != RideState.None && Ride(dt, delta)) return;
         var velocity = Velocity;
         velocity.Y = IsOnFloor() ? 0 : velocity.Y - 9.8f * dt;
@@ -156,6 +167,102 @@ public partial class Celeb : CharacterBody3D
         React(dt);
         if (Tracing && Engine.GetPhysicsFrames() % 300 == 0)
             GD.Print($"pos: {Def.Id} x={GlobalPosition.X:0.0} y={GlobalPosition.Y:0.00} z={GlobalPosition.Z:0.0} v={GetRealVelocity().Length():0.0} step={_step?.Kind} {_step?.At}");
+        UpdateFace(dt);
+        Velocity = velocity;
+        MoveAndSlide();
+        if (moving) _playing = Anim.Move(_anim, new Vector2(Velocity.X, Velocity.Z).Length(), _playing, Def.WalkAnimation);
+        else Play(Current is not null ? Game.Instance.Content.Moments[Current.MomentId].Animation : "idle");
+    }
+
+    /// <summary>
+    /// Out of the routine for a mission: at a spot (often out in the county, where the ground has no
+    /// collision until Lou comes near, so no gravity: the floor is found by a ray once it is there).
+    /// </summary>
+    public void Stage(Vector3 at, float yaw, IReadOnlyList<string> moments, string? companion)
+    {
+        if (_stage is { } s && s.At.DistanceTo(at) < 0.5f && !_leaving) return;
+        if (_ride != RideState.None) { SetInCar(false); if (_car is not null && _car.Current != CelebCar.State.Away) _car.Leave(); _ride = RideState.None; }
+        _walker.Stop();
+        _stage = (at, yaw, moments.ToArray(), companion);
+        _leaving = false; _grounded = false; _groundIn = 0;
+        _stageIndex = -1; _stageTimer = 0.5;
+        Current = null;
+        Place(at, yaw);
+        Trace($"stage: {Def.Id} at x={at.X:0} z={at.Z:0} doing {string.Join(",", moments)}");
+    }
+
+    /// <summary>Back to the routine: they stay put until Lou is out of sight, then return to the street.</summary>
+    public void Unstage()
+    {
+        if (_stage is null) return;
+        _stage = null;
+        _leaving = true;
+        Current = null;
+    }
+
+    private void Place(Vector3 at, float yaw)
+    {
+        GlobalPosition = at;
+        Rotation = new Vector3(0, yaw, 0);
+        Velocity = Vector3.Zero;
+        ResetPhysicsInterpolation();
+        Guard?.Beside(this);
+    }
+
+    private void StageProcess(float dt, double delta)
+    {
+        var lou = Flash.Player.Player.Instance;
+        if (_leaving)
+        {
+            if (lou is null || lou.GlobalPosition.DistanceTo(GlobalPosition) > 70)
+            {
+                _leaving = false;
+                var first = Def.Routine.FirstOrDefault(s => s.Kind == "goto")?.At ?? "boutique";
+                Place(Street.Waypoint(first) + new Vector3(1.5f, 0, 0), Rotation.Y);
+                Trace($"stage: {Def.Id} back on the street");
+                NextStep();
+                return;
+            }
+        }
+        else
+        {
+            var (at, _, moments, companion) = _stage!.Value;
+            // the floor, once there is collision under them
+            _groundIn -= delta;
+            if (!_grounded && _groundIn <= 0)
+            {
+                _groundIn = 0.3;
+                var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 2.5f, at + Vector3.Down * 6, 1));
+                if (hit.Count > 0)
+                {
+                    _grounded = true;
+                    _stage = _stage.Value with { At = new Vector3(at.X, hit["position"].AsVector3().Y, at.Z) };
+                    Place(_stage.Value.At, Rotation.Y);
+                }
+            }
+            _stageTimer -= delta;
+            if (_stageTimer <= 0)
+            {
+                if (Current is not null) { Current = null; _stageTimer = 2.5; }   // a breather between moments
+                else
+                {
+                    _stageIndex = (_stageIndex + 1) % moments.Length;
+                    var def = Game.Instance.Content.Moments[moments[_stageIndex]];
+                    var with = def.NeedsCompanion ? companion : null;
+                    Current = new MomentInstance(def.Id, def.Duration, with, def.Value);
+                    _stageTimer = def.Duration;
+                    if (with == "bodyguard") Guard?.JoinMoment(this, def.Duration);
+                }
+            }
+        }
+        Velocity = Vector3.Zero;
+        React(dt);
+        UpdateFace(dt);
+        Play(Current is not null ? Game.Instance.Content.Moments[Current.MomentId].Animation : "idle");
+    }
+
+    private void UpdateFace(float dt)
+    {
         if (_face is not null)
         {
             var now = Time.GetTicksMsec() / 1000.0;
@@ -167,10 +274,6 @@ public partial class Celeb : CharacterBody3D
                 ? lou.Head.GlobalPosition : null;
             _face.Update(dt);
         }
-        Velocity = velocity;
-        MoveAndSlide();
-        if (moving) _playing = Anim.Move(_anim, new Vector2(Velocity.X, Velocity.Z).Length(), _playing, Def.WalkAnimation);
-        else Play(Current is not null ? Game.Instance.Content.Moments[Current.MomentId].Animation : "idle");
     }
 
     private void NextStep()

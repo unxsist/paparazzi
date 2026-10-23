@@ -63,7 +63,7 @@ public partial class CountyMap : CanvasLayer
 
     public override void _Process(double delta)
     {
-        var playing = Game.Instance.InPlay;
+        var playing = Game.Instance.HasControl;
         if (Input.IsActionJustPressed("map") && (playing || Visible) && County.Instance?.Layout is not null) Toggle(!Visible);
         else if (Visible && Input.IsActionJustPressed("pause")) Toggle(false);
         if (!Visible) return;
@@ -227,6 +227,16 @@ public partial class CountyMap : CanvasLayer
         var lou = Flash.Player.Player.Instance;
         var county = County.Instance;
         if (lou is null || county?.Layout is null) return;
+        if (Flash.Story.MissionDirector.Instance?.Target is { } target)
+        {
+            // the objective: a pin, and a line to it from Lou
+            var pin = Screen(county.ToCounty(target));
+            _lou.DrawDashedLine(Screen(county.ToCounty(lou.GlobalPosition)), pin, new Color(UiStyle.Tabloid, 0.8f), 3, 10);
+            _lou.DrawCircle(pin + new Vector2(0, -22), 13, UiStyle.Ink);
+            _lou.DrawColoredPolygon(new[] { pin, pin + new Vector2(-9, -18), pin + new Vector2(9, -18) }, UiStyle.Ink);
+            _lou.DrawCircle(pin + new Vector2(0, -22), 10, UiStyle.Tabloid);
+            _lou.DrawCircle(pin + new Vector2(0, -22), 4, UiStyle.Cream);
+        }
         var p = Screen(county.ToCounty(lou.GlobalPosition));
         var f = new Vector2(lou.Facing.X, lou.Facing.Z).Normalized();
         var side = new Vector2(-f.Y, f.X);

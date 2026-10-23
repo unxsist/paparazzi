@@ -44,6 +44,14 @@ public partial class Bodyguard : CharacterBody3D
         ResetPhysicsInterpolation();
     }
 
+    /// <summary>Beside the principal at once (a mission put them somewhere).</summary>
+    public void Beside(Celeb principal)
+    {
+        GlobalPosition = principal.GlobalPosition - principal.Facing * 1.3f + principal.GlobalTransform.Basis.X * 0.6f;
+        Velocity = Vector3.Zero;
+        ResetPhysicsInterpolation();
+    }
+
     public void JoinMoment(Celeb with, double seconds)
     {
         _momentWith = with;
@@ -58,6 +66,12 @@ public partial class Bodyguard : CharacterBody3D
         var player = Flash.Player.Player.Instance;
         var velocity = Velocity;
         velocity.Y = IsOnFloor() ? 0 : velocity.Y - 9.8f * dt;
+        if (Principal.Staged)
+        {
+            // out in the county with them: no falling where the ground has no collision yet, level with the principal
+            velocity.Y = 0;
+            GlobalPosition = GlobalPosition with { Y = Mathf.Lerp(GlobalPosition.Y, Principal.GlobalPosition.Y, 1 - Mathf.Exp(-10 * dt)) };
+        }
 
         Vector3 goal; Vector3 face; float arrive = 0.5f;
         if (now < _momentUntil && _momentWith is not null)

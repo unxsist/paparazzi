@@ -281,6 +281,7 @@ public partial class MainMenu : CanvasLayer
         {
             if (!resume || !Game.Instance.Load()) Game.Instance.NewGame();   // (the old save is replaced when this game saves)
             Game.Instance.InPlay = true;
+            Flash.Story.MissionDirector.Instance?.BeginPlay();   // Lou where the save left him, or at home
             Rig.Attract = false;
             Rig.Zoom = 0.42f;
             if (Rig.Target is { } t) Rig.GlobalPosition = t.GlobalPosition;

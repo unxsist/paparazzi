@@ -2,6 +2,7 @@ using Flash.Sim.Content;
 using Flash.Sim.Core;
 using Flash.Sim.Photo;
 using Flash.Sim.Save;
+using Flash.Sim.Story;
 using Godot;
 using FileAccess = Godot.FileAccess;
 
@@ -24,6 +25,17 @@ public partial class Game : Node
     public bool ClockRunning { get; set; } = true;
     /// <summary>Lou takes input (false on the title screen; the pause menu pauses the tree instead).</summary>
     public bool InPlay { get; set; } = true;
+    /// <summary>A conversation, a message or a choice is on screen (Story.MissionDirector): Lou stands and listens.</summary>
+    public bool Talking { get; set; }
+    /// <summary>The player steers Lou: in play and nobody talking.</summary>
+    public bool HasControl => InPlay && !Talking;
+
+    /// <summary>The story's missions and contacts (content/missions, content/contacts.jsonc).</summary>
+    public MissionLibrary Missions { get; private set; } = null!;
+    /// <summary>The story so far: saved with the game, a fresh one for a new game.</summary>
+    public MissionBook Story { get; private set; } = new();
+    /// <summary>Where a loaded game had Lou (world metres); null for a new game: he starts at home.</summary>
+    public Vector3? SavedLou { get; private set; }
     public Album Album { get; private set; } = new();
     public Rng Rng { get; private set; } = new(20261011);
     public int Money { get; set; } = 20;
@@ -56,6 +68,8 @@ public partial class Game : Node
 
     [Signal] public delegate void MoneyChangedEventHandler(int money);
     [Signal] public delegate void PhotoTakenEventHandler(int photoId);
+    /// <summary>A photo sold: the album entry, the outlet's id, the dollars.</summary>
+    public event Action<PhotoEntry, string, int>? PhotoSold;
 
     public override void _Ready()
     {
@@ -65,6 +79,9 @@ public partial class Game : Node
         var problems = Content.Validate();
         foreach (var p in problems) GD.PushWarning($"content: {p}");
         Strings.Load(Path.Combine(dir, "strings"));
+        Missions = MissionLibrary.Load(dir);
+        foreach (var p in Missions.Validate(Content, null, new HashSet<string>(Flash.Sim.Content.StringTable.Load(Path.Combine(dir, "strings")).Keys)))
+            GD.PushWarning($"missions: {p}");
         var version = Path.Combine(dir, "version.txt");
         if (File.Exists(version)) Version = File.ReadAllText(version).Trim();
         Settings.Load();
@@ -82,7 +99,7 @@ public partial class Game : Node
 
     public override void _Process(double delta)
     {
-        if (ClockRunning) Clock.Advance(delta);
+        if (ClockRunning && !Talking) Clock.Advance(delta);   // conversations take no time
     }
 
     private const string SaveDir = "user://save";
@@ -96,7 +113,9 @@ public partial class Game : Node
     {
         if (Settings.Harness) return;
         DirAccess.MakeDirRecursiveAbsolute(SaveDir);
-        var state = new SaveState(SaveState.CurrentVersion, Clock.Now, Money, LensId, Album.Photos.ToList(), CountySeed, Flash.Sim.World.CountyGenerator.Version);
+        var lou = Flash.Player.Player.Instance?.GlobalPosition;
+        var state = new SaveState(SaveState.CurrentVersion, Clock.Now, Money, LensId, Album.Photos.ToList(), CountySeed, Flash.Sim.World.CountyGenerator.Version,
+            Story, lou is { } l ? new double[] { l.X, l.Y, l.Z } : null);
         using (var f = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write))
         {
             if (f is null) { GD.PushWarning($"save: cannot write {SavePath}: {FileAccess.GetOpenError()}"); return; }
@@ -132,6 +151,8 @@ public partial class Game : Node
         Clock = new Clock(state.Now);
         Money = state.Money;
         if (Content.Lenses.ContainsKey(state.LensId)) LensId = state.LensId;
+        if (state.Story is not null) Story = state.Story;
+        SavedLou = state.Lou is [var x, var y, var z] ? new Vector3((float)x, (float)y, (float)z) : null;
         var kept = new List<PhotoEntry>();
         foreach (var p in state.Photos)
         {
@@ -168,6 +189,9 @@ public partial class Game : Node
         Rng = new Rng(20261011);
         Money = 20;
         LensId = "grandpa_compact";
+        Story = new MissionBook();
+        SavedLou = null;
+        Talking = false;
         EmitSignal(SignalName.MoneyChanged, Money);
     }
 
@@ -195,9 +219,18 @@ public partial class Game : Node
         return entry;
     }
 
-    public void Sell(int photoId, int dollars)
+    public void Sell(int photoId, string outlet, int dollars)
     {
         Album.MarkSold(photoId);
+        Money += dollars;
+        EmitSignal(SignalName.MoneyChanged, Money);
+        PhotoSold?.Invoke(Album.Photos.First(p => p.Id == photoId), outlet, dollars);
+    }
+
+    /// <summary>Money in or out that is not a sale (a mission's fee, the rent).</summary>
+    public void AddMoney(int dollars)
+    {
+        if (dollars == 0) return;
         Money += dollars;
         EmitSignal(SignalName.MoneyChanged, Money);
     }

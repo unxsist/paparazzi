@@ -73,13 +73,16 @@ public sealed class Settings
 
     public static readonly string[] Tabs = { "graphics", "display", "audio", "game" };
 
-    /// <summary>The graphics presets, by preset index. The render scale is dynamic in all of them.</summary>
+    /// <summary>
+    /// The graphics presets, by preset index. The render scale is dynamic in all of them. GI (SDFGI)
+    /// is off in all of them: it turns the county's shade near-black (2026-10-23); the toggle stays.
+    /// </summary>
     private static readonly Dictionary<string, float>[] Presets =
     {
         Preset(msaa: 1, lod: 0, aniso: 2, crowd: 0, shadows: 1, ssao: 0, ssr: 0, street: 0, probes: 0, gi: 0, sss: 1),
         Preset(msaa: 1, lod: 1, aniso: 3, crowd: 1, shadows: 2, ssao: 1, ssr: 0, street: 1, probes: 1, gi: 0, sss: 2),
         Preset(msaa: 2, lod: 2, aniso: 4, crowd: 2, shadows: 3, ssao: 3, ssr: 1, street: 2, probes: 1, gi: 0, sss: 3),
-        Preset(msaa: 2, lod: 3, aniso: 4, crowd: 2, shadows: 4, ssao: 4, ssr: 2, street: 3, probes: 1, gi: 1, sss: 3),
+        Preset(msaa: 2, lod: 3, aniso: 4, crowd: 2, shadows: 4, ssao: 4, ssr: 2, street: 3, probes: 1, gi: 0, sss: 3),
     };
 
     private static Dictionary<string, float> Preset(float msaa, float lod, float aniso, float crowd, float shadows, float ssao, float ssr, float street, float probes, float gi, float sss) => new()

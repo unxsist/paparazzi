@@ -90,7 +90,7 @@ public partial class Player : CharacterBody3D
     public override void _PhysicsProcess(double delta)
     {
         var dt = (float)delta;
-        var playing = Flash.App.Game.Instance.InPlay;   // not on the title screen
+        var playing = Flash.App.Game.Instance.HasControl;   // not on the title screen, not while someone talks
         if (playing && Input.IsActionJustPressed("mount") && !Aiming) SetMounted(!Mounted);
         if (playing && InputMap.HasAction("turbo") && Input.IsActionJustPressed("turbo")) SetTurbo(!Turbo);
 

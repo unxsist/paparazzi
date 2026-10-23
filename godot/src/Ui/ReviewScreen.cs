@@ -106,7 +106,7 @@ public partial class ReviewScreen : CanvasLayer
     public override void _Process(double delta)
     {
         // Only in play, and not over the pause menu (which pauses the tree).
-        if (Input.IsActionJustPressed("review") && Game.Instance.InPlay && (_root.Visible || !GetTree().Paused)) Toggle(!_root.Visible);
+        if (Input.IsActionJustPressed("review") && (Game.Instance.HasControl || _root.Visible) && (_root.Visible || !GetTree().Paused)) Toggle(!_root.Visible);
         if (_root.Visible && Input.IsActionJustPressed("pause")) { Toggle(false); ClosedByPauseFrame = Engine.GetProcessFrames(); }
     }
 
@@ -146,7 +146,7 @@ public partial class ReviewScreen : CanvasLayer
             return;
         }
         var s = entry.Score;
-        var offers = PriceModel.EstimateAll(s, g.Content, g.Clock.Now);
+        var offers = PriceModel.EstimateAll(s, g.Content, g.Clock.Now, Flash.Story.MissionDirector.Here);   // Benny's only at his counter
         _masthead.Text = offers.Count > 0 ? offers[0].Outlet.Name.Get(g.Locale).ToUpperInvariant() : "";
         _headline.Text = (s.HasSubject ? Caption.For(s, g.Content, g.Locale) : Tr("review.nobody")).ToUpperInvariant();
         _photo.Texture = g.Pictures[entry.Id];
@@ -162,7 +162,7 @@ public partial class ReviewScreen : CanvasLayer
             card.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Cream, 14, 16));
             var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14);
             var text = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            text.AddChild(new Label { Text = outlet.Name.Get(g.Locale), LabelSettings = UiStyle.Text(UiStyle.Nunito(900), 20, UiStyle.Ink) });
+            text.AddChild(new Label { Text = outlet.Name.Get(g.Locale) + (outlet.At is not null ? $"  ·  {Tr("ui.outlet.counter")}" : ""), LabelSettings = UiStyle.Text(UiStyle.Nunito(900), 20, UiStyle.Ink) });
             text.AddChild(new Label { Text = outlet.Blurb.Get(g.Locale), LabelSettings = UiStyle.Text(UiStyle.Nunito(600), 14, new Color(UiStyle.Ink, 0.7f)), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(240, 0) });
             row.AddChild(text);
             var price = new Label { Text = $"${dollars}", LabelSettings = UiStyle.Text(UiStyle.Anton, 34, dollars > 0 ? UiStyle.Ink : new Color(UiStyle.Ink, 0.3f)), VerticalAlignment = VerticalAlignment.Center };
@@ -176,7 +176,8 @@ public partial class ReviewScreen : CanvasLayer
             sell.AddThemeColorOverride("font_color", Colors.White);
             sell.AddThemeColorOverride("font_disabled_color", new Color(UiStyle.Ink, 0.5f));
             var id = entry.Id;
-            sell.Pressed += () => { g.Sell(id, dollars); Rebuild(); };
+            var outletId = outlet.Id;
+            sell.Pressed += () => { g.Sell(id, outletId, dollars); Rebuild(); };
             row.AddChild(sell);
             card.AddChild(row);
             _offers.AddChild(card);

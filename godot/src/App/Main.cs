@@ -23,6 +23,8 @@ namespace Flash.App;
 ///   --menu            show the title screen in a harness run (otherwise harness runs go straight into play);  --play  skip it in a normal run
 ///   --settings [tab]  open the settings (graphics, display, audio, game);  --pause  open the pause menu
 ///   --settings-selftest  step every setting through its values once (with --quit: a headless check)
+///   --mission id[:step]  start the story at that mission (and step, from 1);  --atplace role  Lou in front of a place (stage:role: where a star is staged)
+///   --interact N,M    press Space (talk, the next line, wait) at those frames
 /// Harness runs (--shot, --quit, --faces, --fixedres) leave the player's settings file alone (src/App/Settings.cs).
 /// </summary>
 public partial class Main : Node3D
@@ -211,6 +213,10 @@ public partial class Main : Node3D
         if (_walk is { } stick) { _player.ScriptedInput = stick; _player.ScriptedSprint = _sprint; }
         var hud = new Hud { Name = "Hud", Viewfinder = _viewfinder };
         AddChild(hud);
+        var storyUi = new StoryUi { Name = "StoryUi", Viewfinder = _viewfinder };
+        AddChild(storyUi);
+        // the story (Story.MissionDirector): on the county's places, so not on the old single street
+        if (county) AddChild(new Flash.Story.MissionDirector { Name = "Story", Street = _street, Ui = storyUi, Viewfinder = _viewfinder });
         if (county) AddChild(new CountyMap { Name = "Map" });
         _reviewScreen = new ReviewScreen { Name = "Review" };
         AddChild(_reviewScreen);
@@ -247,6 +253,13 @@ public partial class Main : Node3D
         // harness: --raise N presses aim at frame N (with Godot's --fixed-fps, to catch the swoop part-way)
         if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--raise") is var ri && ri >= 0 && ri + 1 < OS.GetCmdlineUserArgs().Length
             && _frame == int.Parse(OS.GetCmdlineUserArgs()[ri + 1])) Input.ActionPress("aim");
+        // harness: --interact N[,M...] presses Space (talk, next line, wait) at those frames
+        if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--interact") is var ii && ii >= 0 && ii + 1 < OS.GetCmdlineUserArgs().Length)
+        {
+            var frames = OS.GetCmdlineUserArgs()[ii + 1].Split(',').Select(int.Parse).ToList();
+            if (frames.Contains(_frame)) Input.ActionPress("interact");
+            else if (frames.Contains(_frame - 1)) Input.ActionRelease("interact");
+        }
         if (_frame == 2 && Array.IndexOf(OS.GetCmdlineUserArgs(), "--follow") is var fi && fi >= 0 && fi + 1 < OS.GetCmdlineUserArgs().Length)
         {
             // harness: the street camera follows a passer-by of this crowd id instead of Lou (with --closeup: a portrait of them)
