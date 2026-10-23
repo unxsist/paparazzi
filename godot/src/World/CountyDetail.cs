@@ -20,6 +20,16 @@ public partial class CountyDetail : Node3D
     private const float Kerb = 0.15f;
 
     private readonly record struct Item(string Asset, Transform3D Xf);
+    /// <summary>A ground decal: cracks, oil, gum, leaves (World.Decals), made when its chunk streams in.</summary>
+    private readonly record struct Mark(string Name, Vector3 At, Vector2 Size, float Yaw, float Opacity);
+    private readonly Dictionary<(int, int), List<Mark>> _marks = new();
+
+    private void Stain(string name, Vector3 surface, Vector2 size, float yaw, float opacity)
+    {
+        var key = CellOf(surface);
+        if (!_marks.TryGetValue(key, out var list)) _marks[key] = list = new();
+        list.Add(new Mark(name, surface - new Vector3(0, 0.15f, 0), size, yaw, opacity));
+    }
     private readonly Dictionary<(int, int), List<Item>> _items = new();
     private readonly Dictionary<(int, int), Node3D> _loaded = new();
     private double _checkIn;
@@ -33,10 +43,38 @@ public partial class CountyDetail : Node3D
         foreach (var b in layout.Buildings)
             if (b.Asset is not null && County.InDetail(b.Centre))
                 Put(b.Asset, County.ToWorld(b.Centre, (float)b.Base), b.Front);
+        var landmarks = Landmarks(layout);
+        foreach (var b in landmarks)
+        {
+            Put(b.Asset!, County.ToWorld(b.Centre, (float)b.Base), b.Front);
+            var door = County.ToWorld(b.Centre + b.Front * (b.D / 2 + 1.5));
+            _doors.Add(new Vector2(door.X, door.Z));
+        }
         BuildStreets(layout);
+        foreach (var b in layout.Buildings.Concat(landmarks))
+            if (b.Asset is not null && County.InDetail(b.Centre)) Frontage(b);
         // every model merged now, on the title screen, not the first time Lou rides past one
         foreach (var asset in _items.Values.SelectMany(l => l).Select(i => i.Asset).Distinct().ToList()) KitBatch.Parts(asset);
         GD.Print($"county detail: {_items.Values.Sum(l => l.Count)} pieces in {_items.Count} chunks, streets in {Time.GetTicksMsec() - started} ms (models merged, with LODs, in {KitBatch.LodMs:0} ms so far)");
+    }
+
+    /// <summary>
+    /// The landmarks that are kit buildings here (Rosa's, Benny's: county.jsonc "kit"), as buildings
+    /// facing the nearest road along one of their own sides.
+    /// </summary>
+    private List<Building> Landmarks(CountyLayout layout)
+    {
+        var list = new List<Building>();
+        foreach (var l in layout.Landmarks)
+        {
+            if (layout.Def.Landmarks.FirstOrDefault(d => d.Id == l.Id)?.Kit is not { } kit || !County.InDetail(l.At)) continue;
+            var (road, _) = County.NearestRoad(l.At);
+            var to = (road - l.At).Normalized();
+            var u = l.Along.Normalized();
+            var front = new[] { u.Perp, u.Perp * -1, u, u * -1 }.MaxBy(f => f.Dot(to));
+            list.Add(new Building(l.At, Math.Abs(front.Dot(u)) > 0.5 ? u.Perp : u, l.W, l.D, l.H, "", l.Colour, "", l.Base, kit, front));
+        }
+        return list;
     }
 
     /// <summary>
@@ -48,7 +86,13 @@ public partial class CountyDetail : Node3D
     private static IEnumerable<(int, int)> ChunksOf((int, int) cell) { yield return cell; }
 
     /// <summary>Small street furniture: no shadow (dozens of draws in every shadow pass for a few dark pixels).</summary>
-    private static readonly HashSet<string> Small = new() { "trash_can_metal", "fire_hydrant", "newspaper_box", "parking_meter", "bollard", "mailbox", "street_sign", "bike_rack" };
+    private static readonly HashSet<string> Small = new() { "trash_can_metal", "fire_hydrant", "newspaper_box", "parking_meter", "bollard", "mailbox", "street_sign", "bike_rack", "sandwich_board", "atm" };
+
+    /// <summary>In front of the story's shopfronts (Rosa's, Benny's): no street tree or lamp there, the door stays in view.</summary>
+    private readonly List<Vector2> _doors = new();
+
+    /// <summary>Where the sidewalk's trees, lamps, bins and hydrants stand (the shops' things keep clear of them).</summary>
+    private readonly Dictionary<(int, int), List<Vector2>> _taken = new();
 
     private void Put(string asset, Vector3 at, Vec2 front)
     {
@@ -57,6 +101,79 @@ public partial class CountyDetail : Node3D
         var key = CellOf(at);
         if (!_items.TryGetValue(key, out var list)) _items[key] = list = new();
         list.Add(new Item(asset, new Transform3D(basis, at)));
+        if (!asset.StartsWith("bldg_"))
+        {
+            var t = ((int)Mathf.Floor(at.X / 8), (int)Mathf.Floor(at.Z / 8));
+            if (!_taken.TryGetValue(t, out var spots)) _taken[t] = spots = new();
+            spots.Add(new Vector2(at.X, at.Z));
+        }
+    }
+
+    private bool Taken(Vector2 p, float clear)
+    {
+        for (var dx = -1; dx <= 1; dx++)
+            for (var dz = -1; dz <= 1; dz++)
+                if (_taken.TryGetValue(((int)Mathf.Floor(p.X / 8) + dx, (int)Mathf.Floor(p.Y / 8) + dz), out var spots))
+                    foreach (var q in spots)
+                        if (q.DistanceTo(p) < clear) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// What stands on the sidewalk in front of each kind of shop, as on the Boulevard: (model, metres
+    /// along the facade, metres out from it, quarter turns from facing the street, height). A random
+    /// half of the extras (the second column) per building, so a row of cafes is not a pattern.
+    /// </summary>
+    private static readonly Dictionary<string, ((string Model, float X, float Z, int Turn, float Y)[] Always, (string Model, float X, float Z, int Turn, float Y)[] Maybe)> Fronts = new()
+    {
+        ["bldg_cafe_8m"] = (new[] { ("cafe_set", -2.2f, 1.8f, 0, 0f), ("cafe_umbrella", -2.2f, 1.8f, 0, 0f), ("cafe_set", 1.5f, 1.9f, 1, 0f), ("cafe_umbrella", 1.5f, 1.9f, 0, 0f) },
+            new[] { ("sandwich_board", 3.4f, 2.7f, 0, 0f), ("string_lights_8m", 0f, 1.3f, 0, 3.15f), ("patio_heater", -3.6f, 0.6f, 0, 0f) }),
+        ["bldg_diner_12m"] = (new[] { ("bench_slats", -3.4f, 1.3f, 0, 0f) },
+            new[] { ("newspaper_box", 4f, 1.1f, 0, 0f), ("planter_flowers", 1f, 0.55f, 0, 0f), ("sandwich_board", -0.8f, 2.6f, 0, 0f) }),
+        ["bldg_boutique_12m"] = (new[] { ("planter_topiary", -1.7f, 0.7f, 0, 0f), ("planter_topiary", 1.7f, 0.7f, 0, 0f) },
+            new[] { ("bougainvillea_wall", -4.3f, 0.3f, 0, 0f), ("planter_bird_of_paradise", 4.3f, 0.75f, 0, 0f) }),
+        ["bldg_records_8m"] = (new[] { ("bike_rack", -1.6f, 2.4f, 0, 0f) },
+            new[] { ("scooter_parked", 1.6f, 2.5f, 1, 0f), ("sandwich_board", 3f, 1.3f, 0, 0f), ("planter_flowers", -3f, 0.55f, 0, 0f) }),
+        ["bldg_corner_12m"] = (Array.Empty<(string, float, float, int, float)>(),
+            new[] { ("newsstand_kiosk", 2.6f, 2.3f, 0, 0f), ("flower_stand", -2.4f, 2.2f, 0, 0f), ("atm", -4.6f, 0.35f, 0, 0f), ("hotdog_cart", 0.4f, 2.6f, 1, 0f) }),
+        ["bldg_hotel_16m"] = (new[] { ("potted_palm", -2.4f, 0.7f, 0, 0f), ("potted_palm", 2.4f, 0.7f, 0, 0f) },
+            new[] { ("velvet_rope_pair", 0f, 1.7f, 0, 0f), ("bollard", -5f, 2.6f, 0, 0f), ("bollard", 5f, 2.6f, 0, 0f) }),
+        ["bldg_apartments_16m"] = (new[] { ("planter_flowers", -4f, 0.55f, 0, 0f) },
+            new[] { ("planter_flowers", 4f, 0.55f, 0, 0f), ("mailbox", 6.2f, 2.4f, 0, 0f), ("bench_slats", 0f, 2.4f, 0, 0f) }),
+        ["bldg_laundromat_12m"] = (new[] { ("bench_slats", -3.4f, 1.4f, 0, 0f) },
+            new[] { ("planter_flowers", 4.7f, 0.55f, 0, 0f), ("newspaper_box", -5.2f, 2.4f, 0, 0f) }),
+        ["bldg_pawnshop_12m"] = (Array.Empty<(string, float, float, int, float)>(),
+            new[] { ("sandwich_board", 2.6f, 1.5f, 0, 0f), ("bollard", -5.4f, 2.6f, 0, 0f) }),
+        ["bldg_cinema_24m"] = (new[] { ("velvet_rope_pair", -3f, 2f, 0, 0f), ("velvet_rope_pair", 3f, 2f, 0, 0f) },
+            new[] { ("star_map_stand", 7f, 2.6f, 0, 0f), ("hotdog_cart", -8f, 2.6f, 1, 0f) }),
+    };
+
+    /// <summary>The shop's things on the sidewalk in front of it (<see cref="Fronts"/>), where there is sidewalk and room.</summary>
+    private void Frontage(Building b)
+    {
+        if (b.Asset is null || !Fronts.TryGetValue(b.Asset, out var recipe)) return;
+        var f = (b.Front == default ? new Vec2(0, -1) : b.Front).Normalized();
+        var u = b.Along.Normalized();
+        // the facade: half the depth out from the middle (a corner piece turned to the cross street: half the width)
+        var turned = Math.Abs(f.Dot(u)) > 0.5;
+        var half = turned ? b.W / 2 : b.D / 2;
+        var extent = turned ? b.D : b.W;
+        var along = new Vec2(-f.Z, f.X);
+        var seed = (long)(b.Centre.X * 13) ^ (long)(b.Centre.Z * 7);
+        var n = 0;
+        foreach (var (spot, maybe) in recipe.Always.Select(r => (r, false)).Concat(recipe.Maybe.Select(r => (r, true))))
+        {
+            n++;
+            if (maybe && Rand(seed, n, 31) < 0.5) continue;
+            if (Math.Abs(spot.X) > extent / 2 + 0.2) continue;
+            var p = b.Centre + f * (half + spot.Z) + along * spot.X;
+            var w = County.ToWorld(p, (float)b.Base + Kerb + spot.Y);
+            var flat = new Vector2(w.X, w.Z);
+            // on the sidewalk (clear of every road by half a metre), not on a tree, a lamp or a bin
+            if (OnOtherAsphalt(flat, "", -0.5f) || Taken(flat, 1.1f)) continue;
+            var face = spot.Turn switch { 1 => along, 2 => f * -1, 3 => along * -1, _ => f };
+            Put(spot.Model, w, face);
+        }
     }
 
     // ---------------------------------------------------------------- streaming
@@ -141,6 +258,12 @@ public partial class CountyDetail : Node3D
                     KitBatch.Add(holder, group.Key, part, xfs, shadows: !Small.Contains(group.Key), County.Layer, FarFrom).SetMeta(Flash.Look.Cutaway.Meta, true);
             }
         }
+        if (_marks.TryGetValue(key, out var marks))
+        {
+            var decals = new Node3D { Name = "Decals" };
+            node.AddChild(decals);
+            foreach (var m in marks) Decals.Ground(decals, m.Name, m.At, m.Size, m.Yaw, m.Opacity, County.Layer, fadeFrom: 90);
+        }
         _loaded[key] = node;
         foreach (var chunk in ChunksOf(key)) County.SetDetailShown(chunk, true);
     }
@@ -220,6 +343,7 @@ public partial class CountyDetail : Node3D
         _materials["asphalt"] = Surfaces.Plain("asphalt", C("#5f5853"));
         _materials["sidewalk"] = Surfaces.Plain("concrete", C("#d8ccb4"));
         _materials["kerb"] = Surfaces.Plain("concrete", C("#bdb3a2"));
+        _materials["kerb_red"] = Surfaces.Plain("paint", C("#c4473d"));
         _materials["paint"] = Surfaces.Plain("paint", C("#f2efe6"));
         _materials["median"] = Surfaces.Plain("soil", C("#6f5a45"));
         var collide = new List<Vector3>();
@@ -239,6 +363,7 @@ public partial class CountyDetail : Node3D
                 Quad("asphalt", rl[i], rr[i], rr[i + 1], rl[i + 1], Vector3.Up);
             Sidewalk(road, pts, rl, kl, ol, collide);
             Sidewalk(road, pts, rr, kr, or, collide);
+            RoadWear(road, pts, ys, half);
             if (road.Kind == RoadKind.Boulevard) Median(road, run, pts, ys, collide);
             else if (road.Kind is RoadKind.Street or RoadKind.Avenue) CentreLine(road, pts, ys);
             Furniture(layout, road, run, pts, ys, half, walk);
@@ -334,10 +459,61 @@ public partial class CountyDetail : Node3D
                 if (!drawn) Cap(K(t0), O(t0));
                 drawn = true;
                 last = (K(t1), O(t1));
-                Quad("sidewalk", K(t0), O(t0), O(t1), K(t1), Vector3.Up, collide);
-                Quad("kerb", R(t0), R(t1), K(t1), K(t0), Vector3.Up, collide);
+                // red-painted kerbs at the corners (no stopping there), as on the Boulevard: the
+                // kerb face and a strip of its top (the sidewalk's own quad starts after the strip,
+                // so the paint never lies on top of another surface)
+                if (OnOtherAsphalt(new Vector2(mid.X, mid.Z), road.Id, -7f))
+                {
+                    Vector3 S(float t) => K(t) + (O(t) - K(t)).Normalized() * 0.28f;
+                    Quad("kerb_red", K(t0), S(t0), S(t1), K(t1), Vector3.Up, collide);
+                    Quad("sidewalk", S(t0), O(t0), O(t1), S(t1), Vector3.Up, collide);
+                    Quad("kerb_red", R(t0), R(t1), K(t1), K(t0), Vector3.Up, collide);
+                }
+                else
+                {
+                    Quad("sidewalk", K(t0), O(t0), O(t1), K(t1), Vector3.Up, collide);
+                    Quad("kerb", R(t0), R(t1), K(t1), K(t0), Vector3.Up, collide);
+                }
                 Quad("kerb", O(t0), O(t1), O(t1) + down, O(t0) + down, Vector3.Up);
+                // the sidewalk's wear: a crack now and then, gum
+                var h = (long)(mid.X * 3.1f) * 7919 + (long)(mid.Z * 2.7f);
+                var r = Rand(h, n + i * 97, 41);
+                if (r < 0.05) Stain(Rand(h, n, 42) < 0.5 ? "decal_crack_1" : "decal_crack_2", mid, new Vector2(1.4f, 1.2f), (float)(r * 120), 0.8f);
+                else if (r < 0.13) Stain("decal_gum", mid + (O(t0) - K(t0)) * (float)(Rand(h, n, 43) - 0.5), new Vector2(0.7f, 0.7f), (float)(r * 77), 0.9f);
             }
+        }
+    }
+
+    /// <summary>
+    /// The asphalt's wear, as on the Boulevard: oil where cars stand and drive, cracks, a stain
+    /// under each storm drain at the kerb; not in the junctions.
+    /// </summary>
+    private void RoadWear(Road road, List<Vector2> pts, List<float> ys, float half)
+    {
+        var id = road.Id.Aggregate(17L, (h, ch) => h * 31 + ch);
+        double run = 0;
+        for (var i = 0; i < pts.Count - 1; i++)
+        {
+            var len = pts[i].DistanceTo(pts[i + 1]);
+            if (len < 1e-3) continue;
+            var dir = (pts[i + 1] - pts[i]) / len;
+            var normal = new Vector2(-dir.Y, dir.X);
+            var yaw = Mathf.Atan2(-dir.X, -dir.Y);
+            for (var step = 2f; step < len; step += 4)
+            {
+                var cell = (long)((run + step) / 4);
+                var p2 = pts[i] + dir * step;
+                if (OnOtherAsphalt(p2, road.Id, -1)) continue;
+                var y = Mathf.Lerp(ys[i], ys[i + 1], step / len) + 0.02f;
+                Vector3 At(float across) { var q = p2 + normal * across; return new Vector3(q.X, y, q.Y); }
+                var r = Rand(id, cell, 51);
+                var side = Rand(id, cell, 52) < 0.5 ? -1 : 1;
+                var size = 1f + (float)Rand(id, cell, 53) * 1.4f;
+                if (r < 0.11) Stain(r < 0.04 ? "decal_oil_1" : r < 0.08 ? "decal_oil_2" : "decal_oil_3", At(side * half * (0.35f + (float)Rand(id, cell, 54) * 0.4f)), new Vector2(size, size * 0.8f), (float)(r * 300), 0.75f);
+                else if (r < 0.17) Stain(r < 0.14 ? "decal_crack_3" : "decal_crack_1", At(side * (float)Rand(id, cell, 55) * (half - 1)), new Vector2(size * 1.6f, size * 1.3f), (float)(r * 200), 0.8f);
+                if (cell % 7 == 3) Stain("decal_drain_stain", At(side * (half - 0.45f)), new Vector2(1.3f, 0.9f), yaw, 0.85f);
+            }
+            run += len;
         }
     }
 
@@ -544,8 +720,13 @@ public partial class CountyDetail : Node3D
                     var walkSpot = half + walk * 0.25f;
                     bool Every(int n, int shift) => n > 0 && (cell + (side > 0 ? shift : 0)) % n == 0;
                     if (County.NearOtherRoad(C2(walkSpot), road, 6)) continue;
+                    var spot = W(walkSpot, 0);
+                    if (_doors.Any(d => d.DistanceTo(new Vector2(spot.X, spot.Z)) < 7)) continue;
                     if (trees.Length > 0 && Every(treeEvery, treeEvery / 2))
+                    {
                         Put(trees[(int)(Rand(idHash, cell, 2 + side) * trees.Length) % trees.Length], W(walkSpot, Kerb), facing);
+                        if (Rand(idHash, cell, 9 + side) < 0.65) Stain("decal_leaves", W(walkSpot, Kerb), new Vector2(2f, 2f), (float)(Rand(idHash, cell, 10) * Mathf.Tau), 0.9f);
+                    }
                     else if (Every(lampEvery, lampEvery / 2))
                         Put("lamp_ornate", W(half + 0.6f, Kerb), facing);
                     else if (Every(23, 11) && Rand(idHash, cell, 5 + side) < 0.6)

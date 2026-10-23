@@ -69,6 +69,7 @@ public sealed class Settings
         new("voice_volume", "audio", "volume", Kind.Slider, None, 0, 1, 0.05f),
 
         new("language", "game", "general", Kind.Choice, new[] { ("settings.v.system", 0f), ("English", 1f), ("Nederlands", 2f) }),
+        new("camera_view", "game", "controls", Kind.Choice, new[] { ("settings.v.camera_high", 0f), ("settings.v.camera_low", 1f) }),
         new("look_sensitivity", "game", "controls", Kind.Slider, None, 0.25f, 3f, 0.05f),
         new("invert_look", "game", "controls", Kind.Toggle, None),
     };
@@ -97,7 +98,7 @@ public sealed class Settings
     private static readonly Dictionary<string, float> Base = new()
     {
         ["window_mode"] = 0, ["vsync"] = 1, ["max_fps"] = 0, ["ui_scale"] = 1, ["brightness"] = 1, ["show_fps"] = 0,
-        ["master_volume"] = 0.9f, ["effects_volume"] = 1, ["music_volume"] = 0.7f, ["voice_volume"] = 1, ["language"] = 0, ["look_sensitivity"] = 1, ["invert_look"] = 0,
+        ["master_volume"] = 0.9f, ["effects_volume"] = 1, ["music_volume"] = 0.7f, ["voice_volume"] = 1, ["language"] = 0, ["camera_view"] = 0, ["look_sensitivity"] = 1, ["invert_look"] = 0,
     };
 
     private const string Path = "user://settings.cfg";
@@ -144,6 +145,8 @@ public sealed class Settings
     public float MusicVolume => this["music_volume"];
     public float VoiceVolume => this["voice_volume"];
     public int Language => (int)this["language"];
+    /// <summary>0: the high street camera; 1: lower, nearer the title's (more facades, less roof).</summary>
+    public int CameraView => (int)this["camera_view"];
     public float LookSensitivity => this["look_sensitivity"];
     public bool InvertLook => this["invert_look"] > 0.5f;
 

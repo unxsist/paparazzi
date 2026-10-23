@@ -97,6 +97,10 @@ public partial class Perf : Node
         if (_second < 1) return;
         var lou = Flash.Player.Player.Instance;
         GD.Print($"perf: {_frames / _second:0} fps, worst frame {_worstFrame:0} ms (script {_worstProcess:0.0}, physics {_worstPhysics:0.0}), draws {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}, objects {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalObjectsInFrame)}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, lou {(lou is null ? "-" : $"{lou.GlobalPosition.X:0},{lou.GlobalPosition.Z:0} {lou.GroundSpeed:0} m/s")}");
+        var crowd = GetTree().Root.FindChild("CountyCrowd", true, false) as Flash.World.CountyCrowd;
+        var cars = Flash.World.CountyTraffic.Instance;
+        if (crowd is not null || cars is not null)
+            GD.Print($"perf life: people {crowd?.Count().Active ?? 0} ({crowd?.Count().InView ?? 0} in view), cars {cars?.Count ?? 0} ({cars?.Seen ?? 0} in view)");
         var gcs = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
         var pause = GC.GetTotalPauseDuration().TotalMilliseconds;
         GD.Print($"perf gc: gen0 {gcs.Item1 - _gcWas.Item1}, gen1 {gcs.Item2 - _gcWas.Item2}, gen2 {gcs.Item3 - _gcWas.Item3}, paused {pause - _pauseWas:0.0} ms, allocated {(GC.GetTotalAllocatedBytes() - _allocWas) / 1048576.0:0.0} MB, heap {GC.GetTotalMemory(false) / 1048576:0} MB");

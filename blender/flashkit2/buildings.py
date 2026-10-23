@@ -1195,6 +1195,158 @@ def bldg_diner_12m(b):
         G.wet_strip(b, 1.5, 3.5, 0.8, 0.6, 0.006, wet=0.85, mat="concrete_grey")
 
 
+# --------------------------------------------------------------------------- #
+# bldg_laundromat_12m: Rosa's Wash & Fold, Lou's home (the flat upstairs)
+# --------------------------------------------------------------------------- #
+
+def bldg_laundromat_12m(b):
+    """Two floors of sky-blue stucco: Rosa's Wash & Fold, a white-framed laundromat front with two rows of
+    washers and a folding counter behind the glass, a striped sky awning, the name on a navy board in teal
+    neon, OPEN 24 HRS in the window, a WASH hanging sign; the family's flat upstairs with flower boxes,
+    curtains and washing strung between the windows."""
+    r = rng("laundromat")
+    W, GH, FH = 12.0, 4.4, 3.2
+    H = GH + FH
+    wall, trim, deep = "stucco_sky", "stucco_trimsky", "stucco_deepsky"
+    sh = shop("front", -5.3, 5.3, 3.6, 3.4, floor="glaze_white")
+    ups = upper("front", (-3.8, 0.0, 3.8), GH + 0.65, GH + 2.5, 1.3, r, depth=0.26)
+    ops = [sh] + ups + [F.Opening("back", 2.5, 3.5, 0.0, 2.25, depth=0.18, back="metal_dark", kind="door")]
+    ops += row("back", (-3.0, 0.0), 1.4, 2.6, 1.0, r=r) + row("back", (-3.0, 0.0, 3.0), GH + 0.9, GH + 2.4, 1.0, r=r)
+    F.mass(b, W, D, H, wall, "roof_light", ops, z_cuts=(GH, 0.6), seed="laundromat")
+    corner_pilasters(b, W, H, deep, w=0.42, base_mat="glaze_white")
+    with F.face_frame(b, "front", W, D):
+        G.storefront(b, sh, [(-5.3, 2.4, "window"), (2.4, 2.8, "pier"), (2.8, 4.4, "door"), (4.4, 5.3, "window")],
+                     frame="lacquer_white", bulkhead="glaze_sky", pier="glaze_white", leaf="lacquer_white",
+                     handle="chrome_bright", kick="chrome_bright", transom_h=0.5, sill="glaze_white",
+                     interior=laundry_interior(), seed="rw_sf", lettering="wash · dry · fold", letter_mat="lacquer_navy")
+        F.sign_board(b, -0.6, 4.05, 7.4, 0.62, "ROSA'S WASH & FOLD", board="lacquer_navy", letters="neon_teal",
+                     depth=0.12, letter_depth=0.03)
+        F.awning(b, -5.2, 2.3, 3.65, 1.3, 0.6, ("fabric_sky", "fabric_white"), "rw_aw", valance=0.28, scallop=0.25,
+                 stripe_w=0.34)
+        awning_drip(b, -5.2, 2.3, 1.3)
+        F.text(b, "OPEN 24 HRS", 0.2, 0.03, "neon_pink", at=(-3.4, -0.4, 2.55), font=F.FONT_SANS)
+        G.hanging_sign(b, 5.75, 3.25, "WASH", board="lacquer_white", letters="lacquer_navy", shape="oval", w=0.8,
+                       h=0.5, font=F.FONT_SANS)
+        G.sconce(b, 2.6, 2.75, mat="chrome_bright", style="globe")
+        G.door_mat(b, 3.6, 1.3, SW, text="ROSA")
+        G.poster(b, -5.7, 1.9, 0.42, 0.6, ("plastic_cream", "plastic_teal", "plastic_navy", "plastic_pink"), "SOAP",
+                 frame="lacquer_white")
+        for i, op in enumerate(ups):
+            st = dict(head="flat", mullions="cross", life=0.4 + 0.25 * i, wall=wall, curtains=True,
+                      curtain_mat=("fabric_curtainblue", "fabric_pink", "fabric_curtain")[i])
+            if i != 1:
+                st.update(flowers=True, bloom=("foliage_flowerred", "foliage_bougpink")[i // 2])
+            G.window(b, op, f"rw_w{i}", trim, frame="lacquer_white", style=st)
+        # the washing strung between the upstairs windows (frame space: out from the wall)
+        G.laundry_line(b, (-3.1, 0.3, GH + 2.75), (-0.7, 0.3, GH + 2.7), "rw_l1")
+        G.laundry_line(b, (0.7, 0.3, GH + 2.75), (3.1, 0.3, GH + 2.7), "rw_l2")
+        b.sweep([(-o, u) for o, u in F.PROFILES["band"]], [(-W / 2 + 0.42, 0.0, GH - 0.03), (W / 2 - 0.42, 0.0, GH - 0.03)],
+                trim)
+        G.wet_strip(b, 2.9, 4.3, 0.6, 0.4, SW + 0.007, wet=0.7)
+        G.bougainvillea(b, W / 2 - 1.6, W / 2 + 0.05, H + 0.6, GH + 0.4, "rw_boug", density=0.7, spill=0.1)
+    F.cornice(b, W, D, H - 0.3, trim, kind="cornice")
+    F.parapet(b, W, D, H, 0.8, wall)
+    z = H
+    R.membrane_wear(b, W, D, z, "rw_r", n=6)
+    R.water_tank(b, -3.4, -2.6, z, r=1.0, h=1.8, leg_h=1.8, seed="rw_wt")
+    R.exhaust_fan(b, 2.6, -3.0, z, r=0.42)
+    R.exhaust_fan(b, 3.8, -3.0, z, r=0.42)
+    R.duct(b, [(3.2, -2.4, z + 0.5), (3.2, 1.6, z + 0.5)], w=0.5, h=0.4, stands_z=z)
+    R.ac_unit(b, -2.0, 2.6, z, rot=0.0, w=1.4, d=1.0, h=0.9, seed="rw_ac")
+    R.vent_pipe(b, 4.6, 3.6, z, h=0.7, cap="goose")
+    R.vent_pipe(b, -4.8, 4.2, z, h=0.5)
+    R.roof_hatch(b, 0.8, 3.8, z)
+    R.planter(b, -5.2, -3.6, 4.0, 5.2, z, h=0.45, seed="rw_pl", greens="shrub", flowers="foliage_flowerred")
+    R.deck_chair(b, -1.0, 4.4, z, rot=2.8, lounger=False, frame="lacquer_white")
+    R.clutter(b, 1.8, 0.4, z, "rw_cl", n=4, area=1.0)
+    R.roof_extras(b, W, D, H, "rw_rx", keep_out=[(-3.4, -2.6, 2.6, 2.6), (3.2, -1.0, 2.0, 4.4), (-2.0, 2.6, 1.8, 1.4)],
+                  n=0.6)
+    G.party_wall(b, "left", W, D, H, wall, "rw_pwl", ghost="ROSA'S\nWASH · DRY · FOLD")
+    G.party_wall(b, "right", W, D, H, wall, "rw_pwr")
+    back_wall_life(b, W, H, wall, "rw_b", door_a=3.0, pipes=(-5.6, 5.6), condensers=((-1.5, 3.0),))
+    G.back_details(b, W, H, wall, "rw_bd", ac_units=((0.0, GH + 0.95),), vents=3)
+
+
+# --------------------------------------------------------------------------- #
+# bldg_pawnshop_12m: Benny's Pawn & Photo (Lou's fence for pictures and gear)
+# --------------------------------------------------------------------------- #
+
+def bldg_pawnshop_12m(b):
+    """Two floors of mustard stucco: Benny's Pawn & Photo, a black front behind a steel security grille,
+    shelves of cameras, radios and guitars inside, the three gold balls on a bracket, BENNY'S in gold neon
+    over the door, WE BUY GOLD and CAMERAS in the window, a big camera sign with a flash on the upper wall."""
+    r = rng("pawnshop")
+    W, GH, FH = 12.0, 4.3, 3.1
+    H = GH + FH
+    wall, trim, deep = "stucco_mustard", "stucco_trimmustard", "stucco_deepmustard"
+    sh = shop("front", -5.3, 5.3, 3.5, 3.2, floor="wood_floor")
+    ups = upper("front", (-3.6, 3.6), GH + 0.7, GH + 2.4, 1.3, r, depth=0.26)
+    ops = [sh] + ups + [F.Opening("back", -1.0, 0.0, 0.0, 2.25, depth=0.18, back="metal_dark", kind="door")]
+    ops += row("back", (-3.0, 3.0), GH + 0.9, GH + 2.2, 1.0, r=r)
+    F.mass(b, W, D, H, wall, "roof_grey", ops, z_cuts=(GH, 0.6), seed="pawnshop")
+    corner_pilasters(b, W, H, deep, w=0.4, base_mat="glaze_black")
+    with F.face_frame(b, "front", W, D):
+        G.storefront(b, sh, [(-5.3, -0.8, "window"), (-0.8, -0.4, "pier"), (-0.4, 1.2, "door"), (1.2, 1.6, "pier"),
+                             (1.6, 5.3, "window")],
+                     frame="lacquer_black", bulkhead="glaze_black", pier="glaze_black", leaf="lacquer_black",
+                     handle="brass_polished", kick="brass_polished", transom_h=0.5, sill="glaze_black",
+                     interior=G.interior_shelves(("plastic_black", "chrome_bright", "plastic_red", "wood_cherry",
+                                                  "plastic_black", "gold_bright"), floor=("glaze_black", "glaze_cream")),
+                     seed="bp_sf")
+        # the security grille: steel bars over the two windows
+        for a0, a1 in ((-5.25, -0.85), (1.65, 5.25)):
+            n = int((a1 - a0) / 0.16)
+            for k in range(n + 1):
+                b.box((0.025, 0.03, 2.75), (a0 + (a1 - a0) * k / n, 0.06, SW + 0.55 + 1.375), "metal_black", bevel=0)
+            for zz in (SW + 0.6, SW + 1.9, SW + 3.25):
+                b.box((a1 - a0, 0.035, 0.05), ((a0 + a1) / 2, 0.075, zz), "metal_black", bevel=0)
+        F.sign_board(b, 0.4, 3.95, 4.2, 0.62, "BENNY'S", board="lacquer_black", letters="neon_gold", depth=0.12,
+                     letter_depth=0.035)
+        F.sign_board(b, 0.4, 3.45, 3.4, 0.3, "PAWN & PHOTO", board="lacquer_red", letters="lacquer_cream", depth=0.08)
+        F.text(b, "WE BUY GOLD", 0.2, 0.03, "neon_gold", at=(-3.0, -0.4, 2.6), font=F.FONT_SANS)
+        F.text(b, "CAMERAS", 0.2, 0.03, "neon_red", at=(3.4, -0.4, 2.6), font=F.FONT_SANS)
+        # the pawnbroker's three gold balls on a scrolled bracket
+        b.tube([(-5.75, 0.0, 3.55), (-5.75, 0.9, 3.55)], 0.035, "metal_black", sides=6)
+        for k, (dx, dz) in enumerate(((-0.22, 0.0), (0.22, 0.0), (0.0, -0.34))):
+            b.cyl(0.008, 0.3, (-5.75 + dx * 0.4, 0.8, 3.2 + dz * 0.3), "metal_black", n=4, bevel=0)
+            b.ellipsoid(0.17, (-5.75 + dx, 0.8, 3.12 + dz), "gold_bright", n=12, rings=8)
+        # the camera sign on the upper wall: body, lens, flash (lit at night)
+        cx, cz = 0.0, GH + 1.55
+        b.box((2.0, 0.24, 1.2), (cx, 0.14, cz), "lacquer_black", bevel=0.08, seg=2)
+        b.box((0.6, 0.24, 0.3), (cx - 0.55, 0.14, cz + 0.72), "lacquer_black", bevel=0.05, seg=1)
+        b.box((0.42, 0.06, 0.22), (cx + 0.6, 0.29, cz + 0.4), "neon_white", bevel=0.02, seg=1)
+        b.cyl(0.42, 0.26, (cx, 0.26, cz - 0.05), "chrome_bright", n=24, axis="Y", bevel=0.03, seg=2)
+        b.cyl(0.3, 0.06, (cx, 0.52, cz - 0.05), "glass_car", n=24, axis="Y", bevel=0)
+        b.ring(0.42, 0.48, 0.25, 0.53, (cx, 0.0, cz - 0.05), "neon_gold", n=24, rot=(-math.pi / 2, 0, 0))
+        for i, op in enumerate(ups):
+            G.window(b, op, f"bp_w{i}", trim, frame="lacquer_black",
+                     style=dict(head="flat", mullions="cross", life=0.3 + 0.4 * i, wall=wall, blinds=i == 0))
+        G.sconce(b, -0.8, 2.75, mat="brass_polished", style="lantern")
+        G.door_mat(b, 0.4, 1.3, SW, text="BENNY")
+        G.plaque(b, 1.4, 1.5, "SINCE\n1979", w=0.28, h=0.2)
+        b.sweep([(-o, u) for o, u in F.PROFILES["band"]], [(-W / 2 + 0.4, 0.0, GH - 0.03), (W / 2 - 0.4, 0.0, GH - 0.03)],
+                trim)
+        G.wet_strip(b, -0.3, 1.1, 0.6, 0.4, SW + 0.007, wet=0.6)
+    F.cornice(b, W, D, H - 0.3, trim, kind="cornice")
+    F.parapet(b, W, D, H, 0.8, wall)
+    z = H
+    R.membrane_wear(b, W, D, z, "bp_r", n=5)
+    R.ac_unit(b, -3.2, -2.8, z, rot=0.0, w=1.6, d=1.1, h=1.0, seed="bp_ac1", fans=2)
+    R.condenser(b, 3.0, -4.2, z, seed="bp_c1")
+    R.antenna(b, 4.4, 3.6, z, h=2.8)
+    R.satellite_dish(b, -4.8, 4.0, z, r=0.5, yaw=math.pi * 0.8, tilt=0.6, mount="pole")
+    R.vent_pipe(b, 1.2, 1.4, z, h=0.6, cap="cone")
+    R.skylight(b, 0.6, -1.0, z, w=1.2, l=1.6, kind="dome")
+    R.roof_hatch(b, -1.6, 3.6, z)
+    R.clutter(b, 2.4, 2.0, z, "bp_cl", n=5, area=1.2)
+    R.roof_extras(b, W, D, H, "bp_rx", keep_out=[(-3.2, -2.8, 2.2, 1.8), (3.0, -4.2, 1.2, 1.2), (0.6, -1.0, 1.4, 1.8)],
+                  n=0.6)
+    G.party_wall(b, "left", W, D, H, wall, "bp_pwl", ghost="BENNY'S\nLOANS · CAMERAS · GOLD")
+    G.party_wall(b, "right", W, D, H, wall, "bp_pwr")
+    back_wall_life(b, W, H, wall, "bp_b", door_a=-0.5, pipes=(-5.6, 5.6), condensers=((1.8, 3.0),))
+    G.back_details(b, W, H, wall, "bp_bd", ac_units=((2.2, GH + 0.95),), vents=2)
+
+
 GENERATORS = {
     "bldg_boutique_12m": bldg_boutique_12m,
     "bldg_cafe_8m": bldg_cafe_8m,
@@ -1204,4 +1356,6 @@ GENERATORS = {
     "bldg_records_8m": bldg_records_8m,
     "bldg_corner_12m": bldg_corner_12m,
     "bldg_diner_12m": bldg_diner_12m,
+    "bldg_laundromat_12m": bldg_laundromat_12m,
+    "bldg_pawnshop_12m": bldg_pawnshop_12m,
 }

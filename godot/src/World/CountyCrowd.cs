@@ -10,14 +10,18 @@ namespace Flash.World;
 /// other neighbourhoods, the odd jogger up the hills, nobody on the freeways. They walk the road
 /// network's sidewalks (Sim.World.RoadGraph), cross at the corners, step round Lou, and come and go
 /// out of sight. A fixed pool of characters is reused, so nothing is created while riding.
-/// Cars stop for them (they are walkers); Lou bumps into them.
+/// Cars stop for them (they are walkers); Lou bumps into them. The pool stays close to the view
+/// (it is about 45 by 25 m): spread over a few hundred metres, thirty people left the screen
+/// empty. Now and then a walker stops at a shop window for a few seconds.
 /// </summary>
 public partial class CountyCrowd : Node3D
 {
     public County County { get; set; } = null!;
 
-    private const int Pool = 30;
-    private const float SpawnMin = 55, SpawnMax = 140, Gone = 175;
+    /// <summary>How many people, by the crowd setting.</summary>
+    private static int Pool => Settings.Current.CrowdLevel switch { 0 => 22, 1 => 40, _ => 64 };
+    /// <summary>Where they appear (out of the view's sight) and where they go again, from Lou.</summary>
+    private const float SpawnMin = 24, SpawnMax = 46, Gone = 56;
 
     private sealed class Person
     {
@@ -38,6 +42,8 @@ public partial class CountyCrowd : Node3D
         public float T, CrossLength;
         public Vector3 Pos, Dir = Vector3.Forward;
         public bool Shadows = true;
+        /// <summary>Stopped at a shop window: seconds left; and seconds of walking until the next stop.</summary>
+        public float Pause, WalkFor;
     }
 
     private readonly List<Person> _people = new();
@@ -47,6 +53,7 @@ public partial class CountyCrowd : Node3D
     private RoadGraph? _graph;
     private double _spawnIn;
     private bool _filled;
+    private Vector3? _lastHere;
 
     public override void _Ready()
     {
@@ -55,7 +62,8 @@ public partial class CountyCrowd : Node3D
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         var defs = Game.Instance.Content.Crowd.Values.Where(c => c.Behaviour is "wander" or "jog" && c.Weight > 0 && c.Models.Count > 0).ToList();
         var total = defs.Sum(d => d.Weight);
-        for (var i = 0; i < Pool; i++)
+        var pool = Pool;
+        for (var i = 0; i < pool; i++)
         {
             // the pool's mix follows the crowd's weights (tourists, locals, fans, joggers)
             var r = _rng.RandfRange(0, (float)total);
@@ -96,13 +104,14 @@ public partial class CountyCrowd : Node3D
         foreach (var e in _graph.Edges)
         {
             if (e.Road.Kind == RoadKind.Freeway || e.Road.Id == "sunset_street") continue;   // the street has its own crowd
-            for (var s = 10.0; s < e.Length - 10; s += 30)
+            for (var s = 5.0; s < e.Length - 5; s += 10)
             {
                 var p = e.At(s).P;
-                var weight = County.InDetail(p) ? 30f / 20 : hoods.Any(h => h.Contains(p)) ? 30f / 70 : 30f / 600;
+                // people per 10 m of street (both sidewalks): busy in the districts, fewer elsewhere
+                var weight = County.InDetail(p) ? 4.5f : hoods.Any(h => h.Contains(p)) ? 0.8f : 0.03f;
                 var at = County.ToWorld(p);
                 var id = _slots.Count;
-                _slots.Add((e, s, new Vector2(at.X, at.Z), weight * 2));
+                _slots.Add((e, s, new Vector2(at.X, at.Z), weight));
                 var key = ((int)Mathf.Floor(at.X / 64), (int)Mathf.Floor(at.Z / 64));
                 if (!_slotGrid.TryGetValue(key, out var list)) _slotGrid[key] = list = new();
                 list.Add(id);
@@ -131,6 +140,9 @@ public partial class CountyCrowd : Node3D
         var cam = GetViewport().GetCamera3D();
         var here = County.Focus ?? lou.GlobalPosition;
         _spawnIn -= delta;
+        // a jump (the game starting at home, a save, a cutscene's end, the map): fill round the new place, in view too
+        if (_lastHere is { } last && Flat(here - last) > 60) { _filled = false; _spawnIn = 0; }
+        _lastHere = here;
         if (_spawnIn <= 0)
         {
             _spawnIn = 0.2;
@@ -171,17 +183,17 @@ public partial class CountyCrowd : Node3D
     {
         var idle = _people.Where(p => !p.Active).ToList();
         if (idle.Count == 0) return;
-        var min = _filled ? SpawnMin : 12;
+        var min = _filled ? SpawnMin : 4;
         var candidates = new List<int>();
         for (var cx = (int)Mathf.Floor((here.X - SpawnMax) / 64); cx <= (int)Mathf.Floor((here.X + SpawnMax) / 64); cx++)
             for (var cz = (int)Mathf.Floor((here.Z - SpawnMax) / 64); cz <= (int)Mathf.Floor((here.Z + SpawnMax) / 64); cz++)
                 if (_slotGrid.TryGetValue((cx, cz), out var list)) candidates.AddRange(list);
         var lou = new Vector2(here.X, here.Z);
         var inRing = candidates.Where(id => (_slots[id].At - lou).Length() < SpawnMax).ToList();
-        var want = Math.Min(Pool, (int)Math.Round(inRing.Sum(id => _slots[id].Weight) * 0.5));
+        var want = Math.Min(_people.Count, (int)Math.Round(inRing.Sum(id => _slots[id].Weight)));
         var active = _people.Count(p => p.Active);
         var ring = inRing.Where(id => (_slots[id].At - lou).Length() >= min).ToList();
-        for (var k = 0; k < (_filled ? 2 : 30) && active < want && idle.Count > 0 && ring.Count > 0; k++)
+        for (var k = 0; k < (_filled ? 2 : 120) && active < want && idle.Count > 0 && ring.Count > 0; k++)
         {
             var total = ring.Sum(id => _slots[id].Weight);
             var r = _rng.RandfRange(0, total);
@@ -190,10 +202,12 @@ public partial class CountyCrowd : Node3D
             var (edge, s, _, _) = _slots[pick];
             var side = _rng.Randf() < 0.5f ? 1 : -1;
             var pos = Walkway(edge, s, side);
-            if (cam is not null && cam.IsPositionInFrustum(pos + Vector3.Up) && Flat(pos - here) < 90) continue;
+            // never in sight once playing; the first fill (behind the title's flash or a fade) may
+            if (_filled && cam is not null && cam.IsPositionInFrustum(pos + Vector3.Up) && Flat(pos - here) < 90) continue;
             var p = idle[^1];
             idle.RemoveAt(idle.Count - 1);
             p.Edge = edge; p.S = s; p.Side = side; p.Forward = _rng.Randf() < 0.5f; p.Crossing = false; p.Dodge = 0;
+            p.Pause = 0; p.WalkFor = _rng.RandfRange(4, 30);
             p.Pos = pos;
             p.Active = true;
             p.Node.Visible = true;
@@ -204,6 +218,16 @@ public partial class CountyCrowd : Node3D
             active++;
         }
         _filled = true;
+    }
+
+    /// <summary>Harness (--perf): how many walk the county, and how many of them the camera sees.</summary>
+    public (int Active, int InView) Count()
+    {
+        var cam = GetViewport().GetCamera3D();
+        int active = 0, seen = 0;
+        foreach (var p in _people)
+            if (p.Active) { active++; if (cam is not null && cam.IsPositionInFrustum(p.Pos + Vector3.Up) && cam.GlobalPosition.DistanceTo(p.Pos) < 120) seen++; }
+        return (active, seen);
     }
 
     private static void Deactivate(Person p)
@@ -224,6 +248,26 @@ public partial class CountyCrowd : Node3D
         var aside = toLou.Dot(p.Dir.Cross(Vector3.Up));
         if (ahead > -0.3f && ahead < 2.2f && Mathf.Abs(aside) < 1.1f) { p.Dodge = Mathf.MoveToward(p.Dodge, aside > 0 ? -1.2f : 1.2f, 2.5f * dt); speed *= 0.6f; }
         else p.Dodge = Mathf.MoveToward(p.Dodge, 0, 0.8f * dt);
+        // a stop at a shop window (not the joggers, not while crossing, not with Lou in the way)
+        if (!p.Crossing && p.Speed < 2 && p.Dodge == 0)
+        {
+            if (p.Pause > 0)
+            {
+                p.Pause -= dt;
+                var s = Math.Clamp(p.S, 0, p.Edge.Length);
+                var shops = Walkway(p.Edge, s, p.Side) - Walkway(p.Edge, s, -p.Side);
+                var look = Mathf.Atan2(-shops.X, -shops.Z);
+                p.Node.Rotation = new Vector3(0, Mathf.LerpAngle(p.Node.Rotation.Y, look, 1 - Mathf.Exp(-4 * dt)), 0);
+                if (Flat(p.Pos - lou) < 60) p.Playing = Anim.Move(p.Anim, 0, p.Playing);
+                if (p.Face is not null && Flat(p.Pos - lou) < 22) p.Face.Update(dt);
+                return;
+            }
+            if ((p.WalkFor -= dt) <= 0)
+            {
+                p.WalkFor = _rng.RandfRange(10, 35);
+                if (_rng.Randf() < 0.45f) { p.Pause = _rng.RandfRange(3, 10); return; }
+            }
+        }
         Vector3 target;
         if (p.Crossing)
         {

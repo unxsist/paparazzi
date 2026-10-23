@@ -103,6 +103,10 @@ settings.effects_volume,Effects volume,Effectvolume
 settings.effects_volume.desc,"The shutter, the flash and the street.","De sluiter, de flitser en de straat."
 settings.language,Language,Taal
 settings.language.desc,The language of menus and text. System follows your computer.,De taal van menu's en tekst. Systeem volgt je computer.
+settings.camera_view,Camera,Camera
+settings.camera_view.desc,"High looks down on the street; low comes down toward it, like the title screen: more shopfronts and faces, less roof.","Hoog kijkt neer op de straat; laag komt er dichterbij, zoals het titelscherm: meer winkelpuien en gezichten, minder daken."
+settings.v.camera_high,High,Hoog
+settings.v.camera_low,Low,Laag
 settings.look_sensitivity,Look sensitivity,Kijkgevoeligheid
 settings.look_sensitivity.desc,How fast the viewfinder turns with the mouse or the stick.,Hoe snel de zoeker draait met de muis of de stick.
 settings.invert_look,Invert look,Kijken omkeren

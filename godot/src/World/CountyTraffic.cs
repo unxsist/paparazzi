@@ -7,7 +7,7 @@ namespace Flash.World;
 /// Cars all over the county, around Lou: they drive the road network (Sim.World.RoadGraph) in
 /// their lanes on the right, follow the car ahead, slow for bends, take turns through junctions one
 /// at a time, stop for people in the road and for the street's red light, and pick a way at every
-/// junction. They come and go out of sight (spawned beyond the view, gone past 320 m), so nothing
+/// junction. They come and go out of sight (spawned beyond the view, gone past 115 m), so nothing
 /// pops in front of you. Drawn as one MultiMesh per model (KitBatch): forty cars are a few dozen
 /// draws. The ones near Lou are solid.
 /// </summary>
@@ -17,8 +17,9 @@ public partial class CountyTraffic : Node3D
     public County County { get; set; } = null!;
     public Signals? Signals { get; set; }
 
-    public const int MaxCars = 48;
-    private const float SpawnMin = 110, SpawnMax = 250, Gone = 320;
+    public const int MaxCars = 64;
+    /// <summary>Where cars appear (out of sight) and go again, from Lou: close enough that a street in view has its traffic.</summary>
+    private const float SpawnMin = 45, SpawnMax = 95, Gone = 115;
     private const int Bodies = 14;
 
     private static readonly (string Model, Vector3 Size, float Weight)[] Models =
@@ -64,6 +65,7 @@ public partial class CountyTraffic : Node3D
     private RoadGraph? _graph;
     private double _spawnIn;
     private bool _filled;
+    private Vector3? _lastHere;
 
     public override void _Ready()
     {
@@ -154,11 +156,13 @@ public partial class CountyTraffic : Node3D
         var cam = GetViewport().GetCamera3D();
         var here = County.Focus ?? lou.GlobalPosition;
         _spawnIn -= delta;
+        // a jump (the game starting at home, a save, a cutscene's end, the map): fill round the new place
+        if (_lastHere is { } last && Flat(here - last) > 60) { _filled = false; _spawnIn = 0; }
+        _lastHere = here;
         if (_spawnIn <= 0)
         {
             _spawnIn = 0.15;
             using var _ = global::Flash.App.Perf.Time("traffic spawn");
-            Spawn(here, cam);
             for (var i = _cars.Count - 1; i >= 0; i--)
             {
                 var c = _cars[i];
@@ -167,6 +171,7 @@ public partial class CountyTraffic : Node3D
                 var unseen = cam is null || !cam.IsPositionInFrustum(c.Xf.Origin);
                 if (unseen && (d > Gone || c.Stuck > 20 && d > 60)) Remove(c);
             }
+            Spawn(here, cam);
         }
         using (global::Flash.App.Perf.Time("traffic drive")) Drive(dt, here);
         using (global::Flash.App.Perf.Time("traffic draw")) Draw();
@@ -212,7 +217,7 @@ public partial class CountyTraffic : Node3D
     {
         if (_cars.Count >= MaxCars) return;
         // the first fill may use the near ring too, out of view; after that only beyond it
-        var min = _filled ? SpawnMin : 35;
+        var min = _filled ? SpawnMin : 12;
         var candidates = new List<int>();
         var c0 = ((int)Mathf.Floor((here.X - SpawnMax) / 128), (int)Mathf.Floor((here.Z - SpawnMax) / 128));
         var c1 = ((int)Mathf.Floor((here.X + SpawnMax) / 128), (int)Mathf.Floor((here.Z + SpawnMax) / 128));
@@ -221,7 +226,7 @@ public partial class CountyTraffic : Node3D
                 if (_slotGrid.TryGetValue((cx, cz), out var list)) candidates.AddRange(list);
         // how many this stretch of county carries: its lanes' share, capped
         var inRing = candidates.Where(id => { var d = (_slots[id].At - new Vector2(here.X, here.Z)).Length(); return d < SpawnMax; }).ToList();
-        var want = Math.Min(MaxCars, (int)Math.Round(inRing.Sum(id => _slots[id].Weight) * 0.55));
+        var want = Math.Min(MaxCars, (int)Math.Round(inRing.Sum(id => _slots[id].Weight) * 1.6));
         var tries = _filled ? 3 : 40;
         for (var k = 0; k < tries && _cars.Count < want; k++)
         {
@@ -235,7 +240,8 @@ public partial class CountyTraffic : Node3D
             var forward = _rng.Randf() < 0.5f;
             var lane = (int)(_rng.Randi() % (uint)edge.Lanes);
             var pos = County.ToWorld(edge.Lane(s, lane, forward).P, (float)edge.At(s).H);
-            if (cam is not null && cam.IsPositionInFrustum(pos + Vector3.Up)) continue;
+            // never in sight once driving; the first fill (behind the title's flash or a fade) may
+            if (_filled && cam is not null && cam.IsPositionInFrustum(pos + Vector3.Up)) continue;
             if (_cars.Any(c => c.Edge == edge && c.Forward == forward && c.Lane == lane && Math.Abs((c.Forward ? c.S : edge.Length - c.S) - (forward ? s : edge.Length - s)) < 14)) continue;
             var model = PickModel(edge.Road.Kind);
             var car = new Car
@@ -529,6 +535,9 @@ public partial class CountyTraffic : Node3D
         var up = right.Cross(f).Normalized();
         c.Xf = new Transform3D(new Basis(right, up, -f), pos);
     }
+
+    /// <summary>Harness (--perf): the cars round Lou, and how many of them the camera sees.</summary>
+    public int Seen => _shown.Count;
 
     private List<Car>[] _byModel = Array.Empty<List<Car>>();
     private readonly List<Plane> _frustum = new();

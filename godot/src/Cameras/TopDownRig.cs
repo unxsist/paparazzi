@@ -157,15 +157,21 @@ public partial class TopDownRig : Node3D
         Flash.Look.Cutaway.Update(Camera, px, radius * size.Y, depth);
     }
 
+    /// <summary>The low view (the camera setting): pitch, boom and widest lens, nearer the title's framing.</summary>
+    [Export] public float LowPitch = 47f;
+    [Export] public float LowDistance = 31f;
+    [Export] public float LowMaxFov = 36f;
+
     private void Apply()
     {
         Rotation = new Vector3(0, Yaw, 0);
+        var low = !Attract && Flash.App.Settings.Current.CameraView == 1 && Pitch == 62f && Distance == 34f;   // (not under a harness --rig)
         // tighter zoom tilts down a little (more faces, less roof); speed tilts up (more street ahead)
-        var pitch = Attract ? AttractPitch : Pitch + Mathf.Lerp(2f, -6f, Zoom) + 6f * _speed01;
+        var pitch = Attract ? AttractPitch : (low ? LowPitch : Pitch) + Mathf.Lerp(2f, -6f, Zoom) + 6f * _speed01;
         _tilt.Rotation = new Vector3(-Mathf.DegToRad(pitch), 0, 0);
-        Camera.Position = new Vector3(0, 0, Attract ? AttractDistance : Distance);
+        Camera.Position = new Vector3(0, 0, Attract ? AttractDistance : low ? LowDistance : Distance);
         Camera.Rotation = new Vector3(0, 0, _roll);
-        Camera.Fov = Attract ? AttractFov : Mathf.Lerp(MaxFov, MinFov, Zoom) + SpeedFov * _speed01 * _speed01;
+        Camera.Fov = Attract ? AttractFov : Mathf.Lerp(low ? LowMaxFov : MaxFov, MinFov, Zoom) + SpeedFov * _speed01 * _speed01;
     }
 
     /// <summary>The camera's forward on the ground plane: what "move_forward" means.</summary>

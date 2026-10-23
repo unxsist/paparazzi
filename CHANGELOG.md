@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-10-23 (7)
+
+The city in play did not look as good as the title screen yet. Side by side, the title is golden hour on the hand-built
+boulevard, dense with people, shopfronts and props; play began at noon at Rosa's, a bare box under the freeway by an
+empty lot, and the county's streets had nobody on screen (measured: 22 people and 48 cars round Lou, 0 people and at
+most one car in view: the pools were spread over a few hundred metres for a view 45 by 25 m).
+- Life in view: the people walk within 46 m of Lou (they appear out of sight, 24 m out) and stop at
+  shop windows now and then; up to 64 on High; the cars within 95 m, up to 64. After a jump (the game
+  starting at home, a save, a cutscene's end, the map) both fill round the new place at once, in
+  view too, instead of trickling in from the edges. At Rosa's: 3 to 5 people and a few cars in view
+  from the first second (0 before).
+- The shopfronts' sidewalks: what the Boulevard has in front of each kind of shop, on every district
+  building: cafe tables under umbrellas with string lights and a heater, boutiques' topiaries and
+  bougainvillea, the record shop's bike rack and scooter, a kiosk, a flower stand, a hot-dog cart or
+  an ATM at corners, hotels' potted palms and ropes, benches, planters, mailboxes; never on the road
+  or on a tree. Red-painted kerbs at the corners, oil, cracks and drain stains on the asphalt, gum
+  and cracks on the sidewalks, fallen leaves under the trees.
+- Daylight art-directed like golden hour: a warm sun and fill, the noon sun no higher than 52 degrees
+  (long shadows all day), mauve shadows, more colour. Golden hour and night are as they were.
+- Rosa's Wash & Fold and Benny's Pawn & Photo are real buildings now (new kit models: the laundromat
+  with its washers, striped awning, the family's washing strung upstairs; the pawn shop behind its
+  grille with the three gold balls and a camera sign), moved off the freeway onto the avenue a
+  hundred metres west, facing their street; no street tree in front of their doors.
+- Settings, Game: a camera choice. High (as before) or Low: nearer the title's framing (47 degrees,
+  a longer lens), more shopfronts and faces, less roof.
+
 ## 2026-10-23 (6)
 
 A frame report from an M4 Pro: 19 to 42 ms a frame at half resolution, 53 million triangles and 2,250 draws a frame in

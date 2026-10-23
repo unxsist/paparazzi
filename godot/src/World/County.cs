@@ -845,7 +845,9 @@ public partial class County : Node3D
                     _built!.AddChild(wheel);
                     continue;
                 }
-                Add(l.At, l.Along, l.W, l.D, l.H, l.Base, l.Colour);
+                // a kit building close up in a detailed district (CountyDetail): the block stands in further off
+                var kit = Layout.Def.Landmarks.FirstOrDefault(d => d.Id == l.Id)?.Kit;
+                Add(l.At, l.Along, l.W, l.D, l.H, l.Base, l.Colour, kit is not null && InDetail(l.At));
             }
         foreach (var (at, top, ground, size) in _pillars) Add(at, new Vec2(1, 0), size, size, top - ground + 0.2, ground - 0.1, "#b8b0a4", facade: 0.5f);
         var box = new BoxMesh { Size = Vector3.One };

@@ -169,6 +169,8 @@ public sealed class LandmarkDef
     public string Colour { get; init; } = "#e8b04a";
     /// <summary>False when the hand-built street already has it (nothing is drawn for it).</summary>
     public bool Built { get; init; } = true;
+    /// <summary>In a detailed district: the kit building it is close up (its own shopfront, facing its street), not a block.</summary>
+    public string? Kit { get; init; }
     /// <summary>Mission place roles it plays ("the_grand", "home"...); its id when empty.</summary>
     public List<string> Roles { get; init; } = new();
 }

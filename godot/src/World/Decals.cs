@@ -28,14 +28,16 @@ public static class Decals
     }
 
     /// <summary>Ground decal (projected down) at <paramref name="at"/>, size in metres along X and Z.</summary>
-    public static Decal? Ground(Node3D parent, string name, Vector3 at, Vector2 size, float yaw, float opacity = 1f)
+    public static Decal? Ground(Node3D parent, string name, Vector3 at, Vector2 size, float yaw, float opacity = 1f, uint cullMask = 1, float fadeFrom = 0)
     {
         if (Load(name) is not { } tex) return null;
         var d = new Decal
         {
             TextureAlbedo = tex.Albedo, TextureNormal = tex.Normal, Size = new Vector3(size.X, 0.6f, size.Y),
             Position = at + new Vector3(0, 0.15f, 0), Rotation = new Vector3(0, yaw, 0), AlbedoMix = opacity,
-            CullMask = 1, UpperFade = 0.3f, LowerFade = 0.3f, NormalFade = 0.5f,
+            CullMask = cullMask, UpperFade = 0.3f, LowerFade = 0.3f, NormalFade = 0.5f,
+            // gone past fadeFrom (a few pixels each by then; the renderer skips them)
+            DistanceFadeEnabled = fadeFrom > 0, DistanceFadeBegin = fadeFrom, DistanceFadeLength = 25,
         };
         parent.AddChild(d);
         return d;

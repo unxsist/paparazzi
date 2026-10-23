@@ -103,6 +103,7 @@ public partial class Main : Node3D
                 case "--zoom" when i + 1 < args.Length: _zoom = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--lens" when i + 1 < args.Length: _lens = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--nohud": Flash.Ui.Hud.Hidden = true; break;   // harness: the world alone (look captures)
+                case "--lowcam": Settings.Current.Set("camera_view", 1); break;   // harness: the low street camera
                 case "--nolods": KitBatch.Plain = true; break;   // harness: the kit's merged meshes without LODs or shadow meshes (A/B)
                 case "--farfrom" when i + 1 < args.Length: CountyDetail.FarFrom = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;   // harness: where the detail's far versions take over (0: never)
                 case "--batch" when i + 1 < args.Length: CountyDetail.Batch = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;   // harness: the detail's batch size (m)

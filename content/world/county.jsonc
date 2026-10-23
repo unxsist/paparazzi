@@ -835,8 +835,10 @@
     "en": "Rosa's Wash & Fold",
     "nl": "Rosa's Wasserette"
    },
-   "at": [5800, 2800],
-   "size": [16, 14, 8],
+   "at": [5705, 2831],
+   "size": [12, 12, 8],
+   "rotation": -18,
+   "kit": "bldg_laundromat_12m",
    "colour": "#a8c8ee",
    "roles": [
     "home"
@@ -848,8 +850,10 @@
     "en": "Benny's Pawn & Photo",
     "nl": "Benny's Pandjeshuis"
    },
-   "at": [5835, 2785],
+   "at": [5722, 2826],
    "size": [12, 12, 6],
+   "rotation": -18,
+   "kit": "bldg_pawnshop_12m",
    "colour": "#f6d68e",
    "roles": [
     "benny"
