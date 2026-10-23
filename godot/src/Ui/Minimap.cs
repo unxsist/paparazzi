@@ -29,6 +29,10 @@ public partial class Minimap : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         CustomMinimumSize = new Vector2(Radius * 2, Radius * 2 + 54);
+        // a soft shadow under the disc
+        var shadow = new Control { Size = new Vector2(Radius * 2, Radius * 2), MouseFilter = MouseFilterEnum.Ignore };
+        shadow.Draw += () => { for (var i = 0; i < 8; i++) shadow.DrawCircle(new Vector2(Radius + 3, Radius + 8), Radius + 10 - i * 1.5f, new Color(0, 0, 0, 0.045f)); };
+        AddChild(shadow);
         // the circle: a parent that draws the disc and clips the map to it
         _mask = new Control { Position = Vector2.Zero, Size = new Vector2(Radius * 2, Radius * 2), ClipChildren = ClipChildrenMode.Only, MouseFilter = MouseFilterEnum.Ignore };
         _mask.Draw += () => _mask.DrawCircle(new Vector2(Radius, Radius), Radius, MapMeshes.Sea);
@@ -117,8 +121,9 @@ public partial class Minimap : Control
         if (Flash.Story.MissionDirector.Instance?.Route is { Count: > 1 } route)
         {
             var pts = route.Select(p => ToMap(p, here)).ToArray();
+            _map.DrawPolyline(pts, new Color("#ff4f6d", 0.25f), 14, true);
             _map.DrawPolyline(pts, UiStyle.Ink, 8, true);
-            _map.DrawPolyline(pts, new Color("#ff4f6d"), 5, true);
+            _map.DrawPolyline(pts, new Color("#ff5a76"), 5, true);
         }
         // the landmarks, small
         foreach (var l in layout.Landmarks)
@@ -143,8 +148,15 @@ public partial class Minimap : Control
         var lou = Flash.Player.Player.Instance;
         if (county?.Layout is null || lou is null) return;
         var c = new Vector2(Radius, Radius);
-        _rim.DrawArc(c, Radius - 1, 0, Mathf.Tau, 96, UiStyle.Ink, 5, true);
-        _rim.DrawArc(c, Radius - 3, 0, Mathf.Tau, 96, new Color(UiStyle.Cream, 0.9f), 2, true);
+        // the glass: a light sweep over the top, the rim, ticks every eighth of the compass
+        _rim.DrawArc(c, Radius - 14, Mathf.Pi * 1.1f, Mathf.Pi * 1.9f, 48, new Color(1, 1, 1, 0.10f), 16, true);
+        _rim.DrawArc(c, Radius - 1, 0, Mathf.Tau, 96, UiStyle.Ink, 6, true);
+        _rim.DrawArc(c, Radius - 4, 0, Mathf.Tau, 96, new Color(UiStyle.Gold, 0.9f), 2, true);
+        for (var i = 0; i < 8; i++)
+        {
+            var d = new Vector2(0, -1).Rotated(_turn + i * Mathf.Pi / 4);
+            _rim.DrawLine(c + d * (Radius - 5), c + d * (Radius - (i % 2 == 0 ? 13 : 9)), new Color(UiStyle.Cream, 0.85f), 2, true);
+        }
         var here = V(county.ToCounty(lou.GlobalPosition));
         // north
         var north = c + new Vector2(0, -1).Rotated(_turn) * (Radius - 2);

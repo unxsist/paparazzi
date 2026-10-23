@@ -45,6 +45,8 @@ public partial class CountyTraffic : Node3D
         public float T, TurnLength;
         public int Node = -1;
         public Transform3D Xf;
+        /// <summary>Seconds waiting at a junction's entry, and stopped at all.</summary>
+        public float Waited, Stuck;
         /// <summary>Metres travelled along the current lane (or, turning, past its end).</summary>
         public double Progress => Turning ? Edge.Length + T * TurnLength : Forward ? S : Edge.Length - S;
         public double Remaining => Forward ? Edge.Length - S : S;
@@ -140,7 +142,7 @@ public partial class CountyTraffic : Node3D
         if (_graph is null || Flash.Player.Player.Instance is not { } lou) return;
         var dt = (float)Math.Min(delta, 0.1);
         var cam = GetViewport().GetCamera3D();
-        var here = lou.GlobalPosition;
+        var here = County.Focus ?? lou.GlobalPosition;
         _spawnIn -= delta;
         if (_spawnIn <= 0)
         {
@@ -150,7 +152,9 @@ public partial class CountyTraffic : Node3D
             {
                 var c = _cars[i];
                 var d = Flat(c.Xf.Origin - here);
-                if (d > Gone && (cam is null || !cam.IsPositionInFrustum(c.Xf.Origin))) Remove(c);
+                // gone when far, or stuck for long somewhere nobody is looking
+                var unseen = cam is null || !cam.IsPositionInFrustum(c.Xf.Origin);
+                if (unseen && (d > Gone || c.Stuck > 20 && d > 60)) Remove(c);
             }
         }
         Drive(dt, here);
@@ -281,7 +285,9 @@ public partial class CountyTraffic : Node3D
                 if (junction)
                 {
                     target = Mathf.Min(target, Mathf.Max(7f, stopAt * 0.5f + 7f));
-                    if (_junction.TryGetValue(node, out var holder) && holder != c && stopAt < 25)
+                    // wait while another car is crossing, or while the way out is full (never block the box); after a long wait, go
+                    var blocked = _junction.TryGetValue(node, out var holder) && holder != c || !ExitClear(c, lanes);
+                    if (blocked && c.Waited < 7 && stopAt < 25)
                         target = Mathf.Min(target, Mathf.Max(0, stopAt * 0.7f));
                 }
                 if (c.Next == c.Edge && c.NextForward != c.Forward) target = Mathf.Min(target, Mathf.Max(3, stopAt * 0.5f));   // a dead end: turn round
@@ -308,8 +314,20 @@ public partial class CountyTraffic : Node3D
             }
             var accel = target > c.Speed ? 2.6f : 8.5f;
             c.Speed = Mathf.MoveToward(c.Speed, target, accel * dt);
+            c.Stuck = c.Speed < 0.3f ? c.Stuck + dt : 0;
+            c.Waited = c.Speed < 0.3f && !c.Turning && c.Remaining < Radius(c.Edge) + 8 ? c.Waited + dt : 0;
             Advance(c, c.Speed * dt);
         }
+    }
+
+    /// <summary>The start of the lane a car turns into has room for it (so it does not stop in the junction).</summary>
+    private bool ExitClear(Car c, Dictionary<(int, bool, int), List<Car>> lanes)
+    {
+        if (c.Next is null || !lanes.TryGetValue((c.Next.Id, c.NextForward, c.NextLane), out var list)) return true;
+        var room = c.Length + 4 + Radius(c.Next);
+        foreach (var o in list)
+            if (o != c && (o.Edge == c.Next && o.Forward == c.NextForward ? o.Progress : 0) - o.Length / 2 < room && o.Speed < 2) return false;
+        return true;
     }
 
     /// <summary>Metres from the node a lane ends at to where cars start turning (the crossing road's half width).</summary>
@@ -397,7 +415,7 @@ public partial class CountyTraffic : Node3D
         {
             if (_graph!.Nodes[node].Edges.Count >= 3)
             {
-                if (_junction.TryGetValue(node, out var holder) && holder != c) { c.S = c.Forward ? c.Edge.Length - turnAt : turnAt; c.Speed = 0; Place(c); return; }
+                if (_junction.TryGetValue(node, out var holder) && holder != c && c.Waited < 7) { c.S = c.Forward ? c.Edge.Length - turnAt : turnAt; c.Speed = 0; Place(c); return; }
                 _junction[node] = c;
                 c.Node = node;
             }

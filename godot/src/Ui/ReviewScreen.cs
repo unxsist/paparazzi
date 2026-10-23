@@ -177,7 +177,7 @@ public partial class ReviewScreen : CanvasLayer
             sell.AddThemeColorOverride("font_disabled_color", new Color(UiStyle.Ink, 0.5f));
             var id = entry.Id;
             var outletId = outlet.Id;
-            sell.Pressed += () => { g.Sell(id, outletId, dollars); Rebuild(); };
+            sell.Pressed += () => { g.Sell(id, outletId, dollars); Flash.Audio.Sounds.Play("stamp", -4); Rebuild(); };
             row.AddChild(sell);
             card.AddChild(row);
             _offers.AddChild(card);

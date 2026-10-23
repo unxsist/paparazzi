@@ -105,6 +105,30 @@ public partial class MissionDirector : Node3D
             Put(lou, home.At + facing * 3.2f + Vector3.Up * 0.3f, home.Yaw + Mathf.Pi);
         }
         _messageIn = 1.5;
+        // a new game opens on the city, then Mum
+        if (G.SavedLou is null) PlayCut("new_game", () => _openingTalk = true);
+    }
+
+    private bool _openingTalk;
+    private string? _greeted;
+
+    /// <summary>The cutscene for a trigger (once a game); <paramref name="then"/> after it (or now, when there is none).</summary>
+    private void PlayCut(string trigger, Action? then = null)
+    {
+        var def = Cinema.Instance?.Defs.FirstOrDefault(d => d.Trigger == trigger && !Book.Flags.Contains(d.Flag));
+        if (def is null || Settings.Harness && !OS.GetCmdlineUserArgs().Contains("--cutscenes")) { then?.Invoke(); return; }
+        Cinema.Instance!.Play(def, then);
+    }
+
+    /// <summary>A mission's cutscene when its step is on, its window open and Lou near its place.</summary>
+    private void MissionCuts(StepDef? step, Flash.Player.Player lou)
+    {
+        if (step is null || Book.Active is null || Cinema.Instance is not { Rolling: false } cinema || Ui.Busy) return;
+        var trigger = $"mission:{Book.Active}:{Book.Step + 1}";
+        var def = cinema.Defs.FirstOrDefault(d => d.Trigger == trigger && !Book.Flags.Contains(d.Flag));
+        if (def is null || !step.InWindow(G.Clock.Now)) return;
+        if (def.Near is not null && (Spot(def.Near) is not { } spot || Flat(spot.At - lou.GlobalPosition).Length() > 70)) return;
+        PlayCut(trigger);
     }
 
     private static void Put(Flash.Player.Player lou, Vector3 at, float yaw)
@@ -181,7 +205,7 @@ public partial class MissionDirector : Node3D
         return landmark?.Name.Get(G.Locale) ?? Tr($"place.{role}");
     }
 
-    private string Who(string id) => Tr(id == "lou" ? "contact.lou" : $"contact.{id}");
+    public string Who(string id) => Tr(id == "lou" ? "contact.lou" : $"contact.{id}");
 
     // ---------------------------------------------------------------- the loop
 
@@ -205,8 +229,13 @@ public partial class MissionDirector : Node3D
         if (key != _lastStepKey) { _lastStepKey = key; _messageIn = Math.Max(_messageIn, 1.2); }
         Jobs(step);
         Stage(step);
+        MissionCuts(step, lou);
+        if (Cinema.Instance?.Rolling == true) { Ui.SetPrompt(null); _marker.Show(null); return; }
+        // after the opening, Mum's conversation starts by itself
+        if (_openingTalk && step is { Kind: "talk", Who: { } who } && _contacts.TryGetValue(who, out var mum)) { _openingTalk = false; Talk(step, mum); return; }
         Run(step, lou, delta);
         Follow(lou);
+        if (Flash.Audio.Music.Instance is { } music) music.Tense = Tense(step, lou);
     }
 
     /// <summary>The marker, the objective's distance and the prompt, every frame.</summary>
@@ -221,7 +250,8 @@ public partial class MissionDirector : Node3D
         _marker.Show(Ui.Busy ? null : Target, overHead, aiming);
         Ui.SetTarget(Target);
         Ui.SetObjective(mission is null ? null : Tr(mission.TitleKey), step is null || Ui.Busy ? null : Objective(step),
-            Target is { } t ? Flat(t - lou.GlobalPosition).Length() : null);
+            Target is { } t ? Flat(t - lou.GlobalPosition).Length() : null, step?.Tip is { } tip ? Tr(tip) : null,
+            mission is null ? null : $"{Tr($"story.act.{mission.Act}")}  ·  {Lib.Missions.Where(m => m.Act == mission.Act).ToList().FindIndex(m => m.Id == mission.Id) + 1}/{Lib.Missions.Count(m => m.Act == mission.Act)}");
         Ui.SetJobs(Ui.Busy ? Array.Empty<(string, string, bool)>() : _open.Select(j => (JobLine(j), Tr("ui.job.until").Replace("{0}", j.End.Clock), j.Kind == "sighting")).ToList());
     }
 
@@ -277,18 +307,28 @@ public partial class MissionDirector : Node3D
             case "message":
                 _messageIn -= 0.2;
                 if (_messageIn <= 0 && G.HasControl && !Viewfinder.Active)
-                    Ui.Say(step.Lines.Select(l => (Who(l[0]), Tr(l[1]), (Action<bool>?)null)), phone: true, () => Handle(new Read()));
+                    Ui.Say(step.Lines.Select(l => new StoryUi.SayLine(Who(l[0]), Tr(l[1]), l[1], l[0])), phone: true, () => Handle(new Read()));
                 break;
             case "choose":
                 _messageIn -= 0.2;
                 if (_messageIn <= 0 && G.HasControl && !Viewfinder.Active)
                 {
                     var ask = step.Lines.FirstOrDefault();
-                    Ui.Choose(ask is null ? "" : Who(ask[0]), ask is null ? Tr("ui.choose.title") : Tr(ask[1]), step.Choices.Select(c => Tr(c.Key)).ToList(),
-                        i => Handle(new Chose(i)));
+                    Ui.Choose(ask is null ? "" : Who(ask[0]), ask is null ? Tr("ui.choose.title") : Tr(ask[1]),
+                        step.Choices.Select(c => new StoryUi.Option(Tr(c.Key),
+                            c.Sleaze > 0 ? $"+{c.Sleaze} {Tr("ui.stat.sleaze").ToUpperInvariant()}" : c.Respected > 0 ? $"+{c.Respected} {Tr("ui.stat.respect").ToUpperInvariant()}" : null,
+                            c.Sleaze > 0 ? new Color("#ff4f6d") : UiStyle.Teal)).ToList(),
+                        i => Handle(new Chose(i)), ask?[0]);
                 }
                 break;
             case "talk" when step.Who is not null && _contacts.TryGetValue(step.Who, out var contact):
+                // they call him over as he comes up the street
+                var greet = $"{Book.Active}:{Book.Step}";
+                if (_greeted != greet && Flat(contact.GlobalPosition - lou.GlobalPosition).Length() < 11)
+                {
+                    _greeted = greet;
+                    Flash.Audio.Barks.Say($"{step.Who}.hello", contact, Contact.Height + 0.1f, 5);
+                }
                 if (Flat(contact.GlobalPosition - lou.GlobalPosition).Length() < TalkRange)
                 {
                     prompt = Tr("ui.prompt.talk").Replace("{0}", Who(step.Who));
@@ -312,16 +352,57 @@ public partial class MissionDirector : Node3D
         Ui.SetPrompt(prompt);
     }
 
+    /// <summary>
+    /// A conversation, filmed: Lou steps up to them, the bars come in, the camera opens on the two
+    /// of them and then cuts over the listener's shoulder to each speaker as they speak.
+    /// </summary>
     private void Talk(StepDef step, Contact contact)
     {
         contact.InTalk = true;
+        var lou = Flash.Player.Player.Instance!;
+        // face to face, a step apart
+        var outward = new Vector3(-Mathf.Sin(contact.Yaw), 0, -Mathf.Cos(contact.Yaw));
+        var stand = contact.GlobalPosition + outward * 1.7f + Vector3.Up * 0.05f;
+        if (Flat(lou.GlobalPosition - contact.GlobalPosition).Length() < TalkRange + 1)
+        {
+            if (lou.Mounted) lou.SetMounted(false);
+            lou.GlobalPosition = stand with { Y = lou.GlobalPosition.Y };
+            lou.Velocity = Vector3.Zero;
+            var to = contact.GlobalPosition - lou.GlobalPosition;
+            lou.Rotation = new Vector3(0, Mathf.Atan2(-to.X, -to.Z), 0);
+            lou.ResetPhysicsInterpolation();
+        }
         var lines = step.Lines.Select(l =>
         {
             var speaker = l[0];
-            Action<bool>? speaking = _contacts.TryGetValue(speaker, out var who) ? on => who.Speaking = on : null;
-            return (Who(speaker), Tr(l[1]), speaking);
+            Action<bool>? speaking = _contacts.TryGetValue(speaker, out var who) ? on => who.Speaking = on : speaker == "lou" ? on => lou.Speaking = on : null;
+            return new StoryUi.SayLine(Who(speaker), Tr(l[1]), l[1], speaker, speaking);
+        }).ToList();
+        var cinema = Cinema.Instance;
+        cinema?.Begin();
+        // home is the warm piano
+        if (step.Who == "rosa" && Flash.Audio.Music.Instance is { } music) music.Override = "warm";
+        var louHead = lou.GlobalPosition + Vector3.Up * 1.42f;
+        var theirHead = contact.GlobalPosition + Vector3.Up * (Contact.Height - 0.12f);
+        cinema?.FrameTwoShot(louHead, theirHead);
+        var first = true;
+        string? last = null;
+        Ui.Say(lines, phone: false, () =>
+        {
+            contact.InTalk = false;
+            cinema?.End();
+            if (step.Who == "rosa" && Flash.Audio.Music.Instance is { } music) music.Override = null;
+            Handle(new Talked(step.Who!));
+        }, cinematic: cinema is not null, onLine: line =>
+        {
+            if (cinema is null) return;
+            // the opening two-shot holds for the first line; after that over the shoulder, one side for Lou, the other for them
+            if (first) { first = false; last = line.Who; return; }
+            if (line.Who == last) return;
+            last = line.Who;
+            var louSpeaks = line.Who == "lou";
+            cinema.FrameTalk(louSpeaks ? louHead : theirHead, louSpeaks ? theirHead : louHead, left: louSpeaks);
         });
-        Ui.Say(lines, phone: false, () => { contact.InTalk = false; Handle(new Talked(step.Who!)); });
     }
 
     /// <summary>The objective as words: the step's own, or one made from its kind, with the window.</summary>
@@ -350,6 +431,16 @@ public partial class MissionDirector : Node3D
     {
         if (G.Album.Photos.FirstOrDefault(p => p.Id == id) is not { } entry) return;
         Handle(new Shot(entry.Score));
+        // Lou's verdict on it
+        if (Flash.Player.Player.Instance is { } shooter && entry.Score.HasSubject)
+        {
+            var best = Flash.Sim.Economy.PriceModel.EstimateAll(entry.Score, G.Content, G.Clock.Now, Here).FirstOrDefault().Dollars;
+            if (best >= 90) Flash.Audio.Barks.Say("lou.great", shooter, 1.7f, 8);
+            else if (entry.Score.Quality < 0.3) Flash.Audio.Barks.Say("lou.blurry", shooter, 1.7f, 10);
+            // and the star's, now and then
+            if (Celeb.All.FirstOrDefault(c => c.Def.Id == entry.Score.SubjectId) is { } star && star.GlobalPosition.DistanceTo(shooter.GlobalPosition) < 16)
+                Flash.Audio.Barks.Say($"{star.Def.Id}.flashed", star, star.Height + 0.15f, 18);
+        }
         // a sighting caught: the star, there, while it lasts
         if (Flash.Player.Player.Instance is not { } lou || !entry.Score.HasSubject) return;
         foreach (var job in _open.Where(j => j.Kind == "sighting" && j.Celeb == entry.Score.SubjectId).ToList())
@@ -364,6 +455,7 @@ public partial class MissionDirector : Node3D
     private void OnSold(Flash.Sim.Photo.PhotoEntry entry, string outlet, int dollars)
     {
         Handle(new Sold(outlet, dollars, entry.Score));
+        if (dollars >= 60 && Flash.Player.Player.Instance is { } seller) Flash.Audio.Barks.Say("lou.sold", seller, 1.7f, 20);
         // a brief answered: its bonus on top
         foreach (var job in _open.Where(j => j.Answers(outlet, entry.Score, G.Clock.Now)).ToList())
         {
@@ -394,7 +486,7 @@ public partial class MissionDirector : Node3D
         var next = _toAnnounce.Dequeue();
         if (!next.Open(now)) return;
         var from = next.Kind == "sighting" ? Who("benny") : G.Content.Outlets[next.Outlet!].Name.Get(G.Locale);
-        Ui.Say(new[] { (from, JobText(next), (Action<bool>?)null) }, phone: true, () => { });
+        Ui.Say(new[] { new StoryUi.SayLine(from, JobText(next)) }, phone: true, () => { });
     }
 
     public string JobText(Job job) => Tr(job.TextKey)
@@ -423,7 +515,11 @@ public partial class MissionDirector : Node3D
         if (o.Completed is not null)
         {
             Ui.Banner(Tr("ui.mission.done"), title, o.MoneyDelta > 0 ? $"+${o.MoneyDelta}" : o.MoneyDelta < 0 ? $"-${-o.MoneyDelta}" : "");
-            if (Book.Current(Lib) is not { } next || next.Act != act) Ui.Banner(Tr("ui.mission.act").Replace("{0}", act.ToString()), "", Tr($"story.act{act}.end"));
+            Flash.Audio.Music.Instance?.Sting("success", 6);
+            if (o.MoneyDelta > 0) Flash.Audio.Sounds.Play("till");
+            var done = o.Completed;
+            // a mission's closing cutscene (the act's end)
+            PlayCut($"done:{done}");
             G.Save();
         }
         else if (o.MoneyDelta != 0) Ui.Banner("", o.MoneyDelta > 0 ? $"+${o.MoneyDelta}" : $"-${-o.MoneyDelta}");
@@ -433,7 +529,16 @@ public partial class MissionDirector : Node3D
         GD.Print($"story: {e.GetType().Name} -> {(o.Completed is { } c ? $"{c} done, " : "")}{Book.Active ?? "-"} step {Book.Step + 1}{(o.MoneyDelta != 0 ? $" ${o.MoneyDelta:+0;-0}" : "")}");
     }
 
-    private void Announce(string mission) => Ui.Banner(Tr("ui.mission.new"), Tr(Lib.Find(mission)!.TitleKey));
+    private void Announce(string mission)
+    {
+        var def = Lib.Find(mission)!;
+        Ui.TitleCard(Tr($"story.act.{def.Act}"), Tr(def.TitleKey), Lib.Missions.Where(m => m.Act == def.Act).ToList().FindIndex(m => m.Id == mission) + 1);
+        Flash.Audio.Music.Instance?.Sting("mission");
+    }
+
+    /// <summary>The music's tension: a staged star the step wants, its window open, Lou within a block of them.</summary>
+    private bool Tense(StepDef? step, Flash.Player.Player lou) =>
+        step is { Kind: "photo", Stage: not null } && step.InWindow(G.Clock.Now) && Target is { } t && Flat(t - lou.GlobalPosition).Length() < 140;
 
     // ---------------------------------------------------------------- the people
 

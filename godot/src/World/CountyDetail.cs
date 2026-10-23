@@ -69,7 +69,7 @@ public partial class CountyDetail : Node3D
         if (_checkIn <= 0)
         {
             _checkIn = 0.25;
-            var at = lou.GlobalPosition;
+            var at = County.Focus ?? lou.GlobalPosition;
             foreach (var key in _loaded.Keys.Where(k => Distance(k, at) > Far).ToList())
             {
                 _loaded[key].QueueFree();

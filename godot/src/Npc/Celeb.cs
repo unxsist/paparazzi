@@ -400,8 +400,10 @@ public partial class Celeb : CharacterBody3D
     /// <summary>A flash went off at <paramref name="at"/>.</summary>
     public void OnFlash(Vector3 at)
     {
-        if (Def.Temperament is not ("annoyed" or "hostile")) return;
         if (GlobalPosition.DistanceTo(at) > 14) return;
+        // what they say about it: the annoyed snap, the posers play up
+        Flash.Audio.Barks.Say($"{Def.Id}.flashed", this, Height + 0.15f, Def.Temperament is "annoyed" or "hostile" ? 8 : 20);
+        if (Def.Temperament is not ("annoyed" or "hostile")) return;
         _reactUntil = Time.GetTicksMsec() / 1000.0 + 2.5;
         _faceTarget = GlobalPosition + (GlobalPosition - at); // away from the camera
     }

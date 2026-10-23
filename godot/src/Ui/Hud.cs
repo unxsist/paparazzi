@@ -13,10 +13,18 @@ namespace Flash.Ui;
 public partial class Hud : CanvasLayer
 {
     public Viewfinder Viewfinder { get; set; } = null!;
+    /// <summary>A cutscene or a filmed conversation is on: the HUD rests.</summary>
+    public static bool Hidden { get; set; }
 
-    private PanelContainer _status = null!, _toast = null!;
-    private Label _time = null!, _cash = null!, _day = null!, _toastTitle = null!, _toastBody = null!, _subject = null!, _area = null!;
+    private PanelContainer _status = null!, _toast = null!, _polaroid = null!;
+    private Label _time = null!, _cash = null!, _day = null!, _toastTitle = null!, _toastBody = null!, _subject = null!, _area = null!, _unsold = null!;
+    private TextureRect _snap = null!;
+    private Label _snapCaption = null!, _snapPrice = null!;
+    private Tween? _snapTween;
     private SkyIcon _sky = null!;
+    private VBoxContainer _areaBox = null!;
+    private Label _areaKicker = null!;
+    private ColorRect _areaRule = null!;
     private RepBar _respect = null!, _sleaze = null!;
     private Minimap _minimap = null!;
     private float _shownCash = -1;
@@ -32,22 +40,29 @@ public partial class Hud : CanvasLayer
     public override void _Ready()
     {
         Layer = 10;
-        // The status card: the clock with the sun or the moon, the day, the cash, the two reputations.
-        _status = new PanelContainer { Position = new Vector2(24, 20), CustomMinimumSize = new Vector2(380, 0) };
-        _status.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Glass, 18, 14));
-        var card = new VBoxContainer(); card.AddThemeConstantOverride("separation", 6);
-        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
-        _sky = new SkyIcon { CustomMinimumSize = new Vector2(28, 28), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-        _time = new Label { LabelSettings = UiStyle.Text(UiStyle.Mono, 24, UiStyle.Cream), VerticalAlignment = VerticalAlignment.Center };
-        _day = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 17, new Color(UiStyle.Cream, 0.6f)), VerticalAlignment = VerticalAlignment.Center };
-        _cash = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 30, UiStyle.Gold), HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        row.AddChild(_sky); row.AddChild(_time); row.AddChild(_day); row.AddChild(_cash);
+        // The status card: the clock with the sun or the moon, the day, the cash, the two reputations, the photos not sold yet.
+        _status = new PanelContainer { Position = new Vector2(24, 20), CustomMinimumSize = new Vector2(410, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        _status.AddThemeStyleboxOverride("panel", HudKit.Card(UiStyle.Gold, top: true, radius: 18, padX: 18, padY: 11));
+        var card = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; card.AddThemeConstantOverride("separation", 5);
+        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("separation", 10);
+        _sky = new SkyIcon { CustomMinimumSize = new Vector2(30, 30), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        _time = new Label { LabelSettings = UiStyle.Text(UiStyle.Mono, 28, UiStyle.Cream), VerticalAlignment = VerticalAlignment.Center };
+        var dayPill = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
+        var pill = new StyleBoxFlat { BgColor = new Color(UiStyle.Gold, 0.95f), AntiAliasing = true, ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 1, ContentMarginBottom = 1 };
+        pill.SetCornerRadiusAll(8);
+        dayPill.AddThemeStyleboxOverride("panel", pill);
+        _day = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 15, UiStyle.Ink), VerticalAlignment = VerticalAlignment.Center };
+        dayPill.AddChild(_day);
+        _cash = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 36, UiStyle.Gold, 0, null, 4), HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        row.AddChild(_sky); row.AddChild(_time); row.AddChild(dayPill); row.AddChild(_cash);
         card.AddChild(row);
-        var bars = new HBoxContainer(); bars.AddThemeConstantOverride("separation", 16);
-        _respect = new RepBar { Title = Tr("ui.stat.respect").ToUpperInvariant(), Colour = UiStyle.Teal, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 26) };
-        _sleaze = new RepBar { Title = Tr("ui.stat.sleaze").ToUpperInvariant(), Colour = new Color("#ff4f6d"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 26) };
+        var bars = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; bars.AddThemeConstantOverride("separation", 18);
+        _respect = new RepBar { Title = Tr("ui.stat.respect").ToUpperInvariant(), Colour = UiStyle.Teal, Glyph = "★", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 24) };
+        _sleaze = new RepBar { Title = Tr("ui.stat.sleaze").ToUpperInvariant(), Colour = new Color("#ff4f6d"), Glyph = "✦", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 24) };
         bars.AddChild(_respect); bars.AddChild(_sleaze);
         card.AddChild(bars);
+        _unsold = new Label { LabelSettings = UiStyle.Text(UiStyle.Mono, 13, new Color(UiStyle.Cream, 0.6f)) };
+        card.AddChild(_unsold);
         _status.AddChild(card);
         AddChild(_status);
 
@@ -58,14 +73,16 @@ public partial class Hud : CanvasLayer
         _minimap.OffsetTop = -(Minimap.Radius * 2 + 64); _minimap.OffsetBottom = -10;
         _minimap.Entered += ShowArea;
         AddChild(_minimap);
-        _area = new Label
-        {
-            LabelSettings = UiStyle.Text(UiStyle.Anton, 52, UiStyle.Cream, 12, new Color(UiStyle.Ink, 0.9f)), HorizontalAlignment = HorizontalAlignment.Right, Visible = false,
-        };
-        _area.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
-        _area.GrowHorizontal = Control.GrowDirection.Begin; _area.GrowVertical = Control.GrowDirection.Begin;
-        _area.OffsetRight = -34; _area.OffsetBottom = -(Minimap.Radius * 2 + 74);
-        AddChild(_area);
+        _areaBox = new VBoxContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        _areaBox.AddThemeConstantOverride("separation", -6);
+        _areaBox.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
+        _areaBox.GrowHorizontal = Control.GrowDirection.Begin; _areaBox.GrowVertical = Control.GrowDirection.Begin;
+        _areaBox.OffsetRight = -34; _areaBox.OffsetBottom = -(Minimap.Radius * 2 + 80);
+        _areaKicker = new Label { Text = Tr("ui.area.entering"), LabelSettings = UiStyle.Text(UiStyle.Anton, 18, UiStyle.Gold, 8, new Color(UiStyle.Ink, 0.9f)), HorizontalAlignment = HorizontalAlignment.Right };
+        _area = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 58, UiStyle.Cream, 14, new Color(UiStyle.Ink, 0.92f)), HorizontalAlignment = HorizontalAlignment.Right };
+        _areaRule = new ColorRect { Color = UiStyle.Tabloid, CustomMinimumSize = new Vector2(0, 5), SizeFlagsHorizontal = Control.SizeFlags.Fill };
+        _areaBox.AddChild(_areaKicker); _areaBox.AddChild(_area); _areaBox.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) }); _areaBox.AddChild(_areaRule);
+        AddChild(_areaBox);
 
         _hints = new HBoxContainer();
         _hints.AddThemeConstantOverride("separation", 10);
@@ -81,16 +98,29 @@ public partial class Hud : CanvasLayer
         _subject.Position = new Vector2(0, 56);
         AddChild(_subject);
 
-        // A phone notification for each photo.
+        // The photo just taken: a polaroid flies in at the top right with what it would fetch.
+        _polaroid = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore, RotationDegrees = 3 };
+        var frame = new StyleBoxFlat { BgColor = new Color("#fbf8f1"), AntiAliasing = true, ShadowColor = new Color(0, 0, 0, 0.45f), ShadowSize = 18, ShadowOffset = new Vector2(-4, 10) };
+        frame.SetCornerRadiusAll(4); frame.ContentMarginLeft = 12; frame.ContentMarginRight = 12; frame.ContentMarginTop = 12; frame.ContentMarginBottom = 14;
+        _polaroid.AddThemeStyleboxOverride("panel", frame);
+        var pcol = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; pcol.AddThemeConstantOverride("separation", 8);
+        _snap = new TextureRect { CustomMinimumSize = new Vector2(300, 169), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _snapCaption = new Label { LabelSettings = UiStyle.Text(UiStyle.Nunito(800), 15, UiStyle.Ink), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(300, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        _snapPrice = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 20, UiStyle.Tabloid), MouseFilter = Control.MouseFilterEnum.Ignore };
+        pcol.AddChild(_snap); pcol.AddChild(_snapCaption); pcol.AddChild(_snapPrice);
+        _polaroid.AddChild(pcol);
+        AddChild(_polaroid);
+
+        // A note for everything else.
         _toast = new PanelContainer { Visible = false };
-        _toast.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Cream, 18, 18));
+        _toast.AddThemeStyleboxOverride("panel", HudKit.Card(UiStyle.Teal, radius: 16));
         _toast.SetAnchorsPreset(Control.LayoutPreset.TopRight);
         _toast.GrowHorizontal = Control.GrowDirection.Begin;
         _toast.Position = new Vector2(-24, 20);
         _toast.CustomMinimumSize = new Vector2(420, 0);
         var tcol = new VBoxContainer();
-        _toastTitle = new Label { LabelSettings = UiStyle.Text(UiStyle.Nunito(900), 15, UiStyle.Tabloid) };
-        _toastBody = new Label { LabelSettings = UiStyle.Text(UiStyle.Nunito(700), 19, UiStyle.Ink), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(380, 0) };
+        _toastTitle = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 16, UiStyle.Teal) };
+        _toastBody = new Label { LabelSettings = UiStyle.Text(UiStyle.Nunito(700), 18, UiStyle.Cream), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(380, 0) };
         tcol.AddChild(_toastTitle); tcol.AddChild(_toastBody);
         _toast.AddChild(tcol);
         AddChild(_toast);
@@ -118,11 +148,16 @@ public partial class Hud : CanvasLayer
     private void ShowArea(string name)
     {
         _area.Text = name;
-        _area.Visible = true;
-        _area.Modulate = new Color(1, 1, 1, 0);
+        _areaBox.Visible = true;
+        _areaBox.Modulate = new Color(1, 1, 1, 0);
+        _areaRule.PivotOffset = new Vector2(_areaRule.Size.X, 0);
+        _areaRule.Scale = new Vector2(0, 1);
         var tw = CreateTween();
-        tw.TweenProperty(_area, "modulate:a", 1f, 0.35f);
-        _areaLeft = 3.2;
+        tw.TweenProperty(_areaBox, "modulate:a", 1f, 0.35f);
+        tw.Parallel().TweenProperty(_areaRule, "scale:x", 1f, 0.8f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        tw.TweenInterval(2.4f);
+        tw.TweenProperty(_areaBox, "modulate:a", 0f, 0.6f);
+        _areaLeft = 3.8;
     }
 
     /// <summary>A note in the corner for a few seconds.</summary>
@@ -140,16 +175,19 @@ public partial class Hud : CanvasLayer
     {
         foreach (var c in _hints.GetChildren()) c.QueueFree();
         var hints = aiming
-            ? new[] { ("LMB · RT", Tr("ui.hint.shoot")), ("Wheel", Tr("ui.hint.lens")), ("Z X", Tr("ui.hint.focus")), ("C V", Tr("ui.hint.shutter")), ("F", Tr("ui.hint.flash")) }
-            : new[] { ("RMB · LT", Tr("ui.hint.aim")), ("R · Y", Tr("ui.hint.mount")), ("Tab · LB", Tr("ui.hint.review")), ("M", Tr("ui.hint.map")), ("T", Tr("ui.hint.turbo")) };
-        foreach (var (key, text) in hints)
+            ? new (string Key, string? Pad, string Text)[] { ("LMB", "RT", Tr("ui.hint.shoot")), ("Wheel", null, Tr("ui.hint.lens")), ("Z X", null, Tr("ui.hint.focus")), ("C V", null, Tr("ui.hint.shutter")), ("F", null, Tr("ui.hint.flash")) }
+            : new (string Key, string? Pad, string Text)[] { ("RMB", "LT", Tr("ui.hint.aim")), ("R", "Y", Tr("ui.hint.mount")), ("Tab", "LB", Tr("ui.hint.review")), ("M", null, Tr("ui.hint.map")), ("T", null, Tr("ui.hint.turbo")) };
+        foreach (var (key, pad, text) in hints)
         {
-            var chip = new PanelContainer();
-            chip.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Glass, 10, 10));
-            var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 8);
-            var k = new Label { Text = key, LabelSettings = UiStyle.Text(UiStyle.Mono, 15, UiStyle.Gold) };
-            var t = new Label { Text = StripKeys(text), LabelSettings = UiStyle.Text(UiStyle.Nunito(700), 16, UiStyle.Cream) };
-            h.AddChild(k); h.AddChild(t); chip.AddChild(h);
+            var chip = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            var cb = new StyleBoxFlat { BgColor = HudKit.NightSoft, AntiAliasing = true, ContentMarginLeft = 7, ContentMarginRight = 12, ContentMarginTop = 5, ContentMarginBottom = 5 };
+            cb.SetCornerRadiusAll(12);
+            chip.AddThemeStyleboxOverride("panel", cb);
+            var h = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; h.AddThemeConstantOverride("separation", 8);
+            h.AddChild(HudKit.Keys(key, pad, 14));
+            var t = HudKit.Text(StripKeys(text), UiStyle.Nunito(800), 16, UiStyle.Cream);
+            t.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            h.AddChild(t); chip.AddChild(h);
             _hints.AddChild(chip);
         }
     }
@@ -170,8 +208,10 @@ public partial class Hud : CanvasLayer
         _cash.Text = $"${Mathf.RoundToInt(_shownCash)}";
         _cash.LabelSettings.FontColor = rising ? new Color("#9ef01a") : UiStyle.Gold;
         _respect.Value = g.Story.Respected; _sleaze.Value = g.Story.Sleaze;
+        var unsold = g.Album.Photos.Count(p => !p.Sold && p.Score.HasSubject);
+        _unsold.Text = unsold > 0 ? $"▣  {Tr("ui.stat.unsold").Replace("{0}", unsold.ToString())}   ·   {g.Lens.Name.Get(g.Locale)}" : $"▣  {g.Lens.Name.Get(g.Locale)}";
         _areaLeft -= delta;
-        if (_area.Visible && _areaLeft <= 0) { _area.Visible = false; }
+        if (_areaBox.Visible && _areaLeft <= 0) _areaBox.Visible = false;
         var aiming = Viewfinder.Active;
         if (aiming != _wasAiming)
         {
@@ -196,9 +236,10 @@ public partial class Hud : CanvasLayer
     {
         var show = Viewfinder.Active && Viewfinder.Raised > 0.85f && !_capturing;
         _overlay.Visible = show; _subject.Visible = show;
-        _status.Visible = !_capturing; _hints.Visible = !_capturing;
-        _minimap.Visible = !_capturing && !Viewfinder.Active;
-        if (Viewfinder.Active || _capturing) _area.Visible = false;
+        _status.Visible = !_capturing && !Hidden; _hints.Visible = !_capturing && !Hidden;
+        _minimap.Visible = !_capturing && !Viewfinder.Active && !Hidden && !PhoneUi.AnyOpen;
+        if (Hidden) { _areaBox.Visible = false; _toast.Visible = false; _polaroid.Visible = false; }
+        if (Viewfinder.Active || _capturing) _areaBox.Visible = false;
         if (_capturing) _toast.Visible = false;
     }
 
@@ -207,11 +248,24 @@ public partial class Hud : CanvasLayer
         var g = Game.Instance;
         var entry = g.Album.Photos.First(p => p.Id == id);
         var best = Sim.Economy.PriceModel.EstimateAll(entry.Score, g.Content, g.Clock.Now, Flash.Story.MissionDirector.Here).FirstOrDefault();
-        _toastTitle.Text = entry.Score.HasSubject ? $"{best.Outlet?.Name.Get(g.Locale).ToUpperInvariant()} WOULD PAY ${best.Dollars}" : "PHOTOS";
-        _toastBody.Text = entry.Score.HasSubject ? Caption.For(entry.Score, g.Content, g.Locale)
+        _snap.Texture = g.Pictures.GetValueOrDefault(id);
+        _snapCaption.Text = entry.Score.HasSubject ? Caption.For(entry.Score, g.Content, g.Locale)
             : Flash.Photo.ShotBuilder.BlockedBy is { } who ? Tr("review.blocked").Replace("{0}", who) : Tr("review.nobody");
-        _toast.Visible = true;
-        _toastUntil = Time.GetTicksMsec() / 1000.0 + 3;
+        _snapPrice.Text = entry.Score.HasSubject && best.Outlet is not null
+            ? Tr("ui.snap.pays").Replace("{0}", best.Outlet.Name.Get(g.Locale).ToUpperInvariant()).Replace("{1}", best.Dollars.ToString())
+            : Tr("ui.snap.nothing");
+        // in from the right, tilted, held, and away
+        var screen = GetViewport().GetVisibleRect().Size;
+        _polaroid.Visible = true;
+        _polaroid.Position = new Vector2(screen.X + 20, 26);
+        _polaroid.RotationDegrees = 9;
+        _snapTween?.Kill();
+        _snapTween = CreateTween();
+        _snapTween.TweenProperty(_polaroid, "position:x", screen.X - 360, 0.45f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        _snapTween.Parallel().TweenProperty(_polaroid, "rotation_degrees", 3f, 0.5f);
+        _snapTween.TweenInterval(3.4f);
+        _snapTween.TweenProperty(_polaroid, "position:x", screen.X + 20, 0.35f).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+        _snapTween.TweenCallback(Callable.From(() => _polaroid.Visible = false));
     }
 }
 
@@ -304,22 +358,44 @@ public partial class SkyIcon : Control
     }
 }
 
-/// <summary>A reputation: its name and ten segments, filled to its value.</summary>
+/// <summary>A reputation: its glyph and name, ten rounded segments filled to its value (a new one lights up).</summary>
 public partial class RepBar : Control
 {
     public string Title { get; set; } = "";
+    public string Glyph { get; set; } = "★";
     public Color Colour { get; set; } = UiStyle.Teal;
     private int _value = -1;
-    public int Value { get => _value; set { if (value != _value) { _value = value; QueueRedraw(); } } }
+    private float _glow;
+    public int Value
+    {
+        get => _value;
+        set
+        {
+            if (value == _value) return;
+            if (_value >= 0 && value > _value) { _glow = 1; Flash.Audio.Sounds.Play("click", -10, 1.6f); }
+            _value = value; QueueRedraw();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_glow <= 0) return;
+        _glow = Mathf.Max(0, _glow - (float)delta * 0.8f);
+        QueueRedraw();
+    }
 
     public override void _Draw()
     {
-        DrawString(UiStyle.Anton, new Vector2(0, 17), Title, HorizontalAlignment.Left, -1, 14, new Color(UiStyle.Cream, 0.7f));
-        var x0 = 78f; var w = (Size.X - x0) / 10f;
+        DrawString(UiStyle.Nunito(900), new Vector2(0, 17), Glyph, HorizontalAlignment.Left, -1, 15, Colour);
+        DrawString(UiStyle.Anton, new Vector2(18, 17), Title, HorizontalAlignment.Left, -1, 13, new Color(UiStyle.Cream, 0.72f));
+        var x0 = 92f; var w = (Size.X - x0) / 10f;
         for (var i = 0; i < 10; i++)
         {
             var on = i < Mathf.Clamp(_value, 0, 10);
-            DrawRect(new Rect2(x0 + i * w, 7, w - 3, 11), on ? Colour : new Color(1, 1, 1, 0.13f));
+            var c = on ? Colour.Lerp(Colors.White, i == _value - 1 ? _glow * 0.7f : 0) : new Color(1, 1, 1, 0.12f);
+            var seg = new StyleBoxFlat { BgColor = c, AntiAliasing = true };
+            seg.SetCornerRadiusAll(3);
+            DrawStyleBox(seg, new Rect2(x0 + i * w, 8, w - 3, 9));
         }
     }
 }

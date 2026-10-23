@@ -18,6 +18,10 @@ public partial class County : Node3D
     public static County? Instance { get; private set; }
     /// <summary>The visual layer the county's geometry is on (the street mirror leaves it out).</summary>
     public const uint Layer = 1u << 4;
+    /// <summary>Where the detail, the traffic and the people gather round instead of Lou (a cutscene's camera far from him), or null.</summary>
+    public static Vector3? FocusOverride { get; set; }
+    /// <summary>The point the streamed things gather round: Lou, or a cutscene's camera.</summary>
+    public static Vector3? Focus => FocusOverride ?? Flash.Player.Player.Instance?.GlobalPosition;
     public CountyLayout? Layout { get; private set; }
     /// <summary>The roads as a network (traffic, the GPS, the people on the sidewalks).</summary>
     public RoadGraph? Graph { get; private set; }
@@ -54,6 +58,13 @@ public partial class County : Node3D
     {
         Game.Instance.CountySeedChanged -= Rebuild;
         if (Instance == this) Instance = null;
+    }
+
+    /// <summary>The landmarks' floating names on or off (a film hides them).</summary>
+    public void SetLabelsVisible(bool on)
+    {
+        if (_built is null) return;
+        foreach (var l in _built.GetChildren().OfType<Label3D>()) l.Visible = on;
     }
 
     /// <summary>Everything drawn under a node onto the county's layer (the street mirror leaves it out).</summary>

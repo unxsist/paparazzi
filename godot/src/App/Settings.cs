@@ -298,15 +298,16 @@ public sealed class Settings
         SetVolume(Bus("Voice"), VoiceVolume);
     }
 
-    /// <summary>The audio bus of that name (made, sending to the master, the first time).</summary>
-    public static int Bus(string name)
+    /// <summary>The audio bus of that name (made, sending to <paramref name="send"/>, the first time).</summary>
+    public static int Bus(string name, string send = "Master")
     {
         var i = AudioServer.GetBusIndex(name);
         if (i >= 0) return i;
+        if (send != "Master") Bus(send);
         AudioServer.AddBus();
         i = AudioServer.BusCount - 1;
         AudioServer.SetBusName(i, name);
-        AudioServer.SetBusSend(i, "Master");
+        AudioServer.SetBusSend(i, send);
         return i;
     }
 

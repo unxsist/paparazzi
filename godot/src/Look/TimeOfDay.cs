@@ -57,6 +57,10 @@ public partial class TimeOfDay : Node
     public static float Wetness { get; private set; }
     /// <summary>How far the evening is on: 0 by day, 1 with every lamp lit (car lights, windows).</summary>
     public static float LampsOn { get; private set; }
+    /// <summary>The hour the light shows instead of the clock's (a cutscene's golden hour), or null.</summary>
+    public static float? HourOverride { get; set; }
+    /// <summary>How thick the haze is (1 the street's): a cutscene high over the county thins it, or the city would vanish in it.</summary>
+    public static float HazeScale { get; set; } = 1;
 
     /// <summary>Where the distance haze is full (m from the camera).</summary>
     private const float FogReach = 500;
@@ -183,7 +187,7 @@ public partial class TimeOfDay : Node
 
     private void Apply(bool force)
     {
-        var hour = (float)(Game.Instance.Clock.Now.SecondsOfDay / 3600.0);
+        var hour = HourOverride ?? (float)(Game.Instance.Clock.Now.SecondsOfDay / 3600.0);
         var k = Sample(hour);
         Sun.RotationDegrees = new Vector3(-Mathf.Max(2f, k.SunElevation), k.SunAzimuth, 0);
         Sun.LightColor = k.SunColour;
@@ -195,7 +199,7 @@ public partial class TimeOfDay : Node
         }
         Env.AmbientLightColor = k.Ambient; Env.AmbientLightEnergy = k.AmbientEnergy;
         // The keys give an exponential density; depth fog takes the amount that reaches at FogReach.
-        Env.FogLightColor = k.Fog; Env.FogDensity = 1 - Mathf.Exp(-k.FogDensity * FogReach); Env.FogSunScatter = k.FogSunScatter;
+        Env.FogLightColor = k.Fog; Env.FogDensity = (1 - Mathf.Exp(-k.FogDensity * FogReach)) * HazeScale; Env.FogSunScatter = k.FogSunScatter;
         Env.GlowIntensity = k.Glow;
         // Night glows harder: a lower threshold lets neon and lamps bloom onto the pavement.
         Env.GlowHdrThreshold = Mathf.Lerp(1.25f, 0.85f, k.Lamps);
@@ -218,7 +222,7 @@ public partial class TimeOfDay : Node
         // (layered silhouettes, as in a painted backdrop). Stronger at night, under the city glow.
         var haze = k.SkyTop.Lerp(k.Ambient, 0.5f).Lerp(k.SkyHorizon, 0.25f).SrgbToLinear();
         RenderingServer.GlobalShaderParameterSet("haze_color", new Vector4(haze.R, haze.G, haze.B, 1));
-        RenderingServer.GlobalShaderParameterSet("haze_amount", _hazeOverride ?? 0.3f + 0.2f * k.Lamps);
+        RenderingServer.GlobalShaderParameterSet("haze_amount", (_hazeOverride ?? 0.3f + 0.2f * k.Lamps) * HazeScale);
         var glow = k.SkyHorizon.Lerp(k.SunColour, 0.5f).SrgbToLinear() * Mathf.Lerp(1.3f, 0.5f, k.Lamps);
         RenderingServer.GlobalShaderParameterSet("haze_sun", new Vector4(glow.R, glow.G, glow.B, _hazeOverride ?? 0.6f));
         var toSun = Sun.GlobalBasis.Z;

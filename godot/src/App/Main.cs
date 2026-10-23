@@ -25,6 +25,7 @@ namespace Flash.App;
 ///   --settings-selftest  step every setting through its values once (with --quit: a headless check)
 ///   --mission id[:step]  start the story at that mission (and step, from 1);  --atplace role  Lou in front of a place (stage:role: where a star is staged)
 ///   --interact N,M    press Space (talk, the next line, wait) at those frames;  --jobs  the day's job messages pop up (off in harness runs)
+///   --cutscene id[:shot]  play that cutscene (from that shot, from 0);  --cutscenes  the story's cutscenes play (off in harness runs)
 ///   --perf            frame times and spikes a second;  --drawscan  draw calls by part;  --notraffic  no county cars
 /// Harness runs (--shot, --quit, --faces, --fixedres) leave the player's settings file alone (src/App/Settings.cs).
 /// </summary>
@@ -222,12 +223,26 @@ public partial class Main : Node3D
         }
         if (_walk is { } stick) { _player.ScriptedInput = stick; _player.ScriptedSprint = _sprint; }
         AddChild(new Flash.Audio.Ambience { Name = "Ambience" });   // the sound of the city
+        AddChild(new Flash.Audio.Music { Name = "Music" });          // the soundtrack
+        AddChild(new CutsceneUi { Name = "CutsceneUi" });
         var hud = new Hud { Name = "Hud", Viewfinder = _viewfinder };
         AddChild(hud);
         var storyUi = new StoryUi { Name = "StoryUi", Viewfinder = _viewfinder };
         AddChild(storyUi);
         // the story (Story.MissionDirector): on the county's places, so not on the old single street
-        if (county) AddChild(new Flash.Story.MissionDirector { Name = "Story", Street = _street, Ui = storyUi, Viewfinder = _viewfinder });
+        if (county)
+        {
+            var director = new Flash.Story.MissionDirector { Name = "Story", Street = _street, Ui = storyUi, Viewfinder = _viewfinder };
+            AddChild(director);
+            AddChild(new Flash.Story.Cinema { Name = "Cinema", Director = director });
+            // harness: --cutscene id plays one (from frame 3)
+            if (Array.IndexOf(args, "--cutscene") is var ci && ci >= 0 && ci + 1 < args.Length)
+            {
+                var parts = args[ci + 1].Split(':');
+                var from = parts.Length > 1 ? int.Parse(parts[1]) : 0;
+                GetTree().CreateTimer(0.2).Timeout += () => { if (Flash.Story.Cinema.Instance?.Find(parts[0]) is { } def) Flash.Story.Cinema.Instance.Play(def, fromShot: from); else GD.PushWarning($"--cutscene: no '{parts[0]}'"); };
+            }
+        }
         if (county) AddChild(new CountyMap { Name = "Map" });
         _reviewScreen = new ReviewScreen { Name = "Review" };
         AddChild(_reviewScreen);

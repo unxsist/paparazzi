@@ -18,6 +18,11 @@ public partial class PortraitStudio : SubViewport
     /// <summary>Degrees the character turns away from facing the lens (three-quarter views).</summary>
     public float Turn { get; set; } = 18f;
     public Color Rim { get; set; } = new(1f, 0.45f, 0.8f);
+    /// <summary>Keeps rendering (a dialogue's portrait: they blink, look about and talk) instead of one picture.</summary>
+    public bool Live { get; set; }
+    /// <summary>Live: their mouth moves.</summary>
+    public bool Talking { get; set; }
+    public int Pixels { get; set; } = 448;
 
     private Face? _face;
     private int _frames;
@@ -26,7 +31,7 @@ public partial class PortraitStudio : SubViewport
     {
         OwnWorld3D = true;
         TransparentBg = true;
-        Size = new Vector2I(448, 448);
+        Size = new Vector2I(Pixels, Pixels);
         Msaa3D = Msaa.Msaa4X;
         RenderTargetUpdateMode = UpdateMode.Always;
         var env = new Godot.Environment
@@ -64,6 +69,12 @@ public partial class PortraitStudio : SubViewport
     public override void _Process(double delta)
     {
         _frames++;
+        if (Live)
+        {
+            _face?.Set(Expression, Talking);
+            _face?.Update((float)delta);
+            return;
+        }
         _face?.Update(0.03f);
         if (_frames == 12) RenderTargetUpdateMode = UpdateMode.Disabled;   // the picture is taken
     }

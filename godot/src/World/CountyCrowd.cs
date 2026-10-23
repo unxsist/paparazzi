@@ -125,7 +125,7 @@ public partial class CountyCrowd : Node3D
         if (_graph is null || Flash.Player.Player.Instance is not { } lou) return;
         var dt = (float)Math.Min(delta, 0.1);
         var cam = GetViewport().GetCamera3D();
-        var here = lou.GlobalPosition;
+        var here = County.Focus ?? lou.GlobalPosition;
         _spawnIn -= delta;
         if (_spawnIn <= 0)
         {

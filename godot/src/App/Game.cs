@@ -226,6 +226,7 @@ public partial class Game : Node
     {
         Album.MarkSold(photoId);
         Money += dollars;
+        Flash.Audio.Sounds.Play("till", -6);
         EmitSignal(SignalName.MoneyChanged, Money);
         PhotoSold?.Invoke(Album.Photos.First(p => p.Id == photoId), outlet, dollars);
     }

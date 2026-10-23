@@ -169,8 +169,9 @@ public partial class MainMenu : CanvasLayer
     {
         var b = new Button { ThemeTypeVariation = UiStyle.TitleButton, Alignment = centred ? HorizontalAlignment.Center : HorizontalAlignment.Left, SizeFlagsHorizontal = centred ? Control.SizeFlags.Fill : Control.SizeFlags.ShrinkBegin };
         Text(b, key, upper: true);
-        b.Pressed += () => { if (!_busy) action(); };
+        b.Pressed += () => { if (!_busy) { Flash.Audio.Sounds.Play("click", -8); action(); } };
         b.MouseEntered += () => b.GrabFocus();
+        b.FocusEntered += () => Flash.Audio.Sounds.Play("click", -18, 1.3f);
         parent.AddChild(b);
         return b;
     }

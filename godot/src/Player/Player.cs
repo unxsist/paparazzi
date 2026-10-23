@@ -30,6 +30,11 @@ public partial class Player : CharacterBody3D
     [Export] public float StepHeight = 0.35f;
 
     public bool Mounted { get; private set; }
+    /// <summary>His line is being spoken (his mouth moves).</summary>
+    public bool Speaking { get; set; }
+    private double _speakUntil;
+    /// <summary>Talking for a while (a bark).</summary>
+    public void SpeakFor(double seconds) => _speakUntil = Time.GetTicksMsec() / 1000.0 + seconds;
     /// <summary>On the bike and not pedalling (the freewheel ticks).</summary>
     public bool Coasting { get; private set; }
     /// <summary>The blockout's turbo (T): the bike at a car's speed, to get round the county while it has no cars.</summary>
@@ -175,7 +180,7 @@ public partial class Player : CharacterBody3D
         if (_face is not null)
         {
             // a grin flying along on the bike; his eyes on the nearest star
-            _face.Set(Mounted && Mathf.Abs(_bikeSpeed) > 7 ? "smile" : "neutral");
+            _face.Set(Mounted && Mathf.Abs(_bikeSpeed) > 7 ? "smile" : "neutral", Speaking || Time.GetTicksMsec() / 1000.0 < _speakUntil);
             Flash.Npc.Celeb? star = null;
             foreach (var c in Flash.Npc.Celeb.All)
                 if (!c.InCar && c.GlobalPosition.DistanceTo(GlobalPosition) < 8 && (star is null || c.GlobalPosition.DistanceTo(GlobalPosition) < star.GlobalPosition.DistanceTo(GlobalPosition)))
