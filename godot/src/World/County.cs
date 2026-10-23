@@ -140,9 +140,10 @@ public partial class County : Node3D
 
     private static readonly Dictionary<string, Color> HoodGround = new()
     {
-        ["suburb"] = C("#a4c27a"), ["houses"] = C("#a8c47e"), ["beach_town"] = C("#d8d1a8"), ["resort"] = C("#acc785"),
-        // the city's (alpha 0.5): concrete the shader breaks up with lots' asphalt and lawns
-        ["desert_town"] = C("#e3d2a4"), ["shops"] = C("#d8cfbf") with { A = 0.5f }, ["eastside"] = C("#d4c9b6") with { A = 0.5f },
+        ["suburb"] = C("#a4c27a"), ["houses"] = C("#a8c47e"), ["resort"] = C("#acc785"),
+        // the city's (alpha 0.5): concrete the shader breaks up with lots' asphalt and lawns (the beach
+        // towns too: their empty lots read as plain sand); the desert town's open ground is scrub (0.9)
+        ["beach_town"] = C("#d9d0b8") with { A = 0.5f }, ["desert_town"] = C("#dcc89a") with { A = 0.9f }, ["shops"] = C("#d8cfbf") with { A = 0.5f }, ["eastside"] = C("#d4c9b6") with { A = 0.5f },
         ["midrise"] = C("#d0c8bb") with { A = 0.5f }, ["towers"] = C("#cbc5bc") with { A = 0.5f },
     };
 
@@ -163,6 +164,9 @@ public partial class County : Node3D
     private ShaderMaterial FlatMaterial() => new() { Shader = Flat };
 
     private static ShaderMaterial? _plants;
+
+    /// <summary>Trees, palms, posts, umbrellas: never cut by the see-through hole (only buildings open up).</summary>
+    private static readonly ShaderMaterial Uncut = new() { Shader = Solid };
 
     private static ShaderMaterial CutMaterial(Shader shader)
     {
@@ -578,9 +582,8 @@ public partial class County : Node3D
             if (xf.Count == 0) return;
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = xf.Count };
             for (var k = 0; k < xf.Count; k++) { mm.SetInstanceTransform(k, xf[k]); mm.SetInstanceColor(k, cols[k]); }
-            var inst = new MultiMeshInstance3D { Name = $"{name}_{key.Item1}_{key.Item2}", Multimesh = mm, Position = o, MaterialOverride = _plants ??= CutMaterial(Solid), VisibilityRangeEnd = 1500 };
+            var inst = new MultiMeshInstance3D { Name = $"{name}_{key.Item1}_{key.Item2}", Multimesh = mm, Position = o, MaterialOverride = Uncut, VisibilityRangeEnd = 1500 };
             _ranged.Add((inst, 1500));
-            inst.SetMeta(Flash.Look.Cutaway.Meta, true);
             _built!.AddChild(inst);
         }
         Emit("Pines", Pine.Value, pines, pineCols);
@@ -707,8 +710,9 @@ public partial class County : Node3D
                 else if (kind == RoadKind.Street) Dashes(st, pts, ys, new[] { 0f }, C("#e9c35a"), 9, 4, 0.13f, Clear);
             }
         _built!.AddChild(new MeshInstance3D { Name = "Roads", Mesh = st.Commit(), MaterialOverride = FlatMaterial(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        var decks = new MeshInstance3D { Name = "Decks", Mesh = deck.Commit(), MaterialOverride = CutMaterial(TwoSided), CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
-        decks.SetMeta(Flash.Look.Cutaway.Meta, true);
+        // (not cut by the see-through hole: an overpass cut open over Lou showed its cars floating, and
+        // hiding them made cars vanish; passing under a deck, he is out of sight for a moment)
+        var decks = new MeshInstance3D { Name = "Decks", Mesh = deck.Commit(), MaterialOverride = new ShaderMaterial { Shader = TwoSided }, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
         _built.AddChild(decks);
     }
 

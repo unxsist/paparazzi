@@ -100,7 +100,7 @@ public partial class Perf : Node
         var crowd = GetTree().Root.FindChild("CountyCrowd", true, false) as Flash.World.CountyCrowd;
         var cars = Flash.World.CountyTraffic.Instance;
         if (crowd is not null || cars is not null)
-            GD.Print($"perf life: people {crowd?.Count().Active ?? 0} ({crowd?.Count().InView ?? 0} in view), cars {cars?.Count ?? 0} ({cars?.Seen ?? 0} in view)");
+            GD.Print($"perf life: people {crowd?.Count().Active ?? 0} ({crowd?.Count().InView ?? 0} in view), cars {cars?.Count ?? 0} ({cars?.Seen ?? 0} in view, mean {cars?.Flow().Mean ?? 0:0.0} m/s, {cars?.Flow().Stopped ?? 0} stopped)");
         var gcs = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
         var pause = GC.GetTotalPauseDuration().TotalMilliseconds;
         GD.Print($"perf gc: gen0 {gcs.Item1 - _gcWas.Item1}, gen1 {gcs.Item2 - _gcWas.Item2}, gen2 {gcs.Item3 - _gcWas.Item3}, paused {pause - _pauseWas:0.0} ms, allocated {(GC.GetTotalAllocatedBytes() - _allocWas) / 1048576.0:0.0} MB, heap {GC.GetTotalMemory(false) / 1048576:0} MB");

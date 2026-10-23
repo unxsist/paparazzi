@@ -94,6 +94,7 @@ ui.objective.window,{0} to {1},{0} tot {1}
 ui.objective.opens,from {0},vanaf {0}
 ui.prompt.talk,Talk to {0},Praat met {0}
 ui.prompt.wait,Wait until {0},Wacht tot {0}
+ui.prompt.bus,Take the bus there ({0} min),Neem de bus erheen ({0} min)
 ui.prompt.continue,Continue,Verder
 ui.mission.new,NEW MISSION,NIEUWE MISSIE
 ui.mission.done,MISSION COMPLETE,MISSIE VOLTOOID
@@ -147,7 +148,7 @@ bark.rosa.hello.1,Lou! Come here a second.,Lou! Kom eens even hier.
 bark.benny.hello.1,Kid! Get in here.,Jochie! Kom binnen.
 bark.dolores.hello.1,"There he is. Come on, I haven't got all day.","Daar is hij. Kom op, ik heb niet de hele dag."
 bark.vic.hello.1,Oh. It's you again.,O. Ben jij het weer.
-story.tip.map,Follow the red line on the minimap. M opens the whole map.,Volg de rode lijn op de minikaart. M opent de hele kaart.
+story.tip.map,"Follow the red line on the minimap, M opens the whole map. Far to go? Space at a bus stop takes the bus there.","Volg de rode lijn op de minikaart, M opent de hele kaart. Ver weg? Spatie bij een bushalte neemt de bus erheen."
 story.tip.camera,"Hold the right mouse button (LT) to raise the camera, scroll to zoom, the left button (RT) shoots. Catch them doing something.","Houd de rechtermuisknop (LT) ingedrukt om de camera te heffen, scrol om te zoomen, de linkerknop (RT) drukt af. Betrap ze op iets."
 story.tip.sell,"At Benny's counter, open your photos with Tab (LB) and sell one to him.",Open bij Benny's toonbank je foto's met Tab (LB) en verkoop hem er een.
 story.tip.wait,Early? Press Space to wait until it starts.,Te vroeg? Druk op Spatie om te wachten tot het begint.

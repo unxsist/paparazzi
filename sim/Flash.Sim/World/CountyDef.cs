@@ -109,7 +109,8 @@ public sealed class HoodDef
     /// <summary>[along, across] metres between street centres.</summary>
     public double[] Block { get; init; } = { 120, 90 };
     public double Street { get; init; } = 12;
-    public double Avenue { get; init; } = 18;
+    /// <summary>An avenue's width: 24 m, four lanes either side of a planted median (RoadGraph.LanesOf leaves it the middle).</summary>
+    public double Avenue { get; init; } = 24;
     /// <summary>Every how many streets one is an avenue.</summary>
     public int AvenueEvery { get; init; } = 4;
     /// <summary>How far block sizes wander per playthrough (0.15 = up to 15% either way).</summary>

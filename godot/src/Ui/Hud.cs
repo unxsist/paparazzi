@@ -176,7 +176,7 @@ public partial class Hud : CanvasLayer
         foreach (var c in _hints.GetChildren()) c.QueueFree();
         var hints = aiming
             ? new (string Key, string? Pad, string Text)[] { ("LMB", "RT", Tr("ui.hint.shoot")), ("Wheel", null, Tr("ui.hint.lens")), ("Z X", null, Tr("ui.hint.focus")), ("C V", null, Tr("ui.hint.shutter")), ("F", null, Tr("ui.hint.flash")) }
-            : new (string Key, string? Pad, string Text)[] { ("RMB", "LT", Tr("ui.hint.aim")), ("R", "Y", Tr("ui.hint.mount")), ("Tab", "LB", Tr("ui.hint.review")), ("M", null, Tr("ui.hint.map")), ("T", null, Tr("ui.hint.turbo")) };
+            : new (string Key, string? Pad, string Text)[] { ("RMB / Ctrl", "LT", Tr("ui.hint.aim")), ("R", "Y", Tr("ui.hint.mount")), ("Tab", "LB", Tr("ui.hint.review")), ("M", null, Tr("ui.hint.map")), ("T", null, Tr("ui.hint.turbo")) };
         foreach (var (key, pad, text) in hints)
         {
             var chip = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };

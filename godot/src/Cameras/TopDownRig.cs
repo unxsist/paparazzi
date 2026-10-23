@@ -72,6 +72,27 @@ public partial class TopDownRig : Node3D
         Apply();
     }
 
+    /// <summary>
+    /// A trackpad: two fingers sideways turn the view, up and down zoom, a pinch zooms (macOS sends
+    /// these as gestures, not wheel clicks, so the wheel's zoom never fired there).
+    /// </summary>
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (Attract || Input.IsActionPressed(global::Flash.App.Names.Of("aim"))) return;
+        switch (e)
+        {
+            case InputEventPanGesture pan:
+                if (Mathf.Abs(pan.Delta.X) > Mathf.Abs(pan.Delta.Y) * 0.6f) { Yaw -= pan.Delta.X * 0.045f; _manualHold = 2.5f; }
+                else Zoom = Mathf.Clamp(Zoom - pan.Delta.Y * 0.03f, 0, 1);
+                GetViewport().SetInputAsHandled();
+                break;
+            case InputEventMagnifyGesture mag:
+                Zoom = Mathf.Clamp(Zoom + (mag.Factor - 1f) * 1.5f, 0, 1);
+                GetViewport().SetInputAsHandled();
+                break;
+        }
+    }
+
     public override void _Process(double delta)
     {
         using var perfTimer = global::Flash.App.Perf.Time("TopDownRig.frame");

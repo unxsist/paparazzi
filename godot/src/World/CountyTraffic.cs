@@ -173,8 +173,9 @@ public partial class CountyTraffic : Node3D
             {
                 var c = _cars[i];
                 var d = Flat(c.Xf.Origin - here);
-                // gone when far, or stuck for long somewhere nobody is looking
-                var unseen = cam is null || !cam.IsPositionInFrustum(c.Xf.Origin);
+                // gone when far, or stuck for long somewhere nobody is looking (out of sight by a margin:
+                // a car whose middle had just left the view still showed its nose, and vanished)
+                var unseen = cam is null || _frustum.Count == 0 || !InView(c.Xf.Origin);
                 if (unseen && (d > Gone || c.Stuck > 20 && d > 60)) Remove(c);
             }
             Spawn(here, cam);
@@ -341,10 +342,18 @@ public partial class CountyTraffic : Node3D
                 if (junction)
                 {
                     target = Mathf.Min(target, Mathf.Max(7f, stopAt * 0.5f + 7f));
-                    // wait while another car is crossing, or while the way out is full (never block the box); after a long wait, go
-                    var blocked = _junction.TryGetValue(node, out var holder) && holder != c || !ExitClear(c, lanes);
+                    // wait while another car is crossing (a signalled junction lets the green way go together), or
+                    // while the way out is full (never block the box); after a long wait, go
+                    var sig = CountySignals.Instance;
+                    var blocked = _junction.TryGetValue(node, out var holder) && holder != c && !Together(sig, node, holder, c) || !ExitClear(c, lanes);
                     if (blocked && c.Waited < 7 && stopAt < 25)
                         target = Mathf.Min(target, Mathf.Max(0, stopAt * 0.7f));
+                    // the junction's lights: wait at the line on red, and on amber unless too close to stop
+                    if (sig is not null && sig.Controls(node, out var back))
+                    {
+                        var toLine = (float)c.Remaining - back - c.Length / 2;
+                        if (!sig.MayGo(node, c.Edge.Id, toLine) && toLine > -1.5f && toLine < 70) target = Mathf.Min(target, Mathf.Max(0, toLine * 0.8f));
+                    }
                 }
                 if (c.Next == c.Edge && c.NextForward != c.Forward) target = Mathf.Min(target, Mathf.Max(3, stopAt * 0.5f));   // a dead end: turn round
                 // the street's red light (the hand-built Sunset's crosswalk at x = 0)
@@ -374,6 +383,17 @@ public partial class CountyTraffic : Node3D
             c.Waited = c.Speed < 0.3f && !c.Turning && c.Remaining < Radius(c.Edge) + 8 ? c.Waited + dt : 0;
             Advance(c, c.Speed * dt);
         }
+    }
+
+    /// <summary>
+    /// Two cars may cross a signalled junction at once: both straight on along the green (turning
+    /// cars take turns, or two turning left from either side would drive through each other).
+    /// </summary>
+    private static bool Together(CountySignals? sig, int node, Car a, Car b)
+    {
+        if (sig is null) return false;
+        bool Straight(Car c) => c.Next is { } n && n != c.Edge && sig.SameWay(node, c.Edge.Id, n.Id);
+        return sig.SameWay(node, a.Edge.Id, b.Edge.Id) && Straight(a) && Straight(b);
     }
 
     /// <summary>The start of the lane a car turns into has room for it (so it does not stop in the junction).</summary>
@@ -473,7 +493,9 @@ public partial class CountyTraffic : Node3D
         {
             if (_graph!.Nodes[node].Edges.Count >= 3)
             {
-                if (_junction.TryGetValue(node, out var holder) && holder != c && c.Waited < 7) { c.S = c.Forward ? c.Edge.Length - turnAt : turnAt; c.Speed = 0; Place(c); return; }
+                var sig = CountySignals.Instance;
+                if (_junction.TryGetValue(node, out var holder) && holder != c && c.Waited < 7 && !Together(sig, node, holder, c))
+                { c.S = c.Forward ? c.Edge.Length - turnAt : turnAt; c.Speed = 0; Place(c); return; }
                 _junction[node] = c;
                 c.Node = node;
             }
@@ -546,6 +568,8 @@ public partial class CountyTraffic : Node3D
 
     /// <summary>Harness (--perf): the cars round Lou, and how many of them the camera sees.</summary>
     public int Seen => _shown.Count;
+    /// <summary>Harness (--perf): the cars' mean speed and how many stand still (a jam shows here).</summary>
+    public (float Mean, int Stopped) Flow() => (_cars.Count == 0 ? 0 : _cars.Average(c => c.Speed), _cars.Count(c => c.Speed < 0.3f));
 
     private List<Car>[] _byModel = Array.Empty<List<Car>>();
     private readonly List<Plane> _frustum = new();
@@ -564,11 +588,6 @@ public partial class CountyTraffic : Node3D
         if (_byModel.Length != Models.Length) _byModel = Enumerable.Range(0, Models.Length).Select(_ => new List<Car>()).ToArray();
         var byModel = _byModel;
         foreach (var l in byModel) l.Clear();
-        // a car on a deck over Lou, inside the see-through hole, goes with the deck (it would float there)
-        var (holeCam, holeAt, holeR) = Flash.Look.Cutaway.Hole;
-        var feet = Flash.Player.Player.Instance?.GlobalPosition.Y ?? 0;
-        bool InHole(Vector3 at) => holeCam is not null && GodotObject.IsInstanceValid(holeCam) && at.Y > feet + 2.5f
-            && !holeCam.IsPositionBehind(at) && holeCam.UnprojectPosition(at).DistanceTo(holeAt) < holeR * 1.15f;
         var shown = _shown;
         shown.Clear();
         // Only the cars in view (or near enough its edge to throw a shadow into it): a MultiMesh is
@@ -580,7 +599,7 @@ public partial class CountyTraffic : Node3D
             foreach (var plane in cam.GetFrustum()) _frustum.Add(plane);
         }
         foreach (var c in _cars)
-            if (!InHole(c.Xf.Origin) && (cam is null || InView(c.Xf.Origin))) { byModel[c.Model].Add(c); shown.Add(c); }
+            if (cam is null || InView(c.Xf.Origin)) { byModel[c.Model].Add(c); shown.Add(c); }
         foreach (var (inst, shadow, m) in _draw)
         {
             var mm = inst.Multimesh;

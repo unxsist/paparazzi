@@ -75,7 +75,7 @@ public sealed class CountyLayout
 public static class CountyGenerator
 {
     /// <summary>Bump when the output for a given seed changes; old saves keep the version they were made with.</summary>
-    public const int Version = 6;   // 2: terrain heights, graded roads, overpasses; 3: kit buildings in the detailed hoods; 4: streets stitched to the next road, the desert and Pine Ridge linked; 5: the shore out past the Coast Highway (a beach, not the sea, under it); 6: kit rows with side yards (houses), no parking lot in a residential block or over a road
+    public const int Version = 7;   // 2: terrain heights, graded roads, overpasses; 3: kit buildings in the detailed hoods; 4: streets stitched to the next road, the desert and Pine Ridge linked; 5: the shore out past the Coast Highway (a beach, not the sea, under it); 6: kit rows with side yards (houses), no parking lot in a residential block or over a road; 7: avenues 24 m with a median
 
     private const double SidewalkW = 3;
 
@@ -328,8 +328,22 @@ public static class CountyGenerator
         };
 
         /// <summary>A grid street would run through a landmark (they are fixed, the streets are seeded): it stops there instead.</summary>
-        private bool CrossesLandmark(Vec2 a, Vec2 b, double width) =>
-            _landmarks.Any(l => Geo.DistanceToSegment(l.At, a, b) < Math.Sqrt(l.W * l.W + l.D * l.D) / 2 + width / 2 + 2);
+        private bool CrossesLandmark(Vec2 a, Vec2 b, double width)
+        {
+            // the landmark's own rectangle (a circle round it cut off the avenue in front of Rosa's when avenues grew to 24 m)
+            foreach (var l in _landmarks)
+            {
+                if (Geo.DistanceToSegment(l.At, a, b) > Math.Sqrt(l.W * l.W + l.D * l.D) / 2 + width / 2 + 2) continue;
+                var u = l.Along.Normalized(); var v = u.Perp;
+                var len = Vec2.Distance(a, b);
+                for (var t = 0.0; t <= len; t += 1.0)
+                {
+                    var p = Vec2.Lerp(a, b, len < 1e-9 ? 0 : t / len) - l.At;
+                    if (Math.Abs(p.Dot(u)) < l.W / 2 + width / 2 + 1 && Math.Abs(p.Dot(v)) < l.D / 2 + width / 2 + 1) return true;
+                }
+            }
+            return false;
+        }
 
         /// <summary>A grid street would run through a park, the airport or the water.</summary>
         private bool CrossesNoBuild(Vec2 a, Vec2 b)

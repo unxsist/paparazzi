@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-10-23 (10)
+
+After playing: artifacts and flicker at street corners, buildings in the streets, clipping cars, bland avenues, the
+see-through circle on cars and buses, the first mission far too far, no traffic lights, the phone stopping the
+steering, cars vanishing, a trackpad-unfriendly camera.
+- Traffic lights: at every junction in the districts where an avenue or the boulevard meets two or
+  more roads (350 of them), a light on the near right of each approach; the two crossing directions
+  take turns (green 14 s, amber 3 s, all red 1 s), each junction at its own point in the cycle. Cars
+  stop at the line on red, run an amber only when too close to stop, and cross together on the
+  green when they go straight on (turning cars still take turns).
+- The bus: at any bus stop with the objective more than 450 m off, Space takes the bus there: the
+  screen goes dark (the doors sigh), the clock moves on a few minutes, Lou steps off at the stop
+  nearest the objective. Rosa's to the Grand, the first mission's 2.2 km, is an 8-minute ride. The
+  first mission's tip says so.
+- The see-through circle opens buildings and trees only: cars, buses, bikes, the parked cars and the
+  street's props stay whole (merged onto copies of their materials without the cut). Overpasses
+  are no longer cut open either: a cut deck showed its cars floating, and hiding them made cars
+  vanish; passing under one, Lou is out of sight for a moment.
+- Corners: where two sidewalks overlapped at a junction (with a red kerb strip on one) they were
+  drawn twice at almost one height and flickered; the wider road's sidewalk now owns the corner and
+  the other stops at it, in finer pieces near junctions so no sidewalk juts into the crossing road.
+- Buildings in the street: seven landmarks stood on roads (the Hotel Coronado on Isla Dorada, the
+  Daily Exposure between the 101 and Sunset, the cruise terminal on the 110...): moved clear, and a
+  test keeps every landmark off the roads. Grid streets stop at a landmark's own rectangle now,
+  not a circle round it.
+- Avenues: 24 m wide with a planted median (lawn, palms and jacarandas), solid yellow lines along it,
+  white dashes between the lanes. Parked cars only where they are clear of the traffic lanes (on
+  some roads the cars drove through them). People cross the short way at a corner, never diagonally
+  through the middle of a big junction. Fewer billboards in a row.
+- Cars vanishing: a car is taken away only well out of sight (its middle leaving the view was enough).
+- The phone: a call no longer takes the controls; Lou rides on, steering and braking, while it
+  plays. When a talk or a cutscene does take them, the bike brakes to a stop instead of coasting.
+- Trackpad: two fingers sideways turn the street camera, up and down or a pinch zoom it (and the
+  viewfinder's lens); Ctrl raises the camera as the right button does.
+- The beach towns' empty lots are city ground (concrete, lawns, asphalt lots), not plain sand.
+
 ## 2026-10-23 (9)
 
 - Downtown built out too: three towers (blender/flashkit2/towers.py): 1200 Meridian, blue-green glass

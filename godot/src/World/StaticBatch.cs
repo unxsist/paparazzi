@@ -29,7 +29,8 @@ public static class StaticBatch
             foreach (var part in KitBatch.Parts(asset)!)
             {
                 var inst = KitBatch.Add(parent, $"Batch_{asset}", part, list.Select(l => l.Xf).ToList(), shadows: true);
-                if (list.Any(l => l.Cut)) inst.SetMeta(Flash.Look.Cutaway.Meta, true);
+                // only the buildings open in the see-through hole; the street's cars, props and palms stay whole
+                if (list.Any(l => l.Cut) && KitBatch.Cuts(asset)) inst.SetMeta(Flash.Look.Cutaway.Meta, true);
                 count += list.Count;
             }
         return count;

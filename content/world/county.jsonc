@@ -877,7 +877,7 @@
     "en": "Club Velvet",
     "nl": "Club Velvet"
    },
-   "at": [3780, 2440],
+   "at": [3783, 2444],
    "size": [30, 24, 10],
    "colour": "#3d2a4a"
   },
@@ -963,7 +963,7 @@
     "en": "Silver Reservoir",
     "nl": "Zilvermeer"
    },
-   "at": [4500, 1800],
+   "at": [4508, 1839],
    "size": [10, 10, 3],
    "colour": "#6cc2d8"
   },
@@ -973,7 +973,7 @@
     "en": "Serenity Ranch",
     "nl": "Serenity Ranch"
    },
-   "at": [1430, 1210],
+   "at": [1428, 1215],
    "size": [70, 50, 7],
    "colour": "#d9c0a0"
   },
@@ -1037,7 +1037,7 @@
     "en": "The Boardwalk",
     "nl": "De Boulevard"
    },
-   "at": [2470, 3080],
+   "at": [2495, 3080],
    "size": [14, 240, 1],
    "colour": "#c9a97a",
    "rotation": 80
@@ -1058,7 +1058,7 @@
     "en": "Isla Dorada resort",
     "nl": "Resort Isla Dorada"
    },
-   "at": [1250, 4560],
+   "at": [1247, 4520],
    "size": [80, 50, 12],
    "colour": "#ffffff"
   },
@@ -1078,7 +1078,7 @@
     "en": "The Daily Exposure",
     "nl": "The Daily Exposure"
    },
-   "at": [4880, 3020],
+   "at": [4835, 3096],
    "size": [40, 40, 90],
    "colour": "#c8202a",
    "roles": [
@@ -1190,7 +1190,7 @@
     "en": "The cruise terminal",
     "nl": "De cruiseterminal"
    },
-   "at": [4450, 5530],
+   "at": [4465, 5530],
    "size": [150, 50, 18],
    "colour": "#ffffff",
    "roles": [

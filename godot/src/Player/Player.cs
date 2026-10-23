@@ -115,6 +115,8 @@ public partial class Player : CharacterBody3D
         {
             var throttle = -input.Y;
             Coasting = throttle <= 0.05f;
+            // control taken (someone talks to him, a cutscene): he brakes and stops, no rolling on unsteered
+            if (!playing && ScriptedInput is null) _bikeSpeed = Mathf.MoveToward(_bikeSpeed, 0, BikeBrake * dt);
             var top = BikeMaxSpeed * (sprint ? BikeBoost : 1f) * (Turbo ? 3f : 1f);
             // strong off the line, easing toward the top speed
             var pull = BikeAccel * (Turbo ? 2.5f : 1f) * (1.4f - 0.8f * Mathf.Clamp(_bikeSpeed / top, 0, 1));

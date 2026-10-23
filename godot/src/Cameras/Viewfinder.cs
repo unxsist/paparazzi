@@ -88,6 +88,12 @@ public partial class Viewfinder : Node3D
     {
         if (!Active || _assisting) return;
         if (e is InputEventMouseMotion m) Look(-m.Relative.X * MouseSensitivity * Sensitivity, -m.Relative.Y * MouseSensitivity * Sensitivity * Invert);
+        // a trackpad: two fingers up and down or a pinch zoom the lens
+        var lens = Game.Instance.Lens;
+        if (e is InputEventPanGesture pan && Mathf.Abs(pan.Delta.Y) > Mathf.Abs(pan.Delta.X))
+            FocalMm = Mathf.Clamp(FocalMm * Mathf.Pow(1.15f, -pan.Delta.Y * 0.25f), (float)lens.MinMm, (float)lens.MaxMm);
+        if (e is InputEventMagnifyGesture mag)
+            FocalMm = Mathf.Clamp(FocalMm * mag.Factor, (float)lens.MinMm, (float)lens.MaxMm);
     }
 
     public override void _Process(double delta)

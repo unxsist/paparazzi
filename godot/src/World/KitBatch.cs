@@ -73,6 +73,14 @@ public static class KitBatch
     private static readonly Dictionary<string, Part[]?> Cache = new();
     private static readonly Dictionary<string, Material> MergedMaterials = new();
 
+    /// <summary>
+    /// The see-through hole around Lou opens buildings and trees only (bldg_, house_, tower_, the
+    /// street's blvd_ pieces, palms, jacarandas): every other model (cars, buses, bikes, props) is
+    /// merged onto copies of its materials with the cut off, so it stays whole in front of him.
+    /// </summary>
+    public static bool Cuts(string asset) => asset.StartsWith("bldg_") || asset.StartsWith("house_") || asset.StartsWith("tower_") || asset.StartsWith("blvd_")
+        || asset.StartsWith("palm_") || asset == "jacaranda";   // (and the trees: a canopy over Lou would hide him)
+
     /// <summary>The merged parts of a kit model, or null when it does not exist.</summary>
     public static Part[]? Parts(string asset)
     {
@@ -91,7 +99,7 @@ public static class KitBatch
         }
         var parts = new List<Part>();
         var started = Time.GetTicksUsec();
-        if (Merge(sources) is var (merged, shadow, far) && merged is not null) parts.Add(new Part(merged, Transform3D.Identity, shadow, far));
+        if (Merge(sources, Cuts(asset)) is var (merged, shadow, far) && merged is not null) parts.Add(new Part(merged, Transform3D.Identity, shadow, far));
         root.Free();
         LodMs += (Time.GetTicksUsec() - started) / 1000.0;
         return Cache[asset] = parts.ToArray();
@@ -122,7 +130,7 @@ public static class KitBatch
     /// <summary>Time spent merging and making LODs so far (the boot log reports it).</summary>
     public static double LodMs { get; private set; }
 
-    private static (ArrayMesh? Mesh, ArrayMesh? Shadow, ArrayMesh? Far) Merge(List<(MeshInstance3D Mi, Transform3D Local)> sources)
+    private static (ArrayMesh? Mesh, ArrayMesh? Shadow, ArrayMesh? Far) Merge(List<(MeshInstance3D Mi, Transform3D Local)> sources, bool cut)
     {
         var groups = new Dictionary<string, Group>();
         foreach (var (mi, local) in sources)
@@ -142,7 +150,7 @@ public static class KitBatch
                 {
                     Custom = custom, HasN = Has(Mesh.ArrayType.Normal), HasT = Has(Mesh.ArrayType.Tangent), HasC = Has(Mesh.ArrayType.Color),
                     HasUV = Has(Mesh.ArrayType.TexUV), HasUV2 = Has(Mesh.ArrayType.TexUV2),
-                    Material = custom ? MergedMaterial(key, (ShaderMaterial)mat!) : mat ?? new StandardMaterial3D(),
+                    Material = custom ? MergedMaterial(key, (ShaderMaterial)mat!, cut) : Uncut(mat, cut) ?? new StandardMaterial3D(),
                 };
             }
             var v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
@@ -295,12 +303,26 @@ public static class KitBatch
     }
 
     /// <summary>One material per kind of surface, shared by every merged model: the colour comes from the vertices.</summary>
-    private static Material MergedMaterial(string key, ShaderMaterial source)
+    private static Material MergedMaterial(string key, ShaderMaterial source, bool cut)
     {
-        if (MergedMaterials.TryGetValue(key, out var m)) return m;
+        var id = cut ? key : key + "|uncut";
+        if (MergedMaterials.TryGetValue(id, out var m)) return m;
         var copy = (ShaderMaterial)source.Duplicate();
         copy.SetShaderParameter("albedo_from_custom", true);
         copy.SetShaderParameter("albedo", Colors.White);
-        return MergedMaterials[key] = copy;
+        if (!cut) copy.SetShaderParameter("cutaway", false);
+        return MergedMaterials[id] = copy;
+    }
+
+    private static readonly Dictionary<ulong, Material> UncutMaterials = new();
+
+    /// <summary>A material as it is, or (not cut) a copy with the see-through hole off (a car's glass).</summary>
+    private static Material? Uncut(Material? m, bool cut)
+    {
+        if (cut || m is not ShaderMaterial sm || !sm.GetShaderParameter("cutaway").AsBool()) return m;
+        if (UncutMaterials.TryGetValue(sm.GetInstanceId(), out var u)) return u;
+        var copy = (ShaderMaterial)sm.Duplicate();
+        copy.SetShaderParameter("cutaway", false);
+        return UncutMaterials[sm.GetInstanceId()] = copy;
     }
 }

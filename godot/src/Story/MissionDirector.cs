@@ -358,6 +358,13 @@ public partial class MissionDirector : Node3D
                 Handle(new Tick());
                 break;
         }
+        // far from it, at a bus stop: Space takes the bus there
+        if (prompt is null && Target is { } far && Flat(far - lou.GlobalPosition).Length() > BusFrom && !Viewfinder.Active && NearBusStop(lou.GlobalPosition) is { })
+        {
+            var minutes = Mathf.Max(3, Mathf.RoundToInt(Flat(far - lou.GlobalPosition).Length() / 6f / 60f) + 2);
+            prompt = Tr("ui.prompt.bus").Replace("{0}", minutes.ToString());
+            _interact = () => RideBus(lou, far, minutes);
+        }
         // early for a window: Space waits for it
         if (prompt is null && step.HasWindow && !step.InWindow(now) && step.Kind is not ("message" or "choose"))
         {
@@ -366,6 +373,70 @@ public partial class MissionDirector : Node3D
             _interact = () => { G.Clock.Skip(opens.TotalSeconds - G.Clock.Now.TotalSeconds + 30); _tick = 0; };
         }
         Ui.SetPrompt(prompt);
+    }
+
+    /// <summary>Further than this from the objective, a bus stop offers a ride there.</summary>
+    private const float BusFrom = 450;
+    private bool _riding;
+
+    /// <summary>The county's stops and the hand-built street's shelter by the cinema (north sidewalk, the road to the south).</summary>
+    private IEnumerable<(Vector3 At, Vector3 ToRoad)> BusStops()
+    {
+        foreach (var stop in CountyDetail.BusStops) yield return stop;
+        if (Street is not null) yield return (Street.ToGlobal(new Vector3(36, 0.15f, -16.9f)), Vector3.Back);
+    }
+
+    private (Vector3 At, Vector3 ToRoad)? NearBusStop(Vector3 at, float within = 4.5f)
+    {
+        foreach (var stop in BusStops()) if (Flat(stop.At - at).Length() < within) return stop;
+        return null;
+    }
+
+    /// <summary>
+    /// The bus: the screen goes dark, the clock moves on by the trip, and Lou steps off at the stop
+    /// nearest the objective (or the street nearest it, when no stop is near), the district there
+    /// already loaded, the bus pulling away behind him.
+    /// </summary>
+    private void RideBus(Flash.Player.Player lou, Vector3 target, int minutes)
+    {
+        if (_riding || CutsceneUi.Instance is not { } fade || County.Instance is not { } county) return;
+        _riding = true;
+        Flash.Audio.Sounds.Play("bus");
+        fade.Fade(1, 0.45f).Finished += () =>
+        {
+            var best = (At: target, ToRoad: Vector3.Zero, D: float.MaxValue);
+            foreach (var stop in BusStops())
+            {
+                var d = Flat(stop.At - target).Length();
+                if (d < best.D) best = (stop.At, stop.ToRoad, d);
+            }
+            Vector3 at; float yaw;
+            if (best.D < 320)
+            {
+                // off the bus by the kerb, facing along the sidewalk toward the objective
+                at = best.At + best.ToRoad * 0.9f + Vector3.Up * 0.3f;
+                var to = target - at; to.Y = 0;
+                yaw = Mathf.Atan2(-to.X, -to.Z);
+            }
+            else
+            {
+                var (road, h) = county.NearestRoad(county.ToCounty(target), streetsOnly: true);
+                at = county.ToWorld(road, (float)h + 0.4f);
+                var to = target - at; to.Y = 0;
+                yaw = Mathf.Atan2(-to.X, -to.Z);
+            }
+            if (lou.Mounted) lou.SetMounted(false);
+            CountyDetail.Instance?.LoadAllNear(at);
+            GD.Print($"bus: to {at} ({minutes} min)");
+            Put(lou, at, yaw);
+            G.Clock.Skip(minutes * 60);
+            _tick = 0;
+            GetTree().CreateTimer(0.35).Timeout += () =>
+            {
+                fade.Fade(0, 0.6f);
+                _riding = false;
+            };
+        };
     }
 
     /// <summary>
@@ -604,5 +675,11 @@ public partial class MissionDirector : Node3D
         var facing = new Vector3(-Mathf.Sin(s.Yaw), 0, -Mathf.Cos(s.Yaw));
         Put(lou, s.At + facing * (stage ? 7f : 3.2f) + Vector3.Up * 0.3f, s.Yaw + Mathf.Pi);
         GD.Print($"atplace: {role} at {s.At} yaw {Mathf.RadToDeg(s.Yaw):0}");
+        // harness: --atbusstop, then on to the bus stop nearest there
+        if (args.Contains("--atbusstop") && BusStops().OrderBy(b => Flat(b.At - lou.GlobalPosition).Length()).FirstOrDefault() is { At: var stopAt } stop && stop.ToRoad != Vector3.Zero)
+        {
+            Put(lou, stopAt + stop.ToRoad * 0.9f + Vector3.Up * 0.3f, lou.Rotation.Y);
+            GD.Print($"atbusstop: {stopAt}");
+        }
     }
 }

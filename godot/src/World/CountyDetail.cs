@@ -13,7 +13,11 @@ namespace Flash.World;
 /// </summary>
 public partial class CountyDetail : Node3D
 {
+    public static CountyDetail? Instance { get; private set; }
     public County County { get; init; } = null!;
+
+    /// <summary>On a district road's asphalt (or within <paramref name="margin"/> m of it): a traffic light must not stand there.</summary>
+    public bool OnAsphalt(Vector3 p, float margin = 0.3f) => OnOtherAsphalt(new Vector2(p.X, p.Z), "", -margin);
 
     /// <summary>Chunks whose nearest point is this close to Lou are detailed; they go again past <see cref="Far"/>.</summary>
     private const float Near = 190, Far = 280;
@@ -40,7 +44,9 @@ public partial class CountyDetail : Node3D
     {
         var started = Time.GetTicksMsec();
         var layout = County.Layout!;
+        Instance = this;
         Stands.Clear();
+        BusStops.Clear();
         foreach (var b in layout.Buildings)
             if (b.Asset is not null && County.InDetail(b.Centre))
                 Put(b.Asset, County.ToWorld(b.Centre, (float)b.Base), b.Front);
@@ -88,6 +94,9 @@ public partial class CountyDetail : Node3D
 
     /// <summary>Small street furniture: no shadow (dozens of draws in every shadow pass for a few dark pixels).</summary>
     private static readonly HashSet<string> Small = new() { "trash_can_metal", "fire_hydrant", "newspaper_box", "parking_meter", "bollard", "mailbox", "street_sign", "bike_rack", "sandwich_board", "atm", "bus_bench" };
+
+    /// <summary>The bus stops (shelters and benches) and the way to the road from each: Lou can take a bus from them (MissionDirector).</summary>
+    public static readonly List<(Vector3 At, Vector3 ToRoad)> BusStops = new();
 
     /// <summary>Where someone may stand and wait (a bus stop, a cart, a kiosk) and which way they face; the crowd fills some.</summary>
     public static readonly List<(Vector3 At, float Yaw)> Stands = new();
@@ -219,9 +228,9 @@ public partial class CountyDetail : Node3D
         if (KindNear(new Vector2(probe.X, probe.Z), 8) is RoadKind.Avenue or RoadKind.Boulevard)
         {
             var bill = Rand(seed, 3, 61);
-            if (bill < 0.35 && b.H is > 5 and < 15 && extent >= 8)
+            if (bill < 0.24 && b.H is > 5 and < 15 && extent >= 8)
             {
-                var name = bill < 0.12 ? "billboard_rooftop_8m" : bill < 0.24 ? "billboard_rooftop_8m_b" : "billboard_rooftop_8m_c";
+                var name = bill < 0.08 ? "billboard_rooftop_8m" : bill < 0.16 ? "billboard_rooftop_8m_b" : "billboard_rooftop_8m_c";
                 Put(name, County.ToWorld(b.Centre + f * (half - 3.5), (float)(b.Base + b.H) - 0.9f), f);
             }
             if (Rand(seed, 4, 62) < 0.18)
@@ -331,8 +340,13 @@ public partial class CountyDetail : Node3D
                 var parts = KitBatch.Parts(group.Key);
                 if (parts is null) continue;
                 var xfs = group.Select(i => new Transform3D(i.Xf.Basis, i.Xf.Origin - o)).ToList();
+                // only the buildings open in the see-through hole; cars, props and trees stay whole
+                var building = KitBatch.Cuts(group.Key);
                 foreach (var part in parts)
-                    KitBatch.Add(holder, group.Key, part, xfs, shadows: !Small.Contains(group.Key), County.Layer, FarFrom).SetMeta(Flash.Look.Cutaway.Meta, true);
+                {
+                    var inst = KitBatch.Add(holder, group.Key, part, xfs, shadows: !Small.Contains(group.Key), County.Layer, FarFrom);
+                    if (building) inst.SetMeta(Flash.Look.Cutaway.Meta, true);   // (the rest are uncut materials: KitBatch)
+                }
             }
         }
         if (_marks.TryGetValue(key, out var marks))
@@ -426,6 +440,7 @@ public partial class CountyDetail : Node3D
         _materials["paint"] = Surfaces.Plain("paint", C("#f2efe6"));
         _materials["paint_yellow"] = Surfaces.Plain("paint", C("#e9c24e"));
         _materials["median"] = Surfaces.Plain("soil", C("#6f5a45"));
+        _materials["median_grass"] = Surfaces.Plain("soil", C("#6f9a48"));   // an avenue's median: lawn under its palms
         var collide = new List<Vector3>();
         var sw = System.Diagnostics.Stopwatch.StartNew();
         double tRuns, tSide = 0, tWear = 0, tFurn = 0, tLines = 0;
@@ -450,8 +465,9 @@ public partial class CountyDetail : Node3D
             var t1 = sw.Elapsed.TotalMilliseconds;
             RoadWear(road, pts, ys, half);
             var t2 = sw.Elapsed.TotalMilliseconds;
-            if (road.Kind == RoadKind.Boulevard) Median(road, run, pts, ys, collide);
-            else if (road.Kind is RoadKind.Street or RoadKind.Avenue) Lines(road, pts, ys, half);
+            // a planted median down a boulevard and down an avenue wide enough (the lanes leave it the middle)
+            if (road.Kind == RoadKind.Boulevard || road.Kind == RoadKind.Avenue && road.Width >= 24) Median(road, run, pts, ys, collide);
+            if (road.Kind is RoadKind.Street or RoadKind.Avenue) Lines(road, pts, ys, half);
             var t3 = sw.Elapsed.TotalMilliseconds;
             Furniture(layout, road, run, pts, ys, half, walk);
             tSide += t1 - t0; tWear += t2 - t1; tLines += t3 - t2; tFurn += sw.Elapsed.TotalMilliseconds - t3;
@@ -489,7 +505,7 @@ public partial class CountyDetail : Node3D
     }
 
     /// <summary>The at-grade roads of the districts, as segments (world x, z), for <see cref="OnOtherAsphalt"/>.</summary>
-    private readonly List<(Vector2 A, Vector2 B, float Half, string Id, RoadKind Kind)> _asphalt = new();
+    private readonly List<(Vector2 A, Vector2 B, float Half, string Id, RoadKind Kind, float Walk)> _asphalt = new();
     private readonly Dictionary<(int, int), List<int>> _asphaltGrid = new();
     private const float AsphaltCell = 32;
 
@@ -500,9 +516,10 @@ public partial class CountyDetail : Node3D
             for (var k = 0; k + 1 < run.Idx.Count; k++)
             {
                 var a = run.Road.Points[run.Idx[k]]; var b = run.Road.Points[run.Idx[k + 1]];
-                var seg = (new Vector2((float)(a.X - o.X), (float)(a.Z - o.Z)), new Vector2((float)(b.X - o.X), (float)(b.Z - o.Z)), (float)run.Road.Width / 2, run.Road.Id, run.Road.Kind);
+                var seg = (new Vector2((float)(a.X - o.X), (float)(a.Z - o.Z)), new Vector2((float)(b.X - o.X), (float)(b.Z - o.Z)), (float)run.Road.Width / 2, run.Road.Id, run.Road.Kind,
+                    SidewalkWidth.GetValueOrDefault(run.Road.Kind, 2.5f));
                 _asphalt.Add(seg);
-                var pad = seg.Item3 + 1;
+                var pad = seg.Item3 + seg.Item6 + 4;
                 for (var x = (int)Mathf.Floor((Mathf.Min(seg.Item1.X, seg.Item2.X) - pad) / AsphaltCell); x <= (int)Mathf.Floor((Mathf.Max(seg.Item1.X, seg.Item2.X) + pad) / AsphaltCell); x++)
                 for (var z = (int)Mathf.Floor((Mathf.Min(seg.Item1.Y, seg.Item2.Y) - pad) / AsphaltCell); z <= (int)Mathf.Floor((Mathf.Max(seg.Item1.Y, seg.Item2.Y) + pad) / AsphaltCell); z++)
                 {
@@ -520,7 +537,7 @@ public partial class CountyDetail : Node3D
         var bestD = float.MaxValue;
         foreach (var k in list)
         {
-            var (a, b, half, _, kind) = _asphalt[k];
+            var (a, b, half, _, kind, _) = _asphalt[k];
             var ab = b - a;
             var t = ab.LengthSquared() < 1e-6f ? 0 : Mathf.Clamp((p - a).Dot(ab) / ab.LengthSquared(), 0, 1);
             var d = p.DistanceTo(a + ab * t) - half;
@@ -529,13 +546,49 @@ public partial class CountyDetail : Node3D
         return best;
     }
 
+    /// <summary>
+    /// On another road's sidewalk that wins the corner (the wider kind, or the same kind and the
+    /// first by name): where two sidewalks overlap at a junction only one is drawn, or the two (and
+    /// a red kerb strip) flickered against each other.
+    /// </summary>
+    private bool OnOwnedSidewalk(Vector2 p, Road self, float margin = 0.05f)
+    {
+        if (!_asphaltGrid.TryGetValue(((int)Mathf.Floor(p.X / AsphaltCell), (int)Mathf.Floor(p.Y / AsphaltCell)), out var list)) return false;
+        foreach (var k in list)
+        {
+            var (a, b, half, id, kind, walk) = _asphalt[k];
+            if (id == self.Id) continue;
+            var wins = kind > self.Kind || kind == self.Kind && string.CompareOrdinal(id, self.Id) < 0;
+            if (!wins) continue;
+            var ab = b - a;
+            var t = ab.LengthSquared() < 1e-6f ? 0 : Mathf.Clamp((p - a).Dot(ab) / ab.LengthSquared(), 0, 1);
+            if (p.DistanceTo(a + ab * t) < half + walk + margin) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Within <paramref name="reach"/> m of another road's sidewalk edge (a junction is near: finer pieces).</summary>
+    private bool NearJunction(Vector2 p, string self, float reach)
+    {
+        if (!_asphaltGrid.TryGetValue(((int)Mathf.Floor(p.X / AsphaltCell), (int)Mathf.Floor(p.Y / AsphaltCell)), out var list)) return false;
+        foreach (var k in list)
+        {
+            var (a, b, half, id, _, walk) = _asphalt[k];
+            if (id == self) continue;
+            var ab = b - a;
+            var t = ab.LengthSquared() < 1e-6f ? 0 : Mathf.Clamp((p - a).Dot(ab) / ab.LengthSquared(), 0, 1);
+            if (p.DistanceTo(a + ab * t) < half + walk + reach) return true;
+        }
+        return false;
+    }
+
     /// <summary>On another district road's asphalt (more than <paramref name="inset"/> m in from its edge).</summary>
     private bool OnOtherAsphalt(Vector2 p, string self, float inset)
     {
         if (!_asphaltGrid.TryGetValue(((int)Mathf.Floor(p.X / AsphaltCell), (int)Mathf.Floor(p.Y / AsphaltCell)), out var list)) return false;
         foreach (var k in list)
         {
-            var (a, b, half, id, _) = _asphalt[k];
+            var (a, b, half, id, _, _) = _asphalt[k];
             if (id == self) continue;
             var ab = b - a;
             var t = ab.LengthSquared() < 1e-6f ? 0 : Mathf.Clamp((p - a).Dot(ab) / ab.LengthSquared(), 0, 1);
@@ -560,18 +613,30 @@ public partial class CountyDetail : Node3D
             Quad("kerb", k, o, o + down, k + down, Vector3.Up);
             Quad("kerb", o, k, k + down, o + down, Vector3.Up);
         }
+        var spans = new List<(float T0, float T1)>();
         for (var i = 0; i < pts.Count - 1; i++)
         {
             var len = pts[i].DistanceTo(pts[i + 1]);
             var pieces = Math.Max(1, (int)Math.Ceiling(len / 2));
+            Vector3 R(float t) => road_[i].Lerp(road_[i + 1], t);
+            Vector3 K(float t) => kerb[i].Lerp(kerb[i + 1], t);
+            Vector3 O(float t) => outer[i].Lerp(outer[i + 1], t);
+            // 2 m pieces, a quarter of that near a junction (so a sidewalk ends where the crossing begins, not up to 2 m into it)
+            spans.Clear();
             for (var n = 0; n < pieces; n++)
             {
-                float t0 = n / (float)pieces, t1 = (n + 1) / (float)pieces;
-                Vector3 R(float t) => road_[i].Lerp(road_[i + 1], t);
-                Vector3 K(float t) => kerb[i].Lerp(kerb[i + 1], t);
-                Vector3 O(float t) => outer[i].Lerp(outer[i + 1], t);
+                float a0 = n / (float)pieces, a1 = (n + 1) / (float)pieces;
+                var m0 = (K((a0 + a1) / 2) + O((a0 + a1) / 2)) / 2;
+                if (NearJunction(new Vector2(m0.X, m0.Z), road.Id, 3))
+                    for (var q = 0; q < 4; q++) spans.Add((Mathf.Lerp(a0, a1, q / 4f), Mathf.Lerp(a0, a1, (q + 1) / 4f)));
+                else spans.Add((a0, a1));
+            }
+            for (var n = 0; n < spans.Count; n++)
+            {
+                var (t0, t1) = spans[n];
                 var mid = (K((t0 + t1) / 2) + O((t0 + t1) / 2)) / 2;
-                if (OnOtherAsphalt(new Vector2(mid.X, mid.Z), road.Id, 0.3f))
+                var mid2 = new Vector2(mid.X, mid.Z);
+                if (OnOtherAsphalt(mid2, road.Id, 0.3f) || OnOwnedSidewalk(mid2, road))
                 {
                     if (drawn) Cap(last.K, last.O);
                     drawn = false;
@@ -669,14 +734,19 @@ public partial class CountyDetail : Node3D
         }
     }
 
-    /// <summary>A street's dashed white centre line; an avenue's double yellow and the white dashes between its lanes.</summary>
+    /// <summary>
+    /// A street's dashed white centre line; an avenue's double yellow (or, with a median, a solid
+    /// yellow along each side of it) and the white dashes between its lanes.
+    /// </summary>
     private void Lines(Road road, List<Vector2> pts, List<float> ys, float half)
     {
         if (road.Kind == RoadKind.Street) { Line(road, pts, ys, 0, "paint", 3, 6, 0.16f); return; }
+        var (lanes, inner) = RoadGraph.LanesOf(road.Kind, road.Width);
+        var median = road.Width >= 24;
         foreach (var sgn in new[] { -1f, 1f })
         {
-            Line(road, pts, ys, sgn * 0.16f, "paint_yellow", 0, 0, 0.11f);
-            if (half > 6) Line(road, pts, ys, sgn * half / 2, "paint", 3, 6, 0.13f);
+            Line(road, pts, ys, sgn * (median ? 2.25f : 0.16f), "paint_yellow", 0, 0, 0.11f);
+            for (var k = 1; k < lanes; k++) Line(road, pts, ys, sgn * (float)(inner - 1.75 + 3.5 * k), "paint", 3, 6, 0.13f);
         }
     }
 
@@ -713,7 +783,7 @@ public partial class CountyDetail : Node3D
                 if (!open) Cap(a);
                 open = true;
                 last = b;
-                Quad("median", a.Item1, a.Item2, b.Item2, b.Item1, Vector3.Up, collide);
+                Quad(road.Kind == RoadKind.Avenue ? "median_grass" : "median", a.Item1, a.Item2, b.Item2, b.Item1, Vector3.Up, collide);
                 Quad("kerb", a.Item3, b.Item3, b.Item1, a.Item1, Vector3.Up, collide);
                 Quad("kerb", a.Item4, b.Item4, b.Item2, a.Item2, Vector3.Up, collide);
             }
@@ -838,6 +908,10 @@ public partial class CountyDetail : Node3D
             _ => (Array.Empty<string>(), 0, 20, 0),
         };
         var idHash = road.Id.Aggregate(17L, (h, ch) => h * 31 + ch);
+        // parked cars only where they are clear of the outer traffic lane (on a road about 16 m wide
+        // the traffic drove through them)
+        var (lanes, inner) = RoadGraph.LanesOf(road.Kind, road.Width);
+        if (half < inner + 3.5 * (lanes - 1) + 3.4) carEvery = 0;
         double s = 0;
         for (var i = 0; i < pts.Count - 1; i++)
         {
@@ -854,8 +928,10 @@ public partial class CountyDetail : Node3D
                 var kept = false;
                 foreach (var k in keepOut) if (k.Contains(county)) { kept = true; break; }
                 if (kept) continue;
-                if (road.Kind == RoadKind.Boulevard && cell % 8 == 0 && !County.NearOtherRoad(county, road, 4))
-                    Put(Rand(idHash, cell, 1) < 0.5 ? "palm_tall" : "palm_skinny", new Vector3(p2.X, y + Kerb, p2.Y), new Vec2(dir.X, dir.Y));   // the median
+                // the median's planting: palms down the boulevard, palms and jacarandas down an avenue
+                if ((road.Kind == RoadKind.Boulevard || road.Kind == RoadKind.Avenue && road.Width >= 24) && cell % 8 == 0 && !County.NearOtherRoad(county, road, 9))
+                    Put(road.Kind == RoadKind.Avenue && Rand(idHash, cell, 3) < 0.35 ? "jacaranda" : Rand(idHash, cell, 1) < 0.5 ? "palm_tall" : "palm_skinny",
+                        new Vector3(p2.X, y + Kerb, p2.Y), new Vec2(dir.X, dir.Y));
                 foreach (var side in new[] { -1, 1 })
                 {
                     var off = normal * side;
@@ -869,6 +945,7 @@ public partial class CountyDetail : Node3D
                     if (road.Kind is RoadKind.Avenue or RoadKind.Boulevard && cell % 60 == (side > 0 ? 30 : 0) && walk >= 3.5f)
                     {
                         Put("bus_stop_shelter", W(half + walk * 0.62f, Kerb), facing);
+                        BusStops.Add((W(half + walk * 0.62f, Kerb), new Vector3(-off.X, 0, -off.Y)));
                         // waiting under and beside it, facing the road
                         var stop = W(half + walk * 0.62f, Kerb);
                         for (var k = -1; k <= 1; k++) Stands.Add((stop + new Vector3(dir.X, 0, dir.Y) * (k * 1.3f) + new Vector3(off.X, 0, off.Y) * -0.4f, Mathf.Atan2(off.X, off.Y)));
@@ -879,6 +956,7 @@ public partial class CountyDetail : Node3D
                     {
                         var bench = W(half + walk * 0.55f, Kerb);
                         Put("bus_bench", bench, facing);
+                        BusStops.Add((bench, new Vector3(-off.X, 0, -off.Y)));
                         for (var k = 0; k < 2; k++) Stands.Add((bench + new Vector3(dir.X, 0, dir.Y) * (1.6f + k * 0.9f), Mathf.Atan2(off.X, off.Y)));
                         continue;
                     }

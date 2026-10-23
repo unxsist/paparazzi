@@ -150,6 +150,7 @@ public partial class Main : Node3D
         // the street's own traffic, or (with the county round it) the county's cars driving through it
         var traffic = new Traffic { Name = "Traffic", Street = _street, Signals = signals, Cars = !county };
         AddChild(traffic);
+        if (county && GetNodeOrNull<County>("County") is { } signalCounty) AddChild(new CountySignals { Name = "CountySignals", County = signalCounty });
         if (county && GetNodeOrNull<County>("County") is { } countyNode && !OS.GetCmdlineUserArgs().Contains("--notraffic"))
             AddChild(new CountyTraffic { Name = "CountyTraffic", County = countyNode, Signals = signals });
         if (!OS.GetCmdlineUserArgs().Contains("--nocrowd"))

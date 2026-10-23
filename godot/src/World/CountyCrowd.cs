@@ -368,11 +368,13 @@ public partial class CountyCrowd : Node3D
             var next = options[(int)(_rng.Randi() % (uint)options.Count)];
             p.Forward = next.A == nodeId;
             p.Edge = next;
-            // the nearer side of the next street, now and then the far one (they cross)
+            // the nearer side of the next street, now and then the far one (they cross, the short way:
+            // never diagonally through the middle of a big junction)
             var s0 = p.Forward ? 1.5 : next.Length - 1.5;
             var a = Walkway(next, s0, 1); var b = Walkway(next, s0, -1);
             var near = from.DistanceTo(a) < from.DistanceTo(b) ? 1 : -1;
-            p.Side = _rng.Randf() < 0.25f ? -near : near;
+            var far = near > 0 ? b : a;
+            p.Side = _rng.Randf() < 0.25f && Flat(far - from) < 16 ? -near : near;
         }
         p.S = p.Forward ? 1.5 : p.Edge.Length - 1.5;
         p.From = from;

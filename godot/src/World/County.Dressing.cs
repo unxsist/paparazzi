@@ -255,14 +255,14 @@ public partial class County
             ["tree"] = (Flora.Tree.Value, _plants ??= CutMaterial(Solid), true, 1100, true),
             ["palm"] = (Flora.Palm.Value, _palms ??= CutMaterial(TwoSided), true, 1300, true),
             ["pine"] = (Flora.Pine.Value, _plants ??= CutMaterial(Solid), true, 1000, true),
-            ["shrub"] = (Flora.Shrub.Value, _plants ??= CutMaterial(Solid), true, 700, true),
-            ["post"] = (Flora.LampPost.Value, _plants ??= CutMaterial(Solid), true, 450, true),
+            ["shrub"] = (Flora.Shrub.Value, Uncut, true, 700, true),
+            ["post"] = (Flora.LampPost.Value, Uncut, true, 450, true),
             ["aircon"] = (Flora.AirCon.Value, _plants ??= CutMaterial(Solid), true, 450, true),
             ["tower"] = (Flora.WaterTower.Value, _plants ??= CutMaterial(Solid), true, 800, true),
-            ["umbrella0"] = (Flora.Umbrella[0].Value, _plants ??= CutMaterial(Solid), true, 450, true),
-            ["umbrella1"] = (Flora.Umbrella[1].Value, _plants ??= CutMaterial(Solid), true, 450, true),
-            ["umbrella2"] = (Flora.Umbrella[2].Value, _plants ??= CutMaterial(Solid), true, 450, true),
-            ["hut"] = (Flora.Hut.Value, _plants ??= CutMaterial(Solid), true, 900, true),
+            ["umbrella0"] = (Flora.Umbrella[0].Value, Uncut, true, 450, true),
+            ["umbrella1"] = (Flora.Umbrella[1].Value, Uncut, true, 450, true),
+            ["umbrella2"] = (Flora.Umbrella[2].Value, Uncut, true, 450, true),
+            ["hut"] = (Flora.Hut.Value, Uncut, true, 900, true),
             ["bulb"] = (new QuadMesh { Size = new Vector2(1.3f, 1.3f) }, _bulbs ??= Glow(true, 2.4f), false, 2500, false),
             ["pool"] = (new PlaneMesh { Size = Vector2.One }, _pools ??= Glow(false, 0.35f), false, 600, false),
         };
@@ -284,7 +284,8 @@ public partial class County
                     Name = $"{group.Key}_{key.Item1}_{key.Item2}", Multimesh = mm, Position = o, MaterialOverride = material, VisibilityRangeEnd = range,
                     CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
                 };
-                if (group.Key is "tree" or "palm" or "pine" or "shrub" or "aircon" or "tower") inst.SetMeta(Flash.Look.Cutaway.Meta, true);
+                // the rooftop things open with their roofs in the see-through hole; trees and the street's things stay whole
+                if (group.Key is "aircon" or "tower" or "tree" or "palm" or "pine") inst.SetMeta(Flash.Look.Cutaway.Meta, true);
                 _built!.AddChild(inst);
                 _ranged.Add((inst, range));
                 if (group.Key is "bulb" or "pool") { _nightLights.Add((inst, key, detail)); inst.Visible = false; }

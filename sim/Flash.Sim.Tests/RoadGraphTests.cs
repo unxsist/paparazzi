@@ -24,6 +24,55 @@ public class RoadGraphTests
     }
 
     [Fact]
+    public void LandmarksStandClearOfTheRoads()
+    {
+        // a landmark's block on a road showed as a building in the street (the Hotel Coronado on Isla Dorada)
+        var layout = Layout.Value;
+        var bad = new List<string>();
+        foreach (var l in layout.Landmarks)
+        {
+            if (layout.Def.Landmarks.FirstOrDefault(d => d.Id == l.Id) is not { Built: true } || l.Id == "ferris_wheel") continue;
+            var on = RoadsUnder(layout, l, l.At);
+            if (on.Count == 0) continue;
+            // the nearest clear spot (for the content: a spiral out in 5 m steps)
+            Vec2? clear = null;
+            for (var r = 5.0; r <= 300 && clear is null; r += 5)
+                for (var a = 0.0; a < Math.PI * 2 && clear is null; a += 5 / r)
+                {
+                    var p = l.At + new Vec2(Math.Cos(a), Math.Sin(a)) * r;
+                    if (layout.IsLand(p) && RoadsUnder(layout, l, p).Count == 0) clear = p;
+                }
+            bad.Add($"{l.Id} on {string.Join(", ", on)} (clear at {(clear is { } c ? $"[{c.X:0}, {c.Z:0}]" : "none within 300 m")})");
+        }
+        Assert.True(bad.Count == 0, string.Join("; ", bad));
+    }
+
+    /// <summary>The roads a landmark's footprint at <paramref name="at"/> lies on (not those passing high over it).</summary>
+    private static List<string> RoadsUnder(CountyLayout layout, Landmark l, Vec2 at)
+    {
+        var u = l.Along.Normalized(); var v = u.Perp;
+        var on = new List<string>();
+        foreach (var r in layout.Roads)
+        {
+            if (r.Kind == RoadKind.Channel) continue;
+            var hit = false;
+            for (var i = 0; i < r.Points.Count - 1 && !hit; i++)
+            {
+                if (Geo.SegmentDistance(at, r.Points[i], r.Points[i + 1]).Item1 > Math.Max(l.W, l.D) + r.Width) continue;
+                if (r.HeightAt(i) - layout.Terrain.Height(r.Points[i]) > l.H + 2) continue;   // a raised road passes over a low landmark
+                var len = Vec2.Distance(r.Points[i], r.Points[i + 1]);
+                for (var t = 0.0; t <= len && !hit; t += 1.5)
+                {
+                    var p = Vec2.Lerp(r.Points[i], r.Points[i + 1], len < 1e-6 ? 0 : t / len) - at;
+                    hit = Math.Abs(p.Dot(u)) < l.W / 2 + r.Width / 2 + 1 && Math.Abs(p.Dot(v)) < l.D / 2 + r.Width / 2 + 1;
+                }
+            }
+            if (hit) on.Add(r.Id);
+        }
+        return on;
+    }
+
+    [Fact]
     public void FreewaysPassOverTheStreets()
     {
         // a deck crossing a street is no junction: no freeway node joins a street more than 3 m below it

@@ -262,7 +262,8 @@ public partial class StoryUi : CanvasLayer
         _talking = true;
         _box.Visible = !_phone && !cinematic;
         _prompt.Visible = false;
-        Game.Instance.Talking = true;
+        // a call on the phone leaves Lou riding (steer, throttle, brake); face to face and filmed talks hold him
+        Game.Instance.Talking = !_phone;
         if (_phone)
         {
             Flash.Audio.Sounds.Play("phone");
