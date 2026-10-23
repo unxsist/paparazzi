@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-10-23 (6)
+
+A frame report from an M4 Pro: 19 to 42 ms a frame at half resolution, 53 million triangles and 2,250 draws a frame in
+Eastside. Halving the resolution again saved 2 ms: the frame went on geometry, not pixels.
+- The detailed districts (Eastside, Starlight) drew their kit buildings in 256 m batches, one
+  MultiMesh per model per chunk: the renderer culls a MultiMesh whole, so a view a hundred metres
+  across drew every building of up to four chunks, at full detail (a building is 18,000 to 47,000
+  triangles), again for each shadow split, each building as 27 surfaces. Where they stood that was 46
+  of the 48 million triangles. Now: batches of 64 m; simpler versions of every model for the
+  distance (LODs); one welded, simplified shadow mesh per model drawn only into the shadow maps
+  (one draw per split, not 27, with the cheapest shader); and past 150 m a far version that keeps
+  the colours, the lit windows, the neon and the glass in a few surfaces. Where they stood: 2,065
+  draws and 47.7 million triangles became about 330 draws and 1.4 million. A wide shot over
+  Starlight: 1,500 draws and 32.7 million triangles became 1,140 draws and under 2.4 million; the
+  viewfinder looking down a street there: 7,300 draws (64 m batches, no far versions) became 3,100.
+- The traffic draws only the cars in view (and near enough its edge to throw a shadow into it),
+  each with the same one-surface shadow.
+- Dynamic resolution on a Mac: Metal has no GPU timer, so the scale could only ever go down (theirs
+  stood at the 50% floor). Without a timer it now climbs back a step after a few seconds with no
+  slow frame, waiting longer each time a climb has to be undone.
+- GI (SDFGI) is off once in an existing settings file, as in every preset since it turned the
+  county's shade near-black; theirs was still on from the old Ultra (it re-voxelised the districts as
+  the camera moved, slow on Apple GPUs). The toggle stays.
+- Junctions in the districts: a side street's sidewalks were drawn straight across the road it
+  meets, and Sunset's planted median ran through every junction at the very height of the
+  sidewalks crossing it (they flickered against each other). Sidewalks and the median now stop at
+  the crossing road, with a kerb at their ends; the centre lines stop short as paint does.
+- F8: the script column was Godot's worst process time of each second including rendering (so it
+  read more than the frame); it is now the time from the first node's _Process to the last's. The
+  GPU column says n/a where the driver has no timer (Metal). New columns: the shadow maps' draws
+  and triangles, how far Lou moved during the test (stand still); new steps: no GI, no district
+  detail; the camera-raised step is the viewfinder; a setting already off is skipped.
+
 ## 2026-10-23 (5)
 
 A pass on what was broken: flicker, cars on the overpass seen from below, see-through overpasses, colour banding,

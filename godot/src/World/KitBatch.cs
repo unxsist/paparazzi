@@ -7,12 +7,68 @@ namespace Flash.World;
 /// share everything but their colour become one surface, each vertex carrying its colour in CUSTOM0
 /// (linear), on a copy of their material with albedo_from_custom (surface.gdshaderinc). A building
 /// drops from about 75 surfaces to about 10; MultiMeshes of them are a few draws per kind per chunk.
-/// Materials of other shaders (glass) merge only with themselves.
+/// Materials of other shaders (glass) merge only with themselves. Each merged mesh gets simpler
+/// versions for the distance (mesh LODs, which the renderer picks per MultiMesh), and a shadow
+/// mesh: every opaque surface welded into one, also with LODs, drawn only into the shadow maps by
+/// its own MultiMesh (<see cref="Add"/>), so a building is one draw per shadow split, not thirty,
+/// with the cheapest shader there is. And a far version: the plain surfaces of each shader in one,
+/// on the walls' material, the colours kept per vertex (the lit windows, neon, pictures and glass as
+/// they are), which takes over past a distance (a visibility range): a wide shot or a look down
+/// the street through the viewfinder draws a few surfaces per building, not thirty.
 /// </summary>
 public static class KitBatch
 {
     /// <summary>A model's meshes (merged) with where each sits in the model.</summary>
-    public sealed record Part(ArrayMesh Mesh, Transform3D Local);
+    public sealed record Part(ArrayMesh Mesh, Transform3D Local, ArrayMesh? Shadow, ArrayMesh? Far);
+
+    /// <summary>Harness (--nolods): the merged meshes as they were, every surface casting its own shadow.</summary>
+    public static bool Plain { get; set; }
+    /// <summary>Harness (--kitdump): print each merged surface's material key.</summary>
+    public static bool Dump { get; set; }
+
+    /// <summary>
+    /// What the shadow meshes are drawn with: one-sided, as the surfaces they stand for (a roof seen
+    /// from a street lamp below casts nothing); the two-sided surfaces are in them both ways round.
+    /// </summary>
+    private static readonly StandardMaterial3D ShadowMaterial = new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+
+    /// <summary>
+    /// Copies of a part under <paramref name="parent"/>: a MultiMesh of its surfaces (no shadow of
+    /// their own when it has a shadow mesh) and, if <paramref name="shadows"/>, one of its shadow
+    /// mesh that only the shadow maps see. Returns the visible one.
+    /// </summary>
+    public static MultiMeshInstance3D Add(Node3D parent, string name, Part part, IReadOnlyList<Transform3D> xfs, bool shadows, uint layers = 1, float farFrom = 0)
+    {
+        var inst = Instances(name, part.Mesh, part.Local, xfs, layers);
+        inst.CastShadow = shadows && part.Shadow is null ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
+        parent.AddChild(inst);
+        if (farFrom > 0 && part.Far is not null)
+        {
+            // the far version from farFrom (to the batch's centre); the full one is its child in
+            // the visibility tree, so exactly one of the two shows (no fade: no dithered grain)
+            var far = Instances(name + "_far", part.Far, part.Local, xfs, layers);
+            far.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            far.VisibilityRangeBegin = farFrom;
+            far.VisibilityRangeBeginMargin = 8;
+            parent.AddChild(far);
+            inst.VisibilityParent = inst.GetPathTo(far);
+        }
+        if (shadows && part.Shadow is not null)
+        {
+            var shadow = Instances(name + "_shadow", part.Shadow, part.Local, xfs, layers);
+            shadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
+            shadow.GIMode = GeometryInstance3D.GIModeEnum.Disabled;
+            parent.AddChild(shadow);
+        }
+        return inst;
+    }
+
+    private static MultiMeshInstance3D Instances(string name, Mesh mesh, Transform3D local, IReadOnlyList<Transform3D> xfs, uint layers)
+    {
+        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = xfs.Count };
+        for (var i = 0; i < xfs.Count; i++) mm.SetInstanceTransform(i, xfs[i] * local);
+        return new MultiMeshInstance3D { Name = name, Multimesh = mm, Layers = layers };
+    }
 
     private static readonly Dictionary<string, Part[]?> Cache = new();
     private static readonly Dictionary<string, Material> MergedMaterials = new();
@@ -34,8 +90,10 @@ public static class KitBatch
             sources.Add((mi, local));
         }
         var parts = new List<Part>();
-        if (Merge(sources) is { } merged) parts.Add(new Part(merged, Transform3D.Identity));
+        var started = Time.GetTicksUsec();
+        if (Merge(sources) is var (merged, shadow, far) && merged is not null) parts.Add(new Part(merged, Transform3D.Identity, shadow, far));
         root.Free();
+        LodMs += (Time.GetTicksUsec() - started) / 1000.0;
         return Cache[asset] = parts.ToArray();
     }
 
@@ -61,7 +119,10 @@ public static class KitBatch
             .Where(n => n != "albedo").Select(n => n is "roughness" or "metallic" or "specular"
                 ? $"{n}={Math.Round(m.GetShaderParameter(n).AsSingle() * 10) / 10}" : $"{n}={m.GetShaderParameter(n)}"));
 
-    private static ArrayMesh? Merge(List<(MeshInstance3D Mi, Transform3D Local)> sources)
+    /// <summary>Time spent merging and making LODs so far (the boot log reports it).</summary>
+    public static double LodMs { get; private set; }
+
+    private static (ArrayMesh? Mesh, ArrayMesh? Shadow, ArrayMesh? Far) Merge(List<(MeshInstance3D Mi, Transform3D Local)> sources)
     {
         var groups = new Dictionary<string, Group>();
         foreach (var (mi, local) in sources)
@@ -100,25 +161,137 @@ public static class KitBatch
             if (Has(Mesh.ArrayType.Index)) foreach (var idx in arrays[(int)Mesh.ArrayType.Index].AsInt32Array()) g.I.Add(start + idx);
             else for (var k = 0; k < v.Length; k++) g.I.Add(start + k);
         }
-        if (groups.Count == 0) return null;
-        var merged = new ArrayMesh();
-        foreach (var g in groups.Values)
+        if (groups.Count == 0) return (null, null, null);
+        if (Dump) foreach (var (key, g) in groups) GD.Print($"kitbatch: {g.I.Count / 3,6} tris  {key}");
+        if (Plain)
         {
-            var arr = new Godot.Collections.Array();
-            arr.Resize((int)Mesh.ArrayType.Max);
-            arr[(int)Mesh.ArrayType.Vertex] = g.V.ToArray();
-            if (g.HasN) arr[(int)Mesh.ArrayType.Normal] = g.N.ToArray();
-            if (g.HasT) arr[(int)Mesh.ArrayType.Tangent] = g.T.ToArray();
-            if (g.HasC) arr[(int)Mesh.ArrayType.Color] = g.C.ToArray();
-            if (g.HasUV) arr[(int)Mesh.ArrayType.TexUV] = g.UV.ToArray();
-            if (g.HasUV2) arr[(int)Mesh.ArrayType.TexUV2] = g.UV2.ToArray();
-            if (g.Custom) arr[(int)Mesh.ArrayType.Custom0] = g.Cus.ToArray();
-            arr[(int)Mesh.ArrayType.Index] = g.I.ToArray();
-            var flags = g.Custom ? (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift) : 0;
-            merged.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr, null, null, flags);
-            merged.SurfaceSetMaterial(merged.GetSurfaceCount() - 1, g.Material);
+            var plain = new ArrayMesh();
+            foreach (var g in groups.Values)
+            {
+                plain.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays(g), null, null, Flags(g));
+                plain.SurfaceSetMaterial(plain.GetSurfaceCount() - 1, g.Material);
+            }
+            return (plain, null, null);
         }
-        return merged;
+        var far = FarGroups(groups);
+        return (Lodded(groups.Values), ShadowMesh(groups.Values.Where(g => !Transparent(g.Material))), far.Count < groups.Count ? Lodded(far) : null);
+    }
+
+    private static Godot.Collections.Array Arrays(Group g)
+    {
+        var arr = new Godot.Collections.Array();
+        arr.Resize((int)Mesh.ArrayType.Max);
+        arr[(int)Mesh.ArrayType.Vertex] = g.V.ToArray();
+        if (g.HasN) arr[(int)Mesh.ArrayType.Normal] = g.N.ToArray();
+        if (g.HasT) arr[(int)Mesh.ArrayType.Tangent] = g.T.ToArray();
+        if (g.HasC) arr[(int)Mesh.ArrayType.Color] = g.C.ToArray();
+        if (g.HasUV) arr[(int)Mesh.ArrayType.TexUV] = g.UV.ToArray();
+        if (g.HasUV2) arr[(int)Mesh.ArrayType.TexUV2] = g.UV2.ToArray();
+        if (g.Custom) arr[(int)Mesh.ArrayType.Custom0] = g.Cus.ToArray();
+        arr[(int)Mesh.ArrayType.Index] = g.I.ToArray();
+        return arr;
+    }
+
+    private static Mesh.ArrayFormat Flags(Group g) => g.Custom ? (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift) : 0;
+
+    /// <summary>The groups as one mesh with LODs (the renderer swaps to simpler ones with the distance).</summary>
+    private static ArrayMesh Lodded(IEnumerable<Group> groups)
+    {
+        var lods = new ImporterMesh();
+        foreach (var g in groups) lods.AddSurface(Mesh.PrimitiveType.Triangles, Arrays(g), null, null, g.Material, "", (ulong)Flags(g));
+        lods.GenerateLods(60, 0, new Godot.Collections.Array());
+        return lods.GetMesh();
+    }
+
+    /// <summary>
+    /// The far version's surfaces: every plain group of the surface shaders (no emission, no
+    /// picture) of one shader merged, on the material of the biggest of them (the walls: their
+    /// grime and texture, so a building looks the same when it changes over); the rest (lit
+    /// windows, neon, pictures, glass, other shaders) as they are.
+    /// </summary>
+    private static List<Group> FarGroups(Dictionary<string, Group> groups)
+    {
+        static bool Plain(Group g) => g.Custom && g.HasN && g.Material is ShaderMaterial sm
+            && sm.GetShaderParameter("emission_mode").AsInt32() == 0 && !sm.GetShaderParameter("use_albedo_texture").AsBool();
+        var far = new Dictionary<string, Group>();
+        foreach (var (key, g) in groups)
+        {
+            if (!Plain(g)) { far[key] = g; continue; }
+            var shader = ((ShaderMaterial)g.Material).Shader.ResourcePath;
+            if (!far.TryGetValue(shader, out var f))
+            {
+                var walls = groups.Values.Where(o => Plain(o) && ((ShaderMaterial)o.Material).Shader.ResourcePath == shader).MaxBy(o => o.I.Count)!;
+                far[shader] = f = new Group { Custom = true, HasN = true, HasC = true, Material = walls.Material };
+            }
+            var start = f.V.Count;
+            f.V.AddRange(g.V); f.N.AddRange(g.N); f.Cus.AddRange(g.Cus);
+            // the masks (ambient occlusion, wear, grime) where the surface had them; none elsewhere
+            var masks = g.HasC && ((ShaderMaterial)g.Material).GetShaderParameter("has_masks").AsBool();
+            if (masks) f.C.AddRange(g.C);
+            else for (var k = 0; k < g.V.Count; k++) f.C.Add(new Color(1, 0, 0, 1));
+            foreach (var i in g.I) f.I.Add(start + i);
+        }
+        return far.Values.ToList();
+    }
+
+    /// <summary>Drawn from both sides (foliage, awnings): such a surface casts a shadow either way round.</summary>
+    private static bool TwoSided(Material m) => m switch
+    {
+        BaseMaterial3D b => b.CullMode == BaseMaterial3D.CullModeEnum.Disabled,
+        ShaderMaterial sm => sm.Shader?.Code.Contains("cull_disabled") == true,
+        _ => false,
+    };
+
+    /// <summary>Glass and the like: no shadow (as before: the renderer leaves blended surfaces out of the shadow maps).</summary>
+    private static bool Transparent(Material m) => m switch
+    {
+        BaseMaterial3D b => b.Transparency != BaseMaterial3D.TransparencyEnum.Disabled,
+        ShaderMaterial sm => sm.Shader?.Code.Contains("blend_") == true || sm.Shader?.ResourcePath.Contains("glass") == true,
+        _ => false,
+    };
+
+    /// <summary>
+    /// The opaque surfaces as one, positions only, welded where they meet (to the millimetre) so
+    /// the simplifier can fold small parts away, with LODs. Null when nothing is opaque.
+    /// </summary>
+    private static ArrayMesh? ShadowMesh(IEnumerable<Group> opaque)
+    {
+        var at = new Dictionary<(long, long, long), int>();
+        var verts = new List<Vector3>();
+        var idx = new List<int>();
+        int Weld(Vector3 v)
+        {
+            var key = ((long)Math.Round(v.X * 1000), (long)Math.Round(v.Y * 1000), (long)Math.Round(v.Z * 1000));
+            if (!at.TryGetValue(key, out var w)) { at[key] = w = verts.Count; verts.Add(v); }
+            return w;
+        }
+        foreach (var g in opaque)
+        {
+            var both = TwoSided(g.Material);
+            for (var t = 0; t + 2 < g.I.Count; t += 3)
+            {
+                int a = Weld(g.V[g.I[t]]), b = Weld(g.V[g.I[t + 1]]), c = Weld(g.V[g.I[t + 2]]);
+                idx.Add(a); idx.Add(b); idx.Add(c);
+                if (both) { idx.Add(a); idx.Add(c); idx.Add(b); }
+            }
+        }
+        if (idx.Count < 3) return null;
+        var normals = new Vector3[verts.Count];
+        for (var t = 0; t + 2 < idx.Count; t += 3)
+        {
+            var n = (verts[idx[t + 1]] - verts[idx[t]]).Cross(verts[idx[t + 2]] - verts[idx[t]]);
+            normals[idx[t]] += n; normals[idx[t + 1]] += n; normals[idx[t + 2]] += n;
+        }
+        for (var k = 0; k < normals.Length; k++) normals[k] = normals[k].LengthSquared() > 1e-12f ? normals[k].Normalized() : Vector3.Up;
+        var arr = new Godot.Collections.Array();
+        arr.Resize((int)Mesh.ArrayType.Max);
+        arr[(int)Mesh.ArrayType.Vertex] = verts.ToArray();
+        arr[(int)Mesh.ArrayType.Normal] = normals;
+        arr[(int)Mesh.ArrayType.Index] = idx.ToArray();
+        var im = new ImporterMesh();
+        im.AddSurface(Mesh.PrimitiveType.Triangles, arr, null, null, ShadowMaterial);
+        im.GenerateLods(180, 0, new Godot.Collections.Array());
+        return im.GetMesh();
     }
 
     /// <summary>One material per kind of surface, shared by every merged model: the colour comes from the vertices.</summary>

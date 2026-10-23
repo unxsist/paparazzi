@@ -174,7 +174,12 @@ public sealed class Settings
                     if (cfg.HasSectionKey(d.Tab, d.Key)) s._v[d.Key] = (float)cfg.GetValue(d.Tab, d.Key).AsDouble();
                 // 2: debanding on (the sky's and the haze's soft gradients banded in 8 bits); its
                 // noise is below one step of the screen's colour, never a visible grain
-                if ((int)cfg.GetValue("meta", "version", 1).AsDouble() < 2) s._v["debanding"] = 1;
+                var version = (int)cfg.GetValue("meta", "version", 1).AsDouble();
+                if (version < 2) s._v["debanding"] = 1;
+                // 3: GI (SDFGI) off, as in every preset since it turned the county's shade near-black;
+                // left on from the old Ultra it re-voxelised the districts as the camera moved (slow on Apple GPUs)
+                if (version < 3) s._v["gi"] = 0;
+                if (version < 3 && (int)s["preset"] == Custom) s._v["preset"] = s.MatchingPreset();
             }
         }
         Current = s;
@@ -201,7 +206,7 @@ public sealed class Settings
         if (Harness) return;
         var cfg = new ConfigFile();
         foreach (var d in Defs) cfg.SetValue(d.Tab, d.Key, this[d.Key]);
-        cfg.SetValue("meta", "version", 2);
+        cfg.SetValue("meta", "version", 3);
         var err = cfg.Save(Path);
         if (err != Error.Ok) GD.PushWarning($"settings: could not save {Path}: {err}");
     }

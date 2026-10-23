@@ -36,7 +36,7 @@ public partial class CountyDetail : Node3D
         BuildStreets(layout);
         // every model merged now, on the title screen, not the first time Lou rides past one
         foreach (var asset in _items.Values.SelectMany(l => l).Select(i => i.Asset).Distinct().ToList()) KitBatch.Parts(asset);
-        GD.Print($"county detail: {_items.Values.Sum(l => l.Count)} pieces in {_items.Count} chunks, streets in {Time.GetTicksMsec() - started} ms");
+        GD.Print($"county detail: {_items.Values.Sum(l => l.Count)} pieces in {_items.Count} chunks, streets in {Time.GetTicksMsec() - started} ms (models merged, with LODs, in {KitBatch.LodMs:0} ms so far)");
     }
 
     /// <summary>
@@ -105,29 +105,42 @@ public partial class CountyDetail : Node3D
         foreach (var key in _items.Keys.Where(k => !_loaded.ContainsKey(k) && Distance(k, at) < Near)) Load(key);
     }
 
+    /// <summary>
+    /// A chunk's pieces are batched in squares this wide (one MultiMesh per model per square). The
+    /// renderer culls, picks a mesh LOD and fills the shadow splits per MultiMesh, so a batch as wide
+    /// as the chunk drew a whole 256 m of buildings, three times, for a view a hundred metres across
+    /// (Eastside: 47 million triangles a frame; 1.4 million in 64 m squares). Smaller squares cut a
+    /// little more in play but multiply the draws of a wide shot (32 m: 3,700 over Starlight).
+    /// </summary>
+    public static float Batch { get; set; } = 64;
+
+    /// <summary>
+    /// From this far (camera to a batch's centre) a batch draws its models' far versions (KitBatch):
+    /// never in the street camera's view, which ends nearer; through the viewfinder down a street
+    /// and in a cutscene's wide shot, where a building is a few pixels, a few surfaces instead of thirty.
+    /// </summary>
+    public static float FarFrom { get; set; } = 150;
+
     private void Load((int, int) key)
     {
         using var timer = Flash.App.Perf.Time("detail cell");
         var node = new Node3D { Name = $"Cell_{key.Item1}_{key.Item2}" };
-        var o = new Vector3(key.Item1 * Cell, 0, key.Item2 * Cell);
-        node.Position = o;
-        foreach (var group in _items[key].GroupBy(i => i.Asset))
+        AddChild(node);
+        var batch = Batch;
+        foreach (var square in _items[key].GroupBy(i => ((int)Mathf.Floor(i.Xf.Origin.X / batch), (int)Mathf.Floor(i.Xf.Origin.Z / batch))))
         {
-            var parts = KitBatch.Parts(group.Key);
-            if (parts is null) continue;
-            var list = group.ToList();
-            foreach (var part in parts)
+            var o = new Vector3(square.Key.Item1 * batch, 0, square.Key.Item2 * batch);
+            var holder = new Node3D { Name = $"Batch_{square.Key.Item1}_{square.Key.Item2}", Position = o };
+            node.AddChild(holder);
+            foreach (var group in square.GroupBy(i => i.Asset))
             {
-                var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = part.Mesh, InstanceCount = list.Count };
-                for (var i = 0; i < list.Count; i++)
-                    mm.SetInstanceTransform(i, new Transform3D(list[i].Xf.Basis, list[i].Xf.Origin - o) * part.Local);
-                var inst = new MultiMeshInstance3D { Name = group.Key, Multimesh = mm, Layers = County.Layer };
-                if (Small.Contains(group.Key)) inst.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                inst.SetMeta(Flash.Look.Cutaway.Meta, true);
-                node.AddChild(inst);
+                var parts = KitBatch.Parts(group.Key);
+                if (parts is null) continue;
+                var xfs = group.Select(i => new Transform3D(i.Xf.Basis, i.Xf.Origin - o)).ToList();
+                foreach (var part in parts)
+                    KitBatch.Add(holder, group.Key, part, xfs, shadows: !Small.Contains(group.Key), County.Layer, FarFrom).SetMeta(Flash.Look.Cutaway.Meta, true);
             }
         }
-        AddChild(node);
         _loaded[key] = node;
         foreach (var chunk in ChunksOf(key)) County.SetDetailShown(chunk, true);
     }
@@ -211,6 +224,7 @@ public partial class CountyDetail : Node3D
         _materials["median"] = Surfaces.Plain("soil", C("#6f5a45"));
         var collide = new List<Vector3>();
         var runs = DetailRuns(layout);
+        IndexAsphalt(layout, runs);
         foreach (var run in runs)
         {
             var road = run.Road;
@@ -222,19 +236,11 @@ public partial class CountyDetail : Node3D
             var (kl, kr) = Offsets(pts, ys.Select(v => v + Kerb).ToList(), half);
             var (ol, or) = Offsets(pts, ys.Select(v => v + Kerb).ToList(), half + walk);
             for (var i = 0; i < pts.Count - 1; i++)
-            {
                 Quad("asphalt", rl[i], rr[i], rr[i + 1], rl[i + 1], Vector3.Up);
-                // sidewalks, their tops and kerbs collide (Lou steps up them)
-                Quad("sidewalk", kl[i], ol[i], ol[i + 1], kl[i + 1], Vector3.Up, collide);
-                Quad("sidewalk", kr[i], or[i], or[i + 1], kr[i + 1], Vector3.Up, collide);
-                Quad("kerb", rl[i], rl[i + 1], kl[i + 1], kl[i], Vector3.Up, collide);
-                Quad("kerb", rr[i], rr[i + 1], kr[i + 1], kr[i], Vector3.Up, collide);
-                var down = new Vector3(0, -Kerb - 0.06f, 0);
-                Quad("kerb", ol[i], ol[i + 1], ol[i + 1] + down, ol[i] + down, Vector3.Up);
-                Quad("kerb", or[i], or[i + 1], or[i + 1] + down, or[i] + down, Vector3.Up);
-            }
+            Sidewalk(road, pts, rl, kl, ol, collide);
+            Sidewalk(road, pts, rr, kr, or, collide);
             if (road.Kind == RoadKind.Boulevard) Median(road, run, pts, ys, collide);
-            else if (road.Kind is RoadKind.Street or RoadKind.Avenue) CentreLine(pts, ys);
+            else if (road.Kind is RoadKind.Street or RoadKind.Avenue) CentreLine(road, pts, ys);
             Furniture(layout, road, run, pts, ys, half, walk);
         }
         Crosswalks(layout, runs);
@@ -253,8 +259,90 @@ public partial class CountyDetail : Node3D
             County.AddSurfaces(g.Key, g.Select(x => x.v));
     }
 
-    /// <summary>A dashed white line down the middle: 3 m painted, 6 m gap.</summary>
-    private void CentreLine(List<Vector2> pts, List<float> ys)
+    /// <summary>The at-grade roads of the districts, as segments (world x, z), for <see cref="OnOtherAsphalt"/>.</summary>
+    private readonly List<(Vector2 A, Vector2 B, float Half, string Id)> _asphalt = new();
+    private readonly Dictionary<(int, int), List<int>> _asphaltGrid = new();
+    private const float AsphaltCell = 32;
+
+    private void IndexAsphalt(CountyLayout layout, List<Run> runs)
+    {
+        var o = layout.Def.Origin;
+        foreach (var run in runs)
+            for (var k = 0; k + 1 < run.Idx.Count; k++)
+            {
+                var a = run.Road.Points[run.Idx[k]]; var b = run.Road.Points[run.Idx[k + 1]];
+                var seg = (new Vector2((float)(a.X - o.X), (float)(a.Z - o.Z)), new Vector2((float)(b.X - o.X), (float)(b.Z - o.Z)), (float)run.Road.Width / 2, run.Road.Id);
+                _asphalt.Add(seg);
+                var pad = seg.Item3 + 1;
+                for (var x = (int)Mathf.Floor((Mathf.Min(seg.Item1.X, seg.Item2.X) - pad) / AsphaltCell); x <= (int)Mathf.Floor((Mathf.Max(seg.Item1.X, seg.Item2.X) + pad) / AsphaltCell); x++)
+                for (var z = (int)Mathf.Floor((Mathf.Min(seg.Item1.Y, seg.Item2.Y) - pad) / AsphaltCell); z <= (int)Mathf.Floor((Mathf.Max(seg.Item1.Y, seg.Item2.Y) + pad) / AsphaltCell); z++)
+                {
+                    if (!_asphaltGrid.TryGetValue((x, z), out var list)) _asphaltGrid[(x, z)] = list = new();
+                    list.Add(_asphalt.Count - 1);
+                }
+            }
+    }
+
+    /// <summary>On another district road's asphalt (more than <paramref name="inset"/> m in from its edge).</summary>
+    private bool OnOtherAsphalt(Vector2 p, string self, float inset)
+    {
+        if (!_asphaltGrid.TryGetValue(((int)Mathf.Floor(p.X / AsphaltCell), (int)Mathf.Floor(p.Y / AsphaltCell)), out var list)) return false;
+        foreach (var k in list)
+        {
+            var (a, b, half, id) = _asphalt[k];
+            if (id == self) continue;
+            var ab = b - a;
+            var t = ab.LengthSquared() < 1e-6f ? 0 : Mathf.Clamp((p - a).Dot(ab) / ab.LengthSquared(), 0, 1);
+            if (p.DistanceTo(a + ab * t) < half - inset) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// One side's sidewalk (its top at kerb height), the kerb up to it and its outer edge, in 2 m
+    /// pieces; none where it would lie on another road's asphalt (a side street's sidewalk drawn
+    /// straight across the boulevard), with an end where it stops. Tops and kerbs collide.
+    /// </summary>
+    private void Sidewalk(Road road, List<Vector2> pts, Vector3[] road_, Vector3[] kerb, Vector3[] outer, List<Vector3> collide)
+    {
+        var down = new Vector3(0, -Kerb - 0.06f, 0);
+        var drawn = false;
+        (Vector3 K, Vector3 O) last = default;
+        void Cap(Vector3 k, Vector3 o)
+        {
+            // both ways round: the kerb material has one face
+            Quad("kerb", k, o, o + down, k + down, Vector3.Up);
+            Quad("kerb", o, k, k + down, o + down, Vector3.Up);
+        }
+        for (var i = 0; i < pts.Count - 1; i++)
+        {
+            var len = pts[i].DistanceTo(pts[i + 1]);
+            var pieces = Math.Max(1, (int)Math.Ceiling(len / 2));
+            for (var n = 0; n < pieces; n++)
+            {
+                float t0 = n / (float)pieces, t1 = (n + 1) / (float)pieces;
+                Vector3 R(float t) => road_[i].Lerp(road_[i + 1], t);
+                Vector3 K(float t) => kerb[i].Lerp(kerb[i + 1], t);
+                Vector3 O(float t) => outer[i].Lerp(outer[i + 1], t);
+                var mid = (K((t0 + t1) / 2) + O((t0 + t1) / 2)) / 2;
+                if (OnOtherAsphalt(new Vector2(mid.X, mid.Z), road.Id, 0.3f))
+                {
+                    if (drawn) Cap(last.K, last.O);
+                    drawn = false;
+                    continue;
+                }
+                if (!drawn) Cap(K(t0), O(t0));
+                drawn = true;
+                last = (K(t1), O(t1));
+                Quad("sidewalk", K(t0), O(t0), O(t1), K(t1), Vector3.Up, collide);
+                Quad("kerb", R(t0), R(t1), K(t1), K(t0), Vector3.Up, collide);
+                Quad("kerb", O(t0), O(t1), O(t1) + down, O(t0) + down, Vector3.Up);
+            }
+        }
+    }
+
+    /// <summary>A dashed white line down the middle: 3 m painted, 6 m gap; none across a junction (paint stops at the crossing road).</summary>
+    private void CentreLine(Road road, List<Vector2> pts, List<float> ys)
     {
         double carried = 0;
         for (var i = 0; i < pts.Count - 1; i++)
@@ -267,6 +355,7 @@ public partial class CountyDetail : Node3D
             {
                 var e = Mathf.Min(len, (float)s + 3);
                 var p0 = a + dir * (float)s; var p1 = a + dir * e;
+                if (OnOtherAsphalt((p0 + p1) / 2, road.Id, -1.5f)) continue;
                 var y0 = Mathf.Lerp(ys[i], ys[i + 1], (float)s / len) + 0.035f; var y1 = Mathf.Lerp(ys[i], ys[i + 1], e / len) + 0.035f;
                 Quad("paint", new Vector3(p0.X + side.X, y0, p0.Y + side.Y), new Vector3(p0.X - side.X, y0, p0.Y - side.Y),
                     new Vector3(p1.X - side.X, y1, p1.Y - side.Y), new Vector3(p1.X + side.X, y1, p1.Y + side.Y), Vector3.Up);
@@ -276,17 +365,45 @@ public partial class CountyDetail : Node3D
         }
     }
 
-    /// <summary>Sunset's planted median: a raised strip of soil down the middle with palms.</summary>
+    /// <summary>
+    /// Sunset's planted median: a raised strip of soil down the middle with palms, in 2 m pieces,
+    /// stopping short of every crossing road (its top is at kerb height, like the crossing's
+    /// sidewalks: drawn through a junction the two flickered against each other), with ends.
+    /// </summary>
     private void Median(Road road, Run run, List<Vector2> pts, List<float> ys, List<Vector3> collide)
     {
         var (ml, mr) = Offsets(pts, ys.Select(v => v + Kerb).ToList(), 2);
         var (bl, br) = Offsets(pts, ys.Select(v => v + 0.02f).ToList(), 2);
+        var origin = County.Layout!.Def.Origin;
+        var open = false;
+        (Vector3 Ml, Vector3 Mr, Vector3 Bl, Vector3 Br) last = default;
+        void Cap((Vector3 Ml, Vector3 Mr, Vector3 Bl, Vector3 Br) e) => Quad("kerb", e.Bl, e.Br, e.Mr, e.Ml, Vector3.Up, collide);
         for (var i = 0; i < pts.Count - 1; i++)
         {
-            Quad("median", ml[i], mr[i], mr[i + 1], ml[i + 1], Vector3.Up, collide);
-            Quad("kerb", bl[i], bl[i + 1], ml[i + 1], ml[i], Vector3.Up, collide);
-            Quad("kerb", br[i], br[i + 1], mr[i + 1], mr[i], Vector3.Up, collide);
+            var len = pts[i].DistanceTo(pts[i + 1]);
+            var pieces = Math.Max(1, (int)Math.Ceiling(len / 2));
+            for (var k = 0; k < pieces; k++)
+            {
+                float t0 = k / (float)pieces, t1 = (k + 1) / (float)pieces;
+                var mid = pts[i].Lerp(pts[i + 1], (t0 + t1) / 2);
+                var clear = !County.NearOtherRoad(new Vec2(mid.X + origin.X, mid.Y + origin.Z), road, 9);
+                (Vector3, Vector3, Vector3, Vector3) At(float t) => (ml[i].Lerp(ml[i + 1], t), mr[i].Lerp(mr[i + 1], t), bl[i].Lerp(bl[i + 1], t), br[i].Lerp(br[i + 1], t));
+                var a = At(t0); var b = At(t1);
+                if (!clear)
+                {
+                    if (open) Cap((last.Mr, last.Ml, last.Br, last.Bl));   // the end facing the junction
+                    open = false;
+                    continue;
+                }
+                if (!open) Cap(a);
+                open = true;
+                last = b;
+                Quad("median", a.Item1, a.Item2, b.Item2, b.Item1, Vector3.Up, collide);
+                Quad("kerb", a.Item3, b.Item3, b.Item1, a.Item1, Vector3.Up, collide);
+                Quad("kerb", a.Item4, b.Item4, b.Item2, a.Item2, Vector3.Up, collide);
+            }
         }
+        if (open) Cap((last.Mr, last.Ml, last.Br, last.Bl));
     }
 
     /// <summary>Zebra stripes across a road either side of where a detailed road crosses it.</summary>

@@ -42,8 +42,9 @@ public partial class Perf : Node
     private int _frames;
     private bool _scan;
     private int _scanFrame = -1;
+    private int _scanFrom = 30;
     private readonly List<(string Name, Func<IEnumerable<Node3D>> Nodes)> _parts = new();
-    private int _baseline;
+    private (long Draws, long ShadowDraws, long Tris, long ShadowTris, long Objects) _baseline;
     private ulong _last;
 
     public override void _Ready()
@@ -51,6 +52,7 @@ public partial class Perf : Node
         var args = OS.GetCmdlineUserArgs();
         _on = args.Contains("--perf");
         _scan = args.Contains("--drawscan");
+        if (Array.IndexOf(args, "--scanfrom") is var sf && sf >= 0 && sf + 1 < args.Length) _scanFrom = int.Parse(args[sf + 1]);   // harness: start later (a raised viewfinder)
         ProcessPriority = -1000;
         if (!_scan) return;
         var root = GetParent();
@@ -106,23 +108,41 @@ public partial class Perf : Node
         _second = 0; _frames = 0; _worstProcess = _worstPhysics = _worstFrame = 0;
     }
 
-    /// <summary>From frame 30: the whole frame's draws, then each part hidden in turn (two frames each: the count is the last frame's).</summary>
+    /// <summary>
+    /// From frame 30 (--scanfrom N): the whole frame's draws and triangles (the camera's passes and the shadows'
+    /// apart), then each part hidden in turn (three frames each: the count is the last frame's).
+    /// </summary>
     private void Scan()
     {
-        var f = (int)Engine.GetProcessFrames();
-        if (f < 30) return;
-        var draws = (int)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame);
-        var step = (f - 30) / 3;
-        var phase = (f - 30) % 3;
+        var f = (int)Engine.GetProcessFrames() - _scanFrom;
+        if (f < 0) return;
+        var step = f / 3;
+        var phase = f % 3;
         if (phase != 0) return;
-        if (step == 0) { _baseline = draws; GD.Print($"drawscan: everything {draws} draws, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalObjectsInFrame)} objects"); }
+        var now = Counts(GetViewport().GetViewportRid());
+        if (step == 0)
+        {
+            _baseline = now;
+            GD.Print($"drawscan: everything {now.Draws} draws ({now.ShadowDraws} in shadows), {now.Tris / 1000} k triangles ({now.ShadowTris / 1000} k in shadows), {now.Objects} objects; all viewports {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000} k triangles");
+        }
         else if (step - 1 < _parts.Count)
         {
             var (name, nodes) = _parts[step - 1];
-            GD.Print($"drawscan: {name,-22} {_baseline - draws,6} draws");
+            GD.Print($"drawscan: {name,-22} {_baseline.Draws - now.Draws,6} draws ({_baseline.ShadowDraws - now.ShadowDraws,5} shadows) {(_baseline.Tris - now.Tris) / 1000,7} k tris ({(_baseline.ShadowTris - now.ShadowTris) / 1000,6} k shadows)");
             foreach (var n in nodes()) n.Visible = true;
         }
         if (step < _parts.Count) foreach (var n in _parts[step].Nodes()) n.Visible = false;
         else if (step == _parts.Count + 1) GD.Print("drawscan: done");
+    }
+
+    /// <summary>A viewport's last frame: draws and triangles, all passes and the shadow passes alone.</summary>
+    public static (long Draws, long ShadowDraws, long Tris, long ShadowTris, long Objects) Counts(Rid vp)
+    {
+        long Get(RenderingServer.ViewportRenderInfoType t, RenderingServer.ViewportRenderInfo i) => RenderingServer.ViewportGetRenderInfo(vp, t, i);
+        var shadowDraws = Get(RenderingServer.ViewportRenderInfoType.Shadow, RenderingServer.ViewportRenderInfo.DrawCallsInFrame);
+        var shadowTris = Get(RenderingServer.ViewportRenderInfoType.Shadow, RenderingServer.ViewportRenderInfo.PrimitivesInFrame);
+        return (Get(RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.DrawCallsInFrame) + shadowDraws, shadowDraws,
+                Get(RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.PrimitivesInFrame) + shadowTris, shadowTris,
+                Get(RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.ObjectsInFrame));
     }
 }

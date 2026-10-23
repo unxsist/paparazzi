@@ -103,13 +103,16 @@ public partial class Main : Node3D
                 case "--zoom" when i + 1 < args.Length: _zoom = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--lens" when i + 1 < args.Length: _lens = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--nohud": Flash.Ui.Hud.Hidden = true; break;   // harness: the world alone (look captures)
+                case "--nolods": KitBatch.Plain = true; break;   // harness: the kit's merged meshes without LODs or shadow meshes (A/B)
+                case "--farfrom" when i + 1 < args.Length: CountyDetail.FarFrom = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;   // harness: where the detail's far versions take over (0: never)
+                case "--batch" when i + 1 < args.Length: CountyDetail.Batch = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;   // harness: the detail's batch size (m)
                 case "--time" when i + 1 < args.Length:
                     var hm = args[++i].Split(':');
                     Game.Instance.Clock = new Sim.Core.Clock(Sim.Core.GameTime.At(0, int.Parse(hm[0]), hm.Length > 1 ? int.Parse(hm[1]) : 0));
                     break;
             }
         }
-        if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--kitdump") is var kd && kd >= 0 && kd + 1 < OS.GetCmdlineUserArgs().Length)
+        if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--kitdump") is var kd && kd >= 0 && kd + 1 < OS.GetCmdlineUserArgs().Length && (KitBatch.Dump = true))
             foreach (var name in OS.GetCmdlineUserArgs()[kd + 1].Split(','))
             {
                 // harness: a kit model's parts (what the county's batched detail copies)

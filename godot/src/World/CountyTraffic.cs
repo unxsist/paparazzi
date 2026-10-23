@@ -54,7 +54,7 @@ public partial class CountyTraffic : Node3D
 
     private readonly List<Car> _cars = new();
     private readonly RandomNumberGenerator _rng = new() { Seed = 7311 };
-    private readonly List<(MultiMeshInstance3D Inst, int Model)> _draw = new();
+    private readonly List<(MultiMeshInstance3D Inst, MultiMeshInstance3D? Shadow, int Model)> _draw = new();
     private MultiMeshInstance3D _heads = null!, _tails = null!;
     private readonly AnimatableBody3D[] _bodies = new AnimatableBody3D[Bodies];
     private readonly int[] _bodyModel = Enumerable.Repeat(-1, Bodies).ToArray();
@@ -76,11 +76,17 @@ public partial class CountyTraffic : Node3D
             if (KitBatch.Parts(Models[m].Model) is not { } parts) continue;
             foreach (var part in parts)
             {
-                var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = part.Mesh, InstanceCount = MaxCars, VisibleInstanceCount = 0 };
-                // the cars are anywhere round Lou: a box over the county, so the MultiMesh's bounds are never recomputed
-                var inst = new MultiMeshInstance3D { Name = $"Cars_{Models[m].Model}", Multimesh = mm, CustomAabb = new Aabb(new Vector3(-6000, -50, -6000), new Vector3(12000, 700, 12000)) };
+                // the bounds fit the cars drawn, every frame (Draw); the shadows come from the one-surface shadow mesh
+                MultiMeshInstance3D Batch(string name, Mesh mesh, GeometryInstance3D.ShadowCastingSetting shadow) => new()
+                {
+                    Name = name, CastShadow = shadow, Visible = false,
+                    Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = MaxCars, VisibleInstanceCount = 0 },
+                };
+                var inst = Batch($"Cars_{Models[m].Model}", part.Mesh, part.Shadow is null ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off);
                 AddChild(inst);   // no cutaway: its rim copy would be a snapshot of moving cars
-                _draw.Add((inst, m));
+                MultiMeshInstance3D? shadow = null;
+                if (part.Shadow is not null) AddChild(shadow = Batch($"Cars_{Models[m].Model}_shadow", part.Shadow, GeometryInstance3D.ShadowCastingSetting.ShadowsOnly));
+                _draw.Add((inst, shadow, m));
             }
         }
         // the lights after dark: two glowing quads at each end of every car (the glow does the rest)
@@ -525,6 +531,15 @@ public partial class CountyTraffic : Node3D
     }
 
     private List<Car>[] _byModel = Array.Empty<List<Car>>();
+    private readonly List<Plane> _frustum = new();
+
+    /// <summary>Inside the camera's view, or within a car's shadow (12 m) of it.</summary>
+    private bool InView(Vector3 at)
+    {
+        foreach (var plane in _frustum)
+            if (plane.DistanceTo(at) > 12) return false;
+        return true;
+    }
     private readonly List<Car> _shown = new();
 
     private void Draw()
@@ -539,21 +554,36 @@ public partial class CountyTraffic : Node3D
             && !holeCam.IsPositionBehind(at) && holeCam.UnprojectPosition(at).DistanceTo(holeAt) < holeR * 1.15f;
         var shown = _shown;
         shown.Clear();
+        // Only the cars in view (or near enough its edge to throw a shadow into it): a MultiMesh is
+        // drawn whole, so a car out of sight would cost as much as one in the middle of the screen.
+        var cam = GetViewport().GetCamera3D();
+        if (cam is not null)
+        {
+            _frustum.Clear();
+            foreach (var plane in cam.GetFrustum()) _frustum.Add(plane);
+        }
         foreach (var c in _cars)
-            if (!InHole(c.Xf.Origin)) { byModel[c.Model].Add(c); shown.Add(c); }
-        foreach (var (inst, m) in _draw)
+            if (!InHole(c.Xf.Origin) && (cam is null || InView(c.Xf.Origin))) { byModel[c.Model].Add(c); shown.Add(c); }
+        foreach (var (inst, shadow, m) in _draw)
         {
             var mm = inst.Multimesh;
             var list = byModel[m];
             var count = Math.Min(list.Count, MaxCars);
-            // a model with no car near is not drawn at all; the others' bounds fit their cars (so a
-            // view or a shadow split that misses them all skips them)
+            // a model with no car in view is not drawn at all; the others' bounds fit their cars (so a
+            // shadow split that misses them all skips them)
             inst.Visible = count > 0;
-            if (count == 0) { mm.VisibleInstanceCount = 0; continue; }
+            if (shadow is not null) shadow.Visible = count > 0;
+            if (count == 0) { mm.VisibleInstanceCount = 0; if (shadow is not null) shadow.Multimesh.VisibleInstanceCount = 0; continue; }
             var box = new Aabb(list[0].Xf.Origin, Vector3.Zero);
-            for (var i = 0; i < count; i++) { mm.SetInstanceTransform(i, list[i].Xf); box = box.Expand(list[i].Xf.Origin); }
+            for (var i = 0; i < count; i++)
+            {
+                mm.SetInstanceTransform(i, list[i].Xf);
+                shadow?.Multimesh.SetInstanceTransform(i, list[i].Xf);
+                box = box.Expand(list[i].Xf.Origin);
+            }
             inst.CustomAabb = box.Grow(6);
             mm.VisibleInstanceCount = count;
+            if (shadow is not null) { shadow.CustomAabb = inst.CustomAabb; shadow.Multimesh.VisibleInstanceCount = count; }
         }
         var night = Flash.Look.TimeOfDay.LampsOn > 0.25f;
         _heads.Visible = _tails.Visible = night;

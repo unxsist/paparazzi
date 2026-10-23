@@ -7,7 +7,7 @@ namespace Flash.Look;
 /// The 3D render resolution, from the settings: a fixed fraction of the window (above 100% it
 /// supersamples), or dynamic: a scale that drops when frames miss 60 Hz on the GPU and climbs back
 /// when there is headroom (a Retina window has four times the pixels of its size, so HiDPI screens
-/// start at 0.75). Below full size the chosen upscaler (FSR 1, FSR 2, MetalFX) fills the window.
+/// start at 0.75). Without a GPU timer (Metal) headroom is a few seconds with no slow frame. Below full size the chosen upscaler (FSR 1, FSR 2, MetalFX) fills the window.
 /// The FPS overlay (F3, or the setting) shows the numbers. Fixed at 100% in the Compatibility
 /// renderer and for harness captures.
 /// </summary>
@@ -73,18 +73,39 @@ public partial class RenderScale : Node
         if (delta > 1.0 / 52) _missed++;
         if (_window < 0.5) return;
         _fps = _frames / _window; _frameMs = 1000 * _frameSum / _frames; _gpuMs = _gpuSum / _frames;
-        if (_dynamic && !GetTree().Paused && !PerfTest.Running) Adjust(_missed / (double)_frames);
+        if (_dynamic && !GetTree().Paused && !PerfTest.Running) Adjust(_missed / (double)_frames, _window);
         _window = 0; _gpuSum = 0; _frameSum = 0; _frames = 0; _missed = 0;
         if (_stats is not null && _layer!.Visible) _stats.Text = StatsText();
     }
 
-    private void Adjust(double missedShare)
+    private double _cleanFor, _sinceDrop = 999, _upWait = 20;
+    private bool _climbed;
+
+    private void Adjust(double missedShare, double window)
     {
         // GPU-bound (or no GPU timer): render fewer pixels; lots of headroom: more again
         var gpuKnown = _gpuMs > 0.05;
         var old = _scale;
-        if (missedShare > 0.2 && (!gpuKnown || _gpuMs > 12)) _scale -= missedShare > 0.6 ? 0.1f : 0.05f;
-        else if (missedShare < 0.02 && gpuKnown && _gpuMs < 9 && _frameMs < 17.5) _scale += 0.03f;
+        _sinceDrop += window;
+        if (missedShare > 0.2 && (!gpuKnown || _gpuMs > 12))
+        {
+            _scale -= missedShare > 0.6 ? 0.1f : 0.05f;
+            // a drop right after a climb: wait twice as long before the next try (no see-saw)
+            if (_climbed) _upWait = Math.Min(_upWait * 2, 320);
+            _sinceDrop = 0; _cleanFor = 0; _climbed = false;
+        }
+        else if (gpuKnown)
+        {
+            if (missedShare < 0.02 && _gpuMs < 9 && _frameMs < 17.5) _scale += 0.03f;
+        }
+        // No GPU timer (Metal): climb back a step after a few seconds without a slow frame, and
+        // not soon after a drop, or a scale lowered once (a heavy moment) would stay low for good.
+        else if (missedShare < 0.01 && (_cleanFor += window) >= 4 && _sinceDrop > _upWait && _scale < MaxScale)
+        {
+            _scale += 0.05f;
+            _cleanFor = 0; _climbed = true;
+        }
+        else if (missedShare >= 0.01) _cleanFor = 0;
         _scale = Mathf.Clamp(_scale, MinScale, MaxScale);
         if (!Mathf.IsEqualApprox(old, _scale)) GetViewport().Scaling3DScale = _scale;
     }

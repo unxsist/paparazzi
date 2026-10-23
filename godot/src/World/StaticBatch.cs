@@ -28,11 +28,8 @@ public static class StaticBatch
         foreach (var (asset, list) in groups)
             foreach (var part in KitBatch.Parts(asset)!)
             {
-                var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = part.Mesh, InstanceCount = list.Count };
-                for (var i = 0; i < list.Count; i++) mm.SetInstanceTransform(i, list[i].Xf * part.Local);
-                var inst = new MultiMeshInstance3D { Name = $"Batch_{asset}", Multimesh = mm };
+                var inst = KitBatch.Add(parent, $"Batch_{asset}", part, list.Select(l => l.Xf).ToList(), shadows: true);
                 if (list.Any(l => l.Cut)) inst.SetMeta(Flash.Look.Cutaway.Meta, true);
-                parent.AddChild(inst);
                 count += list.Count;
             }
         return count;
