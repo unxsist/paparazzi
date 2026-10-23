@@ -267,6 +267,8 @@ public partial class MissionDirector : Node3D
         _routeTarget = target;
         _routeFrom = here;
         var to = county.ToCounty(target);
+        // round the corner needs no route
+        if (Vec2.Distance(here3, to) < 70) { Route = null; return; }
         Route = graph.Route(here3, to)?.Select(p => new Vector2((float)p.X, (float)p.Z)).ToList();
         Route?.Add(new Vector2((float)to.X, (float)to.Z));
     }

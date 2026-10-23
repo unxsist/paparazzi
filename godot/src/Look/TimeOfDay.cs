@@ -61,6 +61,8 @@ public partial class TimeOfDay : Node
     public static float? HourOverride { get; set; }
     /// <summary>How thick the haze is (1 the street's): a cutscene high over the county thins it, or the city would vanish in it.</summary>
     public static float HazeScale { get; set; } = 1;
+    /// <summary>The exposure's scale (1 the street's): from high over the county the pale ground needs less.</summary>
+    public static float ExposureScale { get; set; } = 1;
 
     /// <summary>Where the distance haze is full (m from the camera).</summary>
     private const float FogReach = 500;
@@ -205,7 +207,7 @@ public partial class TimeOfDay : Node
         Env.GlowHdrThreshold = Mathf.Lerp(1.25f, 0.85f, k.Lamps);
         Env.GlowBloom = Mathf.Lerp(0.015f, 0.05f, k.Lamps);
         foreach (var l in ShopLights) l.LightEnergy = 2.2f * k.Lamps;
-        Env.TonemapExposure = k.Exposure * (_compat ? 0.8f : 1f) * Settings.Current.Brightness;
+        Env.TonemapExposure = k.Exposure * (_compat ? 0.8f : 1f) * Settings.Current.Brightness * ExposureScale;
         Env.AdjustmentSaturation = k.Saturation; Env.AdjustmentContrast = k.Contrast;
         foreach (var l in Lamps) l.LightEnergy = 4.5f * k.Lamps;
         Wetness = Mathf.SmoothStep(0.3f, 0.9f, k.Lamps);

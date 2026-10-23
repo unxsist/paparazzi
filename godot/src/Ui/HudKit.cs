@@ -131,10 +131,10 @@ public partial class Stamp : Control
         var w = Mathf.Max(tw, sw) + 70;
         var h = Sub.Length > 0 ? 138f : 100f;
         var r = new Rect2(-w / 2, -h / 2, w, h);
-        DrawRect(r, new Color(UiStyle.Paper, 0.12f));
+        DrawRect(r, new Color(UiStyle.Paper, 0.55f));
         DrawRect(r, Ink, false, 6);
         DrawRect(r.Grow(-11), Ink, false, 2.5f);
         DrawString(UiStyle.Anton, new Vector2(-tw / 2, r.Position.Y + 76), Title, HorizontalAlignment.Left, -1, 64, Ink);
-        if (Sub.Length > 0) DrawString(UiStyle.Anton, new Vector2(-sw / 2, r.Position.Y + 118), Sub, HorizontalAlignment.Left, -1, 30, new Color(UiStyle.Cream, 0.95f));
+        if (Sub.Length > 0) DrawString(UiStyle.Anton, new Vector2(-sw / 2, r.Position.Y + 118), Sub, HorizontalAlignment.Left, -1, 30, Ink.Darkened(0.15f));
     }
 }

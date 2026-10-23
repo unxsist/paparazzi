@@ -74,6 +74,7 @@ public partial class Cinema : Node3D
         DevLabels.SetVisible(true);
         County.Instance?.SetLabelsVisible(true);
         Flash.Look.TimeOfDay.HazeScale = 1;
+        Flash.Look.TimeOfDay.ExposureScale = 1;
         County.FocusOverride = null;
         Flash.Look.TimeOfDay.HourOverride = null;
     }
@@ -137,6 +138,7 @@ public partial class Cinema : Node3D
         if (def.Music is not null && Music.Instance is { } m) m.Override = def.Music;
         if (def.Time is not null) Flash.Look.TimeOfDay.HourOverride = (float)(StepDef.Clock(def.Time) / 3600);
         Flash.Look.TimeOfDay.HazeScale = 0.15f;   // the view from up there: clear air
+        Flash.Look.TimeOfDay.ExposureScale = 0.74f;   // and the pale ground not burnt white
         Begin();
         GD.Print($"cutscene: {def.Id}");
         Next();

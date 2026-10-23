@@ -239,7 +239,7 @@ public partial class Hud : CanvasLayer
         _status.Visible = !_capturing && !Hidden; _hints.Visible = !_capturing && !Hidden;
         _minimap.Visible = !_capturing && !Viewfinder.Active && !Hidden && !PhoneUi.AnyOpen;
         if (Hidden) { _areaBox.Visible = false; _toast.Visible = false; _polaroid.Visible = false; }
-        if (Viewfinder.Active || _capturing) _areaBox.Visible = false;
+        if (Viewfinder.Active || _capturing || PhoneUi.AnyOpen) _areaBox.Visible = false;
         if (_capturing) _toast.Visible = false;
     }
 
