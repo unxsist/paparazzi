@@ -10,7 +10,7 @@
   {
     "id": "opening", "trigger": "new_game", "music": "opening", "time": "18:35",
     "shots": [
-      { "from": [1980, 260, 3080], "to": [2460, 190, 2780], "look": [3450, 0, 2380], "fov": 50, "seconds": 7.5, "line": ["narrator", "story.cut.opening.1"] },
+      { "from": [2080, 330, 3160], "to": [2520, 240, 2860], "look": [3150, 0, 2580], "fov": 50, "seconds": 7.5, "line": ["narrator", "story.cut.opening.1"] },
       { "from": [3080, 95, 2610], "to": [3380, 62, 2540], "look": [3750, 45, 2050], "fov": 46, "seconds": 6.5, "line": ["narrator", "story.cut.opening.2"] },
       { "from": [4560, 150, 2930], "to": [4760, 118, 3160], "look": [4880, 48, 3020], "fov": 46, "seconds": 6.5, "line": ["narrator", "story.cut.opening.3"] },
       { "from": [5620, 70, 2980], "to": [5745, 16, 2862], "look": [5800, 4, 2800], "fov": 44, "seconds": 6.5, "line": ["narrator", "story.cut.opening.4"] },
