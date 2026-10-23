@@ -36,6 +36,8 @@ public sealed class ShotDef
     public string[]? Line { get; init; }
     /// <summary>A title card instead of a camera move: logo, act_end.</summary>
     public string? Card { get; init; }
+    /// <summary>A sound as the shot begins.</summary>
+    public string? Sound { get; init; }
 }
 
 public static class Cutscenes

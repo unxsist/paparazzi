@@ -1,0 +1,14 @@
+// Barks: the short things people say as it happens (godot/src/Audio/Barks.cs plays one of a set,
+// voiced, its words floating over the speaker). A set: speaker.moment.
+{
+  "lou.great":            ["bark.lou.great.1", "bark.lou.great.2", "bark.lou.great.3", "bark.lou.great.4"],
+  "lou.blurry":           ["bark.lou.blurry.1", "bark.lou.blurry.2"],
+  "lou.sold":             ["bark.lou.sold.1", "bark.lou.sold.2"],
+  "aria_vale.flashed":    ["bark.aria.flashed.1", "bark.aria.flashed.2", "bark.aria.flashed.3"],
+  "dirk_steelman.flashed":["bark.dirk.flashed.1", "bark.dirk.flashed.2"],
+  "kiki_belmont.flashed": ["bark.kiki.flashed.1", "bark.kiki.flashed.2"],
+  "rosa.hello":           ["bark.rosa.hello.1"],
+  "benny.hello":          ["bark.benny.hello.1"],
+  "dolores.hello":        ["bark.dolores.hello.1"],
+  "vic.hello":            ["bark.vic.hello.1"]
+}

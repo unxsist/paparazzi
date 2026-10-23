@@ -12,8 +12,8 @@
       { "kind": "talk", "who": "rosa", "lines": [
         ["rosa", "story.rent_day.1"], ["lou", "story.rent_day.2"], ["rosa", "story.rent_day.3"], ["lou", "story.rent_day.4"],
         ["rosa", "story.rent_day.5"], ["lou", "story.rent_day.6"], ["rosa", "story.rent_day.7"] ] },
-      { "kind": "goto", "at": "the_grand", "radius": 45, "objective": "story.obj.rent_day.sunset" },
-      { "kind": "photo", "celeb": "any", "minQuality": 0.15, "objective": "story.obj.rent_day.star" },
+      { "kind": "goto", "at": "the_grand", "radius": 45, "objective": "story.obj.rent_day.sunset", "tip": "story.tip.map" },
+      { "kind": "photo", "celeb": "any", "minQuality": 0.15, "objective": "story.obj.rent_day.star", "tip": "story.tip.camera" },
       { "kind": "message", "lines": [["benny", "story.rent_day.8"]] }
     ],
     "reward": { "flags": ["has_camera"] }
@@ -23,7 +23,7 @@
     "steps": [
       { "kind": "talk", "who": "benny", "lines": [
         ["benny", "story.benny_buys.1"], ["lou", "story.benny_buys.2"], ["benny", "story.benny_buys.3"] ] },
-      { "kind": "sell", "outlet": "bennys", "dollars": 1, "objective": "story.obj.benny_buys.sell" },
+      { "kind": "sell", "outlet": "bennys", "dollars": 1, "objective": "story.obj.benny_buys.sell", "tip": "story.tip.sell" },
       { "kind": "talk", "who": "benny", "lines": [
         ["benny", "story.benny_buys.4"], ["lou", "story.benny_buys.5"], ["benny", "story.benny_buys.6"] ] }
     ]
@@ -42,7 +42,7 @@
     "id": "premiere",
     "steps": [
       { "kind": "message", "lines": [["benny", "story.premiere.1"]] },
-      { "kind": "goto", "at": "the_grand", "radius": 45, "from": "18:30", "until": "22:00" },
+      { "kind": "goto", "at": "the_grand", "radius": 45, "from": "18:30", "until": "22:00", "tip": "story.tip.wait" },
       { "kind": "photo", "celeb": "aria_vale", "moments": ["arrival", "pose"], "at": "the_grand", "minQuality": 0.25, "minExclusive": 0.62,
         "from": "18:30", "until": "22:00", "objective": "story.obj.premiere.carpet",
         "stage": { "celeb": "aria_vale", "at": "the_grand", "moments": ["arrival", "pose", "phone"] } },
@@ -90,7 +90,7 @@
     "steps": [
       { "kind": "goto", "at": "starview", "radius": 40, "from": "23:00", "until": "01:30", "objective": "story.obj.starview.go" },
       { "kind": "photo", "celeb": "aria_vale", "moments": ["kiss"], "companion": "bodyguard", "at": "starview", "minQuality": 0.15,
-        "from": "23:00", "until": "02:00", "objective": "story.obj.starview.kiss",
+        "from": "23:00", "until": "02:00", "objective": "story.obj.starview.kiss", "tip": "story.tip.night",
         "stage": { "celeb": "aria_vale", "at": "starview", "moments": ["glance", "kiss"], "companion": "bodyguard" } },
       { "kind": "message", "lines": [["dolores", "story.starview.1"]] }
     ],
@@ -99,7 +99,7 @@
   {
     "id": "front_page",
     "steps": [
-      { "kind": "sell", "outlet": "daily_exposure", "celeb": "aria_vale", "moments": ["kiss"], "objective": "story.obj.front_page.sell" },
+      { "kind": "sell", "outlet": "daily_exposure", "celeb": "aria_vale", "moments": ["kiss"], "objective": "story.obj.front_page.sell", "tip": "story.tip.phone_sell" },
       { "kind": "talk", "who": "dolores", "pays": 2500, "lines": [
         ["dolores", "story.front_page.1"], ["lou", "story.front_page.2"], ["dolores", "story.front_page.3"] ] },
       { "kind": "money", "dollars": 3000, "objective": "story.obj.front_page.money" },

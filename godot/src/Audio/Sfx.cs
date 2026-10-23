@@ -8,7 +8,11 @@ public static class Sfx
     private const int Rate = 44100;
     private static AudioStreamWav? _shutter, _flash;
 
-    public static AudioStreamWav Shutter => _shutter ??= Build(0.22, (t, rng) =>
+    /// <summary>The camera's shutter: the recorded one (godot/assets/sfx/shutter.mp3) when there is one, else synthesised.</summary>
+    public static AudioStream Shutter => ResourceLoader.Exists("res://assets/sfx/shutter.mp3") ? _recorded ??= GD.Load<AudioStream>("res://assets/sfx/shutter.mp3") : Synth;
+    private static AudioStream? _recorded;
+
+    private static AudioStreamWav Synth => _shutter ??= Build(0.22, (t, rng) =>
     {
         // Two clicks 70 ms apart: a noise burst with a fast decay plus a low thunk.
         double v = 0;

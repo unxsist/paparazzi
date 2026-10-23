@@ -12,14 +12,16 @@ namespace Flash.Audio;
 public partial class Ambience : Node3D
 {
     private const int Rate = 22050;
-    private AudioStreamPlayer _wind = null!, _hum = null!, _murmur = null!, _crickets = null!, _birds = null!, _tick = null!;
+    private AudioStreamPlayer _wind = null!, _hum = null!, _murmur = null!, _crickets = null!, _birds = null!, _tick = null!, _waves = null!, _gull = null!;
+    private float _sea;          // 0..1: how much of the water is near
+    private double _seaIn, _gullIn = 4;
     private readonly AudioStreamPlayer3D[] _engines = new AudioStreamPlayer3D[4];
     private readonly RandomNumberGenerator _rng = new() { Seed = 99 };
     private double _birdIn = 2, _tickIn;
     private float _wheel;
 
-    private static AudioStreamWav? _windWav, _humWav, _murmurWav, _cricketWav, _engineWav, _tickWav;
-    private static AudioStreamWav[]? _birdWavs;
+    private static AudioStreamWav? _windWav, _humWav, _murmurWav, _cricketWav, _engineWav, _tickWav, _wavesWav;
+    private static AudioStreamWav[]? _birdWavs, _gullWavs;
 
     public override void _Ready()
     {
@@ -30,11 +32,16 @@ public partial class Ambience : Node3D
         _engineWav ??= Loop(1.0, Engine);
         _tickWav ??= Shot(0.02, (t, r) => (r.NextDouble() * 2 - 1) * Math.Exp(-t * 900) * 0.7 + Math.Sin(t * 2 * Math.PI * 3200) * Math.Exp(-t * 600) * 0.4);
         _birdWavs ??= Enumerable.Range(0, 4).Select(Bird).ToArray();
+        _wavesWav ??= Loop(9.0, Waves);
+        _gullWavs ??= Enumerable.Range(0, 3).Select(Gull).ToArray();
         AudioStreamPlayer Bed(string name, AudioStream stream) { var p = new AudioStreamPlayer { Name = name, Stream = stream, VolumeDb = -80, Bus = "Effects", Autoplay = true }; AddChild(p); return p; }
         _wind = Bed("Wind", _windWav);
         _hum = Bed("Hum", _humWav);
         _murmur = Bed("Murmur", _murmurWav);
         _crickets = Bed("Crickets", _cricketWav);
+        _waves = Bed("Waves", _wavesWav);
+        _gull = new AudioStreamPlayer { Name = "Gull", Bus = "Effects", VolumeDb = -18 };
+        AddChild(_gull);
         _birds = new AudioStreamPlayer { Name = "Birds", Bus = "Effects", VolumeDb = -14 };
         AddChild(_birds);
         _tick = new AudioStreamPlayer { Name = "Freewheel", Stream = _tickWav, Bus = "Effects", VolumeDb = -20, MaxPolyphony = 3 };
@@ -89,6 +96,31 @@ public partial class Ambience : Node3D
         foreach (var w in GetTree().GetNodesInGroup(Traffic.WalkersGroup).OfType<Node3D>())
             if (w.GlobalPosition.DistanceSquaredTo(lou.GlobalPosition) < 22 * 22) people++;
         Fade(_murmur, people == 0 ? -60 : Mathf.Lerp(-30, -13, Mathf.Clamp(people / 14f, 0, 1)), dt);
+        // the sea: waves on the shore when the water is near, gulls over it by day
+        _seaIn -= delta;
+        if (_seaIn <= 0 && County.Instance?.Layout is { } layout)
+        {
+            _seaIn = 1;
+            var here = County.Instance.ToCounty(lou.GlobalPosition);
+            var wet = 0;
+            for (var i = 0; i < 12; i++)
+            {
+                var a = i * Mathf.Tau / 12;
+                foreach (var r in new[] { 45.0, 110.0 })
+                    if (!layout.IsLand(new Flash.Sim.World.Vec2(here.X + Math.Cos(a) * r, here.Z + Math.Sin(a) * r))) wet += r < 60 ? 2 : 1;
+            }
+            _sea = Mathf.Clamp(wet / 14f, 0, 1);
+        }
+        Fade(_waves, _sea < 0.05f ? -60 : Mathf.Lerp(-30, -9, _sea), dt);
+        _gullIn -= delta;
+        if (_gullIn <= 0 && _sea > 0.2f && night < 0.4f)
+        {
+            _gullIn = _rng.RandfRange(3, 9);
+            _gull.Stream = _gullWavs![_rng.Randi() % (uint)_gullWavs.Length];
+            _gull.PitchScale = _rng.RandfRange(0.9f, 1.15f);
+            _gull.VolumeDb = _rng.RandfRange(-24, -15);
+            _gull.Play();
+        }
         // crickets after dark, birds by day (fewer in the busy city)
         Fade(_crickets, night < 0.3f ? -60 : Mathf.Lerp(-34, -18, night), dt);
         _birdIn -= delta;
@@ -151,6 +183,26 @@ public partial class Ambience : Node3D
         }
         return chirp + (r.NextDouble() * 2 - 1) * 0.003;
     }
+
+    private static double Waves(double t, Random r)
+    {
+        // surf: low noise that swells and breaks every few seconds, a hiss on the break
+        var n = Pink(r);
+        _lp += (n - _lp) * 0.06;
+        var swell = Math.Pow(0.5 + 0.5 * Math.Sin(t * 2 * Math.PI / 4.5 - Math.PI / 2), 2.2);
+        var hiss = (n - _lp) * Math.Max(0, Math.Sin(t * 2 * Math.PI / 4.5 + 0.6)) * 0.5;
+        return _lp * (0.35 + 0.9 * swell) + hiss;
+    }
+
+    private static AudioStreamWav Gull(int kind) => Shot(0.9 + kind * 0.15, (t, r) =>
+    {
+        // a gull's cry: a falling, wavering tone, twice
+        var call = t % 0.42;
+        if (call > 0.34 || t > 0.42 * (2 + kind % 2)) return 0;
+        var f = 1900 - call * 2600 + Math.Sin(call * 90) * 120 + kind * 150;
+        var env = Math.Sin(call / 0.34 * Math.PI);
+        return (Math.Sin(2 * Math.PI * f * t) * 0.6 + Math.Sin(4 * Math.PI * f * t) * 0.2) * env * 0.6;
+    });
 
     private static double Engine(double t, Random r)
     {

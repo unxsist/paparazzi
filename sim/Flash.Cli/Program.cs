@@ -62,6 +62,10 @@ if (args.Length >= 3 && args[0] == "content")
                         .RootElement.GetProperty("tracks").EnumerateObject().Select(x => x.Name).ToHashSet()
                     : null;
                 problems.AddRange(Cutscenes.Validate(Cutscenes.Load(dir), missions, places, strings.Keys.ToHashSet(), tracks));
+                var barksPath = Path.Combine(dir, "barks.jsonc");
+                if (File.Exists(barksPath))
+                    foreach (var (set, keys) in System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, List<string>>>(File.ReadAllText(barksPath), ContentDb.JsonOptions) ?? new())
+                        foreach (var k in keys.Where(k => !strings.ContainsKey(k))) problems.Add($"barks {set}: no string '{k}'");
                 foreach (var o in db.Outlets.Values)
                     if (o.At is not null && places is not null && !places.ContainsKey(o.At)) problems.Add($"outlet {o.Id}: unknown place '{o.At}'");
             }

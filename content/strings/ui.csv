@@ -50,3 +50,11 @@ ui.stat.respect,Respect,Respect
 ui.stat.sleaze,Sleaze,Sleaze
 ui.stat.photos,Photos,Foto's
 ui.unit.kmh,km/h,km/u
+ui.mission.number,MISSION {0},MISSIE {0}
+ui.phone.online,online,online
+ui.phone.voice,voice message,spraakbericht
+ui.phone.typing,typing…,typt…
+ui.stat.unsold,{0} photos to sell,{0} foto's te verkopen
+ui.snap.pays,{0} PAYS ${1},{0} BETAALT ${1}
+ui.snap.nothing,NOBODY BUYS THIS ONE,NIEMAND KOOPT DEZE
+ui.area.entering,NOW ENTERING,JE BENT IN

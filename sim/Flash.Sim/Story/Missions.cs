@@ -54,6 +54,8 @@ public sealed class StepDef
     public string? Objective { get; init; }
     /// <summary>A star made to be somewhere, doing something, while this step is on (and in its window).</summary>
     public SceneDef? Stage { get; init; }
+    /// <summary>A hint under the objective (a string key): how to do what the step asks.</summary>
+    public string? Tip { get; init; }
 
     public bool HasWindow => From is not null || Until is not null;
 
@@ -210,6 +212,7 @@ public sealed class MissionLibrary
                 }
                 foreach (var ch in s.Choices) Key(at, ch.Key);
                 Key(at, s.Objective ?? $"story.obj.{s.Kind}");
+                if (s.Tip is not null) Key(at, s.Tip);
                 if (s.Stage is { } st)
                 {
                     if (!db.Celebs.ContainsKey(st.Celeb)) p.Add($"{at}: stage: unknown celeb '{st.Celeb}'");

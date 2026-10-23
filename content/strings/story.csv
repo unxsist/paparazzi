@@ -72,7 +72,7 @@ story.downtown.3,You know Vic stole my...,Weet je dat Vic mijn...
 story.downtown.4,"Everybody knows. Nobody cares. What I care about: Aria Vale is seeing her bodyguard, and her label pays a fortune to keep it out of my paper.","Iedereen weet het. Niemand kan het iets schelen. Wat mij wel iets kan schelen: Aria Vale heeft iets met haar bodyguard, en haar platenlabel betaalt een fortuin om dat uit mijn krant te houden."
 story.downtown.5,"Prove it. Learn her week: mornings at the reservoir, afternoons on Via Bella. Get me the picture and the front page pays two and a half thousand.","Bewijs het. Leer haar week kennen: 's ochtends bij het reservoir, 's middags op Via Bella. Bezorg me de foto en de voorpagina levert tweeënhalfduizend op."
 story.downtown.6,That's the rent.,Dat is de huur.
-story.downtown.7,Then don't miss.,Mis dan niet.
+story.downtown.7,Then don't miss.,Dan mag je niet missen.
 story.habit.1,"The way she looks at him. That's the story, but it isn't proof. She sneaks out at midnight: Starview Observatory, up the hill road. Be there.","Zoals zij naar hem kijkt. Dat is het verhaal, maar het is geen bewijs. Om middernacht glipt ze weg: Starview Observatory, de heuvelweg op. Zorg dat je er bent."
 story.starview.1,"Bring it to me. Tonight, before her people wake up.","Breng hem naar mij. Vannacht nog, voor haar mensen wakker worden."
 story.front_page.1,"Front page. Your picture, your name. Small print, but your name.","Voorpagina. Jouw foto, jouw naam. Kleine letters, maar jouw naam."
@@ -128,3 +128,31 @@ story.cut.act_end.title,END OF ACT ONE,EINDE VAN DEEL EEN
 story.cut.act_end.subtitle,The Kid,Het Joch
 story.cut.skip,Hold Space to skip,Houd Spatie ingedrukt om over te slaan
 story.act.1,ACT 1 · THE KID,DEEL 1 · HET JOCH
+bark.lou.great.1,Gotcha!,Hebbes!
+bark.lou.great.2,"Oh, that's the cover.","O, dat is de cover."
+bark.lou.great.3,Say cheese.,Zeg eens kaas.
+bark.lou.great.4,"Front page, baby!","Voorpagina, schatje!"
+bark.lou.blurry.1,Ugh. Blurry.,Bah. Wazig.
+bark.lou.blurry.2,"Come on, hold still!","Kom op, sta eens stil!"
+bark.lou.sold.1,Cha-ching.,Kassa!
+bark.lou.sold.2,That's rent money.,Dat is huurgeld.
+bark.aria.flashed.1,No photos! I said no photos!,Geen foto's! Ik zei geen foto's!
+bark.aria.flashed.2,Get that thing out of my face!,Haal dat ding uit mijn gezicht!
+bark.aria.flashed.3,Can somebody call security?,Kan iemand de beveiliging bellen?
+bark.dirk.flashed.1,"Get my good side, kid. They're both good.","Pak mijn goede kant, jochie. Ze zijn allebei goed."
+bark.dirk.flashed.2,The comeback's next year. Write that down.,De comeback is volgend jaar. Schrijf dat op.
+bark.kiki.flashed.1,"Oh my god, tag me!","O mijn god, zet me in je story!"
+bark.kiki.flashed.2,"Wait, wait, let me fix my hair!","Wacht, wacht, even mijn haar doen!"
+bark.rosa.hello.1,Lou! Come here a second.,Lou! Kom eens even hier.
+bark.benny.hello.1,Kid! Get in here.,Jochie! Kom binnen.
+bark.dolores.hello.1,"There he is. Come on, I haven't got all day.","Daar is hij. Kom op, ik heb niet de hele dag."
+bark.vic.hello.1,Oh. It's you again.,O. Ben jij het weer.
+story.tip.map,Follow the red line on the minimap. M opens the whole map.,Volg de rode lijn op de minikaart. M opent de hele kaart.
+story.tip.camera,"Hold the right mouse button (LT) to raise the camera, scroll to zoom, the left button (RT) shoots. Catch them doing something.","Houd de rechtermuisknop (LT) ingedrukt om de camera te heffen, scrol om te zoomen, de linkerknop (RT) drukt af. Betrap ze op iets."
+story.tip.sell,"At Benny's counter, open your photos with Tab (LB) and sell one to him.",Open bij Benny's toonbank je foto's met Tab (LB) en verkoop hem er een.
+story.tip.wait,Early? Press Space to wait until it starts.,Te vroeg? Druk op Spatie om te wachten tot het begint.
+story.tip.night,"It's dark up here. F turns the flash on, but she will see it.","Het is hier donker. F zet de flitser aan, maar ze ziet het wel."
+story.tip.phone_sell,"The papers buy by phone: open your photos (Tab, LB) anywhere and sell it.","De kranten kopen per telefoon: open je foto's (Tab, LB) waar je ook bent en verkoop hem."
+ui.tip,TIP,TIP
+voice.story.nonnos_bag.3,"There's a roll of film in here. Never developed. P.L., nine, eighty-six.","Hier zit een filmrolletje in. Nooit ontwikkeld. Pee El, negen, zesentachtig."
+voice.story.cut.act1_end.2,"P.L., September eighty-six. Nonno... what did you see that night?","Pee El, september zesentachtig. Nonno... wat heb jij die nacht gezien?"
