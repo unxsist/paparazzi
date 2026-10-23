@@ -107,6 +107,7 @@ public partial class Music : Node
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Music.frame");
         var want = Want();
         if (want != _playing) Switch(want, _playing is null ? 1.2f : 2.5f);
         // the sting fades out after its moment; the bed steps back under it, under a voice, behind the camera

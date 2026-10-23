@@ -60,6 +60,7 @@ public partial class Bodyguard : CharacterBody3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Bodyguard.tick");
         var dt = (float)delta;
         if (!Visible) return;
         var now = Time.GetTicksMsec() / 1000.0;

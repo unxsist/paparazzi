@@ -60,6 +60,7 @@ public partial class RivalPap : CharacterBody3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("RivalPap.tick");
         var dt = (float)delta;
         var now = Time.GetTicksMsec() / 1000.0;
         var velocity = Velocity;

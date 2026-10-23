@@ -25,6 +25,7 @@ public partial class Signals : Node
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Signals.frame");
         _t += delta; _blink += delta;
         if (_t >= Cycle[_index].Seconds) { _t = 0; _index = (_index + 1) % Cycle.Length; }
         var flashOn = _blink % 1.0 < 0.5;
@@ -38,25 +39,37 @@ public partial class Signals : Node
         }
     }
 
-    private static void Set(Node3D head, string lamp, bool on)
+    /// <summary>Each head's lamps' materials, found once (searching the heads every frame was slow and made garbage), and whether each is lit.</summary>
+    private readonly Dictionary<(Node3D Head, string Lamp), (List<ShaderMaterial> Materials, bool? On)> Lamps = new();
+    private static readonly StringName Lit = "lit";
+
+    private void Set(Node3D head, string lamp, bool on)
     {
-        if (head.FindChild(lamp, true, false) is not Node3D n) return;
-        var value = on ? 1f : 0.06f;
-        foreach (var mi in n.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Append(n as MeshInstance3D).OfType<MeshInstance3D>())
+        if (!Lamps.TryGetValue((head, lamp), out var entry))
         {
-            if (mi.Mesh is null) continue;
-            for (var i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
-            {
-                if (mi.GetSurfaceOverrideMaterial(i) is not ShaderMaterial m) continue;
-                // Each lamp gets its own copy once, so switching one never lights every lamp of that colour.
-                if (!m.HasMeta("lamp_copy"))
+            var materials = new List<ShaderMaterial>();
+            if (head.FindChild(lamp, true, false) is Node3D n)
+                foreach (var mi in n.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Append(n as MeshInstance3D).OfType<MeshInstance3D>())
                 {
-                    m = (ShaderMaterial)m.Duplicate();
-                    m.SetMeta("lamp_copy", true);
-                    mi.SetSurfaceOverrideMaterial(i, m);
+                    if (mi.Mesh is null) continue;
+                    for (var i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+                    {
+                        if (mi.GetSurfaceOverrideMaterial(i) is not ShaderMaterial m) continue;
+                        // Each lamp gets its own copy once, so switching one never lights every lamp of that colour.
+                        if (!m.HasMeta("lamp_copy"))
+                        {
+                            m = (ShaderMaterial)m.Duplicate();
+                            m.SetMeta("lamp_copy", true);
+                            mi.SetSurfaceOverrideMaterial(i, m);
+                        }
+                        materials.Add(m);
+                    }
                 }
-                if ((float)m.GetShaderParameter("lit") != value) m.SetShaderParameter("lit", value);
-            }
+            entry = (materials, null);
         }
+        if (entry.On == on) return;
+        var value = on ? 1f : 0.06f;
+        foreach (var m in entry.Materials) if (IsInstanceValid(m)) m.SetShaderParameter(Lit, value);
+        Lamps[(head, lamp)] = (entry.Materials, on);
     }
 }

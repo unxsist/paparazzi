@@ -59,6 +59,9 @@ void fragment() {
 		NORMAL = -NORMAL;
 	}
 #endif
+	// metres of the box under one pixel, along its own axes (taken here, outside every branch:
+	// derivatives inside a branch that differs pixel to pixel are undefined)
+	vec3 fpx = fwidth(v_local * v_size);
 	// a little darker toward the ground, so blocks read as solid without textures
 	float base = v_up;
 	vec3 albedo = srgb_to_linear(COLOR.rgb) * mix(0.82, 1.0, base);
@@ -77,6 +80,7 @@ void fragment() {
 	// a facade (the instance colour's alpha says which: 1 a city block, 0.9 a house, less none):
 	// floors of windows, a shopfront at the foot, a parapet; at night some windows lit
 	if (facade && COLOR.a > 0.7 && abs(v_nlocal.y) < 0.5) {
+		vec3 wall = albedo;
 		bool house = COLOR.a < 0.95;
 		bool across_x = abs(v_nlocal.x) > 0.5;
 		float width = across_x ? v_size.z : v_size.x;
@@ -104,6 +108,15 @@ void fragment() {
 			vec3 warm = mix(vec3(1.0, 0.74, 0.42), vec3(0.95, 0.88, 0.72), hash2(floor(cell) * 1.7 + v_seed));
 			glow = warm * on * window_level * (shop ? 2.2 : 1.5);
 		}
+		// far off (a bay a few pixels wide) the windows give way to what they average to, the wall
+		// and its glass in their share: a grid that fine would shimmer and moire as the camera moves
+		float sharp = 1.0 - smoothstep(0.22, 0.55, length(vec2((across_x ? fpx.z : fpx.x) / bay, fpx.y / floor_h)));
+		float cover = house ? 0.27 : 0.38;
+		vec3 avg = mix(wall * (house ? 1.0 : 0.97), mix(wall * 0.25, vec3(0.20, 0.27, 0.34), 0.65), cover);
+		albedo = mix(avg, albedo, sharp);
+		rough = mix(mix(roughness_value, 0.12, cover), rough, sharp);
+		spec = mix(mix(0.3, 0.7, cover), spec, sharp);
+		glow = mix(vec3(1.0, 0.8, 0.56) * 0.75 * cover * window_level, glow, sharp);
 	}
 	if (facade && COLOR.a > 0.7 && v_nlocal.y > 0.5) {
 		float ex = (0.5 - abs(v_local.x)) * v_size.x;
@@ -114,12 +127,18 @@ void fragment() {
 			vec3 tile = v_seed < 0.5 ? vec3(0.62, 0.30, 0.20) : v_seed < 0.72 ? vec3(0.42, 0.40, 0.40) : v_seed < 0.88 ? vec3(0.50, 0.37, 0.28) : vec3(0.70, 0.66, 0.58);
 			bool along_x = v_size.x > v_size.z;
 			float across = along_x ? v_local.z : v_local.x;
-			albedo = srgb_to_linear(tile) * (across > 0.0 ? 1.0 : 0.74) * (min(ex, ez) < 0.25 ? 0.8 : 1.0);
+			// (the ridge and the eaves anti-aliased: a hard edge a pixel wide would flicker far off)
+			float wr = (along_x ? fpx.z / v_size.z : fpx.x / v_size.x) + 1e-4;
+			float e = min(ex, ez);
+			float we = max(fpx.x, fpx.z) + 1e-4;
+			albedo = srgb_to_linear(tile) * mix(0.74, 1.0, smoothstep(-wr, wr, across)) * mix(0.8, 1.0, smoothstep(0.25 - we, 0.25 + we, e));
 			rough = 0.8;
 		} else {
 			// a flat roof: a pale deck of gravel or membrane (some tar-dark), a parapet in the walls' colour
 			vec3 deck = v_seed < 0.22 ? vec3(0.30, 0.29, 0.29) : mix(vec3(0.64, 0.62, 0.59), vec3(0.56, 0.57, 0.56), fract(v_seed * 7.0));
-			albedo = min(ex, ez) < 0.45 ? albedo * 1.08 : srgb_to_linear(deck) * (0.94 + 0.12 * hash2(floor(v_wpos.xz / 6.0)));
+			float e = min(ex, ez);
+			float we = max(fpx.x, fpx.z) + 1e-4;
+			albedo = mix(albedo * 1.08, srgb_to_linear(deck), smoothstep(0.45 - we, 0.45 + we, e));
 		}
 	}
 	float hz = haze_color.a * smoothstep(haze_range.x, haze_range.y, length(VERTEX));

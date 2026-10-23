@@ -89,7 +89,7 @@ public sealed class Settings
 
     private static Dictionary<string, float> Preset(float msaa, float lod, float aniso, float crowd, float shadows, float ssao, float ssr, float street, float probes, float gi, float sss) => new()
     {
-        ["render_scale"] = 0, ["upscaler"] = 1, ["sharpness"] = 0.6f, ["msaa"] = msaa, ["screen_aa"] = 0, ["taa"] = 0, ["debanding"] = 0,
+        ["render_scale"] = 0, ["upscaler"] = 1, ["sharpness"] = 0.6f, ["msaa"] = msaa, ["screen_aa"] = 0, ["taa"] = 0, ["debanding"] = 1,
         ["lod"] = lod, ["anisotropy"] = aniso, ["crowd"] = crowd, ["shadows"] = shadows, ["ssao"] = ssao, ["ssr"] = ssr,
         ["street_reflections"] = street, ["probes"] = probes, ["gi"] = gi, ["sss"] = sss, ["glow"] = 1,
     };
@@ -169,8 +169,13 @@ public sealed class Settings
         {
             var cfg = new ConfigFile();
             if (cfg.Load(Path) == Error.Ok)
+            {
                 foreach (var d in Defs)
                     if (cfg.HasSectionKey(d.Tab, d.Key)) s._v[d.Key] = (float)cfg.GetValue(d.Tab, d.Key).AsDouble();
+                // 2: debanding on (the sky's and the haze's soft gradients banded in 8 bits); its
+                // noise is below one step of the screen's colour, never a visible grain
+                if ((int)cfg.GetValue("meta", "version", 1).AsDouble() < 2) s._v["debanding"] = 1;
+            }
         }
         Current = s;
         s.ApplyGlobal(force: true);
@@ -196,6 +201,7 @@ public sealed class Settings
         if (Harness) return;
         var cfg = new ConfigFile();
         foreach (var d in Defs) cfg.SetValue(d.Tab, d.Key, this[d.Key]);
+        cfg.SetValue("meta", "version", 2);
         var err = cfg.Save(Path);
         if (err != Error.Ok) GD.PushWarning($"settings: could not save {Path}: {err}");
     }

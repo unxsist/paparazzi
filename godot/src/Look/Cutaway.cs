@@ -32,25 +32,32 @@ public static class Cutaway
         return m;
     }
     private static HashSet<ulong> _shown = new(), _next = new();
+    private static readonly Vector2[] Square = { new(-1, -1), new(1, -1), new(1, 1), new(-1, 1) };
+    private static readonly Vector3[] Corners = new Vector3[4];
+    private static readonly Godot.Collections.Array<Plane> Planes = new();
 
     /// <summary>Marks a mesh as one the hole may cut (street surfaces, not characters).</summary>
     public const string Meta = "cutaway";
 
+    /// <summary>The hole this frame (no camera when there is none): what else must leave it out, like the cars on a deck over Lou.</summary>
+    public static (Camera3D? Camera, Vector2 Centre, float Radius) Hole { get; private set; }
+
     /// <summary>Show the rim on the meshes inside the hole: centre in pixels, radius in pixels, Lou's depth (m).</summary>
     public static void Update(Camera3D camera, Vector2 centrePx, float radiusPx, float depth)
     {
+        Hole = radiusPx > 0 ? (camera, centrePx, radiusPx) : (null, Vector2.Zero, 0);
         _next.Clear();
         if (radiusPx > 0 && camera.IsInsideTree())
         {
             // The cone through the square around the circle, cut off just past Lou's depth.
             var o = camera.GlobalPosition;
-            var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1) }
-                .Select(c => camera.ProjectRayNormal(centrePx + c * radiusPx)).ToArray();
+            for (var i = 0; i < 4; i++) Corners[i] = camera.ProjectRayNormal(centrePx + Square[i] * radiusPx);
             var inside = o + camera.ProjectRayNormal(centrePx) * 5;
-            var planes = new Godot.Collections.Array<Plane>();
+            var planes = Planes;   // (kept from frame to frame: no new arrays sixty times a second)
+            planes.Clear();
             for (var i = 0; i < 4; i++)
             {
-                var p = new Plane(o, o + corners[i], o + corners[(i + 1) % 4]);
+                var p = new Plane(o, o + Corners[i], o + Corners[(i + 1) % 4]);
                 planes.Add(p.DistanceTo(inside) > 0 ? -p : p);
             }
             var forward = -camera.GlobalBasis.Z;

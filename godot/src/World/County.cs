@@ -49,6 +49,9 @@ public partial class County : Node3D
 
     public override void _Ready()
     {
+        // the county is static or moved per frame (detail streaming, the hole's twins): never
+        // interpolated between physics ticks (a chunk streamed in would slide from where it was)
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         Instance = this;
         Game.Instance.CountySeedChanged += Rebuild;
         Rebuild(Game.Instance.CountySeed);
@@ -81,6 +84,7 @@ public partial class County : Node3D
         _solids.Clear();
         _detailDressing.Clear();
         _nightLights.Clear();
+        _ranged.Clear();
         _detailShown.Clear();
         _nightOn = false;
         _feet = null;
@@ -128,7 +132,7 @@ public partial class County : Node3D
         ["dry_lake"] = (C("#f1e6d0"), -0.080f), ["track"] = (C("#c19f72"), -0.080f), ["stadium"] = (C("#ddd6c8"), -0.080f),
         ["lot"] = (C("#dccfb4"), -0.080f),
         ["hood"] = (C("#f1e8d8"), -0.070f),
-        ["parking"] = (C("#86818b"), -0.060f),
+        ["parking"] = (C("#86818b"), -0.040f),
         ["lake"] = (C("#4fa3c4"), -0.050f), ["marina"] = (C("#4a9fc0"), -0.050f), ["harbour"] = (C("#4a9fc0"), -0.050f),
         ["pool"] = (C("#72cfe4"), -0.040f),
     };
@@ -221,7 +225,7 @@ public partial class County : Node3D
     {
         var coast = Geo.CatmullRom(Layout!.Def.Coast, 12, false);
         var sand = Grounds["beach"].Colour;
-        var y = Grounds["hood"].Y + 0.006f;   // over the land and the hoods, under the lots
+        var y = Grounds["land"].Y + 0.01f;   // over the land, under the areas and the hoods
         var docks = Layout.Areas.Where(a => a.Kind is "port" or "harbour").Select(a => a.Polygon).ToList();
         for (var i = 0; i < coast.Count - 1; i++)
         {
@@ -261,7 +265,9 @@ public partial class County : Node3D
         var (hc, hy) = Grounds["hood"];
         Beach(st);
         // the neighbourhoods' own ground: lawns where people live, warm paving where they shop and work
-        foreach (var h in Layout.Hoods) Polygon(st, h.Polygon, HoodGround.GetValueOrDefault(h.Style, hc), hy);
+        // each at its own height (2 mm apart): where two overlap, one is on top, not both flickering
+        for (var i = 0; i < Layout.Hoods.Count; i++)
+            Polygon(st, Layout.Hoods[i].Polygon, HoodGround.GetValueOrDefault(Layout.Hoods[i].Style, hc), hy + i * 0.002f);
         foreach (var a in Layout.Areas.Where(a => a.Kind == "parking")) Polygon(st, a.Polygon, Grounds["parking"].Colour, Grounds["parking"].Y);
         var ground = FlatMaterial();
         ground.SetShaderParameter("ground_detail", true);
@@ -278,7 +284,12 @@ public partial class County : Node3D
     public static (int, int) KeyOf(Vector3 w) => ((int)Mathf.Floor(w.X / Chunk), (int)Mathf.Floor(w.Z / Chunk));
 
     /// <summary>Inside a district drawn in full detail near Lou (Starlight, Eastside).</summary>
-    public bool InDetail(Vec2 p) => _detailHoods.Any(h => h.Contains(p));
+    public bool InDetail(Vec2 p)
+    {
+        // a plain loop: called for every walker every frame (LINQ's closure and enumerator were garbage)
+        foreach (var h in _detailHoods) if (h.Contains(p)) return true;
+        return false;
+    }
 
     /// <summary>Collision triangles for a chunk (the detail layer's sidewalks); they join the chunk's body when it is next made.</summary>
     public void AddSurfaces((int, int) key, IEnumerable<Vector3> triangles) => Surfaces(key).AddRange(triangles);
@@ -395,6 +406,21 @@ public partial class County : Node3D
         _built!.AddChild(new MeshInstance3D { Name = "Backdrop", Mesh = st.Commit(), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
+    /// <summary>What is drawn only so far in play (the dressing, the hills' trees, the blocks), and how far.</summary>
+    private readonly List<(GeometryInstance3D Geometry, float Range)> _ranged = new();
+
+    /// <summary>The trees, the props and the hills' plants (the perf test hides them for a step).</summary>
+    public IEnumerable<Node3D> Dressing() => _ranged.Select(r => r.Geometry)
+        .Where(g => GodotObject.IsInstanceValid(g) && !g.Name.ToString().StartsWith("Blocks") && !g.Name.ToString().StartsWith("DetailBlocks") && !g.Name.ToString().StartsWith("Terrain"))
+        .Concat(_nightLights.Select(l => l.Glow)).Cast<Node3D>();
+
+    /// <summary>A cutscene's wide shots over the county: everything drawn two and a half times as far; back for play.</summary>
+    public void SetWide(bool wide)
+    {
+        foreach (var (g, r) in _ranged)
+            if (GodotObject.IsInstanceValid(g)) g.VisibilityRangeEnd = wide ? r * 2.5f : r;
+    }
+
     /// <summary>The far land's materials and how much of the horizon's haze they take at most (set each frame from the sky).</summary>
     private readonly List<(ShaderMaterial Material, float Amount)> _hazed = new();
     private Color _hazeWas;
@@ -480,8 +506,9 @@ public partial class County : Node3D
             var chunk = new MeshInstance3D
             {
                 Name = $"Terrain_{key.Item1}_{key.Item2}", Mesh = st.Commit(), Position = o, MaterialOverride = material,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.On, VisibilityRangeEnd = 4500,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.On, VisibilityRangeEnd = 3000,
             };
+            _ranged.Add((chunk, 3000));
             chunk.SetMeta(Flash.Look.Cutaway.Meta, true);   // a hillside between the camera and Lou opens up too
             _built!.AddChild(chunk);
             Vegetation(key, o);
@@ -541,7 +568,8 @@ public partial class County : Node3D
             if (xf.Count == 0) return;
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = xf.Count };
             for (var k = 0; k < xf.Count; k++) { mm.SetInstanceTransform(k, xf[k]); mm.SetInstanceColor(k, cols[k]); }
-            var inst = new MultiMeshInstance3D { Name = $"{name}_{key.Item1}_{key.Item2}", Multimesh = mm, Position = o, MaterialOverride = _plants ??= CutMaterial(Solid), VisibilityRangeEnd = 3200 };
+            var inst = new MultiMeshInstance3D { Name = $"{name}_{key.Item1}_{key.Item2}", Multimesh = mm, Position = o, MaterialOverride = _plants ??= CutMaterial(Solid), VisibilityRangeEnd = 1500 };
+            _ranged.Add((inst, 1500));
             inst.SetMeta(Flash.Look.Cutaway.Meta, true);
             _built!.AddChild(inst);
         }
@@ -659,10 +687,12 @@ public partial class County : Node3D
                 if (kind == RoadKind.Freeway) Ribbon(st, pts, ys.Select(v => v - 0.002f).ToList(), (float)road.Width / 2 + 1.2f, FreewayEdge, closed);
                 Ribbon(st, pts, ys, (float)road.Width / 2, colour, closed);
                 if (kind == RoadKind.Channel) Ribbon(st, pts, ys.Select(v => v + 0.01f).ToList(), 2.2f, C("#5aa8c8"), closed);
-                if (kind == RoadKind.Freeway) Dashes(st, pts, ys);
-                // the paint: lane lines on the avenues and boulevards, a yellow centre line on the streets
-                else if (kind is RoadKind.Avenue or RoadKind.Boulevard) Dashes(st, pts, ys, new[] { -(float)road.Width / 4, 0f, (float)road.Width / 4 }, C("#efe7d4"), 12, 4, 0.14f);
-                else if (kind == RoadKind.Street) Dashes(st, pts, ys, new[] { 0f }, C("#e9c35a"), 9, 4, 0.13f);
+                // the paint (stopping short of every junction): lane lines on the freeways, the avenues
+                // and the boulevards, a yellow centre line on the streets
+                bool Clear(Vector2 w) => !NearOtherRoad(ToCounty(new Vector3(w.X, 0, w.Y)), road, 3);
+                if (kind == RoadKind.Freeway) Dashes(st, pts, ys, clear: Clear);
+                else if (kind is RoadKind.Avenue or RoadKind.Boulevard) Dashes(st, pts, ys, new[] { -(float)road.Width / 4, 0f, (float)road.Width / 4 }, C("#efe7d4"), 12, 4, 0.14f, Clear);
+                else if (kind == RoadKind.Street) Dashes(st, pts, ys, new[] { 0f }, C("#e9c35a"), 9, 4, 0.13f, Clear);
             }
         _built!.AddChild(new MeshInstance3D { Name = "Roads", Mesh = st.Commit(), MaterialOverride = FlatMaterial(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         var decks = new MeshInstance3D { Name = "Decks", Mesh = deck.Commit(), MaterialOverride = CutMaterial(TwoSided), CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
@@ -752,7 +782,7 @@ public partial class County : Node3D
     }
 
     /// <summary>The freeways' lane dashes: 6 m painted, 9 m gap, either side of the middle.</summary>
-    private static void Dashes(SurfaceTool st, IReadOnlyList<Vector2> line, IReadOnlyList<float> ys, float[]? offsets = null, Color? colour = null, float every = 15, float dash = 6, float width = 0.18f)
+    private static void Dashes(SurfaceTool st, IReadOnlyList<Vector2> line, IReadOnlyList<float> ys, float[]? offsets = null, Color? colour = null, float every = 15, float dash = 6, float width = 0.18f, Func<Vector2, bool>? clear = null)
     {
         var paint = colour ?? C("#f4ecd8");
         offsets ??= new[] { -5f, 5f };
@@ -768,7 +798,8 @@ public partial class County : Node3D
                 foreach (var off in offsets)
                 {
                     var e = Mathf.Min(len, (float)s + dash);
-                    var y0 = Mathf.Lerp(ys[i], ys[i + 1], (float)s / len) + 0.02f; var y1 = Mathf.Lerp(ys[i], ys[i + 1], e / len) + 0.02f;
+                    if (clear is not null && (!clear(a + dir * (float)s + side * off) || !clear(a + dir * e + side * off))) continue;
+                    var y0 = Mathf.Lerp(ys[i], ys[i + 1], (float)s / len) + 0.025f; var y1 = Mathf.Lerp(ys[i], ys[i + 1], e / len) + 0.025f;
                     Ribbon(st, new[] { a + dir * (float)s + side * off, a + dir * e + side * off }, new[] { y0, y1 }, width, paint, false);
                 }
             carried = (carried - len) % every;
@@ -837,8 +868,9 @@ public partial class County : Node3D
         var inst = new MultiMeshInstance3D
         {
             Name = name, Multimesh = mm, Position = o, MaterialOverride = material,
-            VisibilityRangeEnd = 3800, VisibilityRangeEndMargin = 200, VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
+            VisibilityRangeEnd = 2000, VisibilityRangeEndMargin = 200, VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
         };
+        _ranged.Add((inst, 2000));
         inst.SetMeta(Flash.Look.Cutaway.Meta, true);
         _built!.AddChild(inst);
         return inst;
@@ -868,6 +900,7 @@ public partial class County : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("county physics");
         var lou = Flash.Player.Player.Instance;
         if (Layout is null || lou is null) return;
         // the land's edge: the sea and the lakes stop him where he stood

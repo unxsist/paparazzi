@@ -53,8 +53,13 @@ public partial class Ambience : Node3D
         }
     }
 
+    private double _askIn;
+    private List<(Vector3 At, float Speed)> _cars = new();
+    private int _people;
+
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("ambience");
         var dt = (float)delta;
         var lou = Flash.Player.Player.Instance;
         var playing = Flash.App.Game.Instance.InPlay && !GetTree().Paused;
@@ -77,7 +82,17 @@ public partial class Ambience : Node3D
             if (_wheel > 1.25f && _tickIn <= 0) { _wheel = 0; _tickIn = 0.02; _tick.PitchScale = _rng.RandfRange(0.9f, 1.1f); _tick.Play(); }
         }
         // the cars: the nearest four have engines, the rest are the hum
-        var cars = CountyTraffic.Instance?.Nearest(lou.GlobalPosition, 4) ?? new List<(Vector3, float)>();
+        // (asked a few times a second: sorting every car and counting the walkers each frame was garbage)
+        _askIn -= delta;
+        if (_askIn <= 0)
+        {
+            _askIn = 0.2;
+            _cars = CountyTraffic.Instance?.Nearest(lou.GlobalPosition, 4) ?? _cars;
+            _people = 0;
+            foreach (var n in GetTree().GetNodesInGroup(Traffic.WalkersGroup))
+                if (n is Node3D w && w.GlobalPosition.DistanceSquaredTo(lou.GlobalPosition) < 22 * 22) _people++;
+        }
+        var cars = _cars;
         for (var i = 0; i < _engines.Length; i++)
         {
             var e = _engines[i];
@@ -92,9 +107,7 @@ public partial class Ambience : Node3D
         var busy = CountyTraffic.Instance?.Count ?? 0;
         Fade(_hum, Mathf.Lerp(-34, -16, Mathf.Clamp(busy / 40f, 0, 1)), dt);
         // people talking near him
-        var people = 0;
-        foreach (var w in GetTree().GetNodesInGroup(Traffic.WalkersGroup).OfType<Node3D>())
-            if (w.GlobalPosition.DistanceSquaredTo(lou.GlobalPosition) < 22 * 22) people++;
+        var people = _people;
         Fade(_murmur, people == 0 ? -60 : Mathf.Lerp(-30, -13, Mathf.Clamp(people / 14f, 0, 1)), dt);
         // the sea: waves on the shore when the water is near, gulls over it by day
         _seaIn -= delta;

@@ -14,7 +14,7 @@ public partial class Perf : Node
     private static bool _on;
 
     /// <summary>A heavy job took this long (logged with the frame it ran in when that frame spikes).</summary>
-    public static void Mark(string what, double ms) { if (_on && ms > 1) Jobs.Add((what, ms)); }
+    public static void Mark(string what, double ms) { if (_on && ms > 0.3) Jobs.Add((what, ms)); }
 
     /// <summary>Times a job for <see cref="Mark"/>: <c>using (Perf.Time("collision")) { ... }</c>.</summary>
     public static Timer Time(string what) => new(what);
@@ -22,12 +22,23 @@ public partial class Perf : Node
     public readonly struct Timer : IDisposable
     {
         private readonly string _what;
-        private readonly long _start;
-        public Timer(string what) { _what = what; _start = System.Diagnostics.Stopwatch.GetTimestamp(); }
-        public void Dispose() => Mark(_what, System.Diagnostics.Stopwatch.GetElapsedTime(_start).TotalMilliseconds);
+        private readonly long _start, _bytes;
+        public Timer(string what) { _what = what; _start = System.Diagnostics.Stopwatch.GetTimestamp(); _bytes = _on ? GC.GetAllocatedBytesForCurrentThread() : 0; }
+        public void Dispose()
+        {
+            Mark(_what, System.Diagnostics.Stopwatch.GetElapsedTime(_start).TotalMilliseconds);
+            if (_on) Allocated[_what] = Allocated.GetValueOrDefault(_what) + GC.GetAllocatedBytesForCurrentThread() - _bytes;
+        }
     }
 
+    /// <summary>Bytes each timed job allocated this second (the garbage collector's pauses come from these).</summary>
+    private static readonly Dictionary<string, long> Allocated = new();
+
     private double _second, _worstProcess, _worstPhysics, _worstFrame;
+    private readonly Dictionary<string, double> _worstJob = new();
+    private (int, int, int) _gcWas;
+    private double _pauseWas;
+    private long _allocWas;
     private int _frames;
     private bool _scan;
     private int _scanFrame = -1;
@@ -53,7 +64,9 @@ public partial class Perf : Node
         _parts.Add(("celebs", () => root.GetChildren().OfType<Flash.Npc.Celeb>()));
         _parts.Add(("county terrain", () => Children(Built(), c => c.Name.ToString().StartsWith("Terrain"))));
         _parts.Add(("county blocks", () => Children(Built(), c => c.Name.ToString().StartsWith("Blocks") || c.Name.ToString().StartsWith("DetailBlocks"))));
-        _parts.Add(("county vegetation", () => Children(Built(), c => c.Name.ToString().StartsWith("Pines") || c.Name.ToString().StartsWith("Bushes"))));
+        _parts.Add(("county vegetation", () => Children(Built(), c => c.Name.ToString().StartsWith("Pines") || c.Name.ToString().StartsWith("Bushes") || c.Name.ToString().StartsWith("Oaks"))));
+        string[] dressing = { "tree_", "palm_", "pine_", "shrub_", "post_", "bulb_", "pool_", "contact_", "aircon_", "tower_", "umbrella", "hut_" };
+        _parts.Add(("county dressing", () => Children(Built(), c => dressing.Any(d => c.Name.ToString().StartsWith(d)))));
         _parts.Add(("county roads, decks", () => Children(Built(), c => c.Name.ToString() is "Roads" or "Decks" || c.Name.ToString().StartsWith("Road"))));
         _parts.Add(("county ground, sea", () => Children(Built(), c => c.Name.ToString() is "Ground" or "Sea" || c.Name.ToString().StartsWith("Ground"))));
         _parts.Add(("county labels", () => Children(Built(), c => c is Label3D)));
@@ -76,11 +89,20 @@ public partial class Perf : Node
         _frames++;
         if (process + physics > 25 && Jobs.Count > 0)
             GD.Print($"perf spike: script {process:0.0} ms physics {physics:0.0} ms: {string.Join(", ", Jobs.GroupBy(j => j.What).Select(g => $"{g.Key} {g.Sum(j => j.Ms):0.0} ms x{g.Count()}"))}");
+        foreach (var (what, ms) in Jobs) _worstJob[what] = Math.Max(_worstJob.GetValueOrDefault(what), ms);
         Jobs.Clear();
         _second += delta;
         if (_second < 1) return;
         var lou = Flash.Player.Player.Instance;
         GD.Print($"perf: {_frames / _second:0} fps, worst frame {_worstFrame:0} ms (script {_worstProcess:0.0}, physics {_worstPhysics:0.0}), draws {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}, objects {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalObjectsInFrame)}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, lou {(lou is null ? "-" : $"{lou.GlobalPosition.X:0},{lou.GlobalPosition.Z:0} {lou.GroundSpeed:0} m/s")}");
+        var gcs = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
+        var pause = GC.GetTotalPauseDuration().TotalMilliseconds;
+        GD.Print($"perf gc: gen0 {gcs.Item1 - _gcWas.Item1}, gen1 {gcs.Item2 - _gcWas.Item2}, gen2 {gcs.Item3 - _gcWas.Item3}, paused {pause - _pauseWas:0.0} ms, allocated {(GC.GetTotalAllocatedBytes() - _allocWas) / 1048576.0:0.0} MB, heap {GC.GetTotalMemory(false) / 1048576:0} MB");
+        _gcWas = gcs; _pauseWas = pause; _allocWas = GC.GetTotalAllocatedBytes();
+        if (Allocated.Count > 0) GD.Print($"perf alloc: {string.Join(", ", Allocated.OrderByDescending(a => a.Value).Take(10).Select(a => $"{a.Key} {a.Value / 1024} KB"))}");
+        Allocated.Clear();
+        if (_worstJob.Count > 0) GD.Print($"perf jobs (slowest this second): {string.Join(", ", _worstJob.OrderByDescending(j => j.Value).Take(8).Select(j => $"{j.Key} {j.Value:0.0}"))} ms");
+        _worstJob.Clear();
         _second = 0; _frames = 0; _worstProcess = _worstPhysics = _worstFrame = 0;
     }
 

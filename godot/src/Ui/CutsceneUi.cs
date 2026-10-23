@@ -142,6 +142,7 @@ public partial class CutsceneUi : CanvasLayer
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("CutsceneUi.frame");
         _bars = Mathf.MoveToward(_bars, _barsGoal, (float)delta * 2.2f);
         _skip.Visible = SkipShown;
         _speaker.Visible = _line.Visible = _bars > 0.5f || _card.Visible;

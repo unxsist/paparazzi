@@ -26,6 +26,9 @@ public partial class TimeOfDay : Node
     /// <summary>Warm spill from shop windows onto the sidewalk after dark.</summary>
     public IReadOnlyList<OmniLight3D> ShopLights { get; set; } = Array.Empty<OmniLight3D>();
 
+    /// <summary>A cutscene's wide shot: how many times further the haze and the shadows reach (1 in play; Cinema sets it per shot).</summary>
+    public static float WideLift { get; set; } = 1;
+
     /// <summary>The sky's colour at the horizon now: the far land fades toward it (County's aerial haze).</summary>
     public static Color Horizon { get; private set; } = new(0.8f, 0.88f, 0.98f);
 
@@ -157,6 +160,7 @@ public partial class TimeOfDay : Node
     private void OnSettings(string key) => ApplySettings();
 
     /// <summary>The player's lighting settings: shadows, SSAO, SSR, GI, glow, reflection probes.</summary>
+    private float _skyHour = -1;
     private float _shadowReach = 180;
 
     private void ApplySettings()
@@ -178,7 +182,11 @@ public partial class TimeOfDay : Node
         foreach (var p in Probes) p.Visible = s.Probes;
     }
 
-    public override void _Process(double delta) => Apply(false);
+    public override void _Process(double delta)
+    {
+        using var perfTimer = global::Flash.App.Perf.Time("TimeOfDay.frame");
+        Apply(false);
+    }
 
     public static LookKey Sample(float hour)
     {
@@ -214,34 +222,36 @@ public partial class TimeOfDay : Node
             _sky.SkyTopColor = k.SkyTop; _sky.SkyHorizonColor = k.SkyHorizon;
             _sky.GroundHorizonColor = k.SkyHorizon; _sky.GroundBottomColor = k.SkyHorizon.Darkened(0.5f);
         }
-        if (_cloudSky is not null)
+        // the sky only when the light has moved on a little (every change re-renders its reflections
+        // on the GPU; set every frame, that was every frame)
+        if (_cloudSky is not null && (force || Mathf.Abs(hour - _skyHour) > 0.02f || HourOverride is not null && hour != _skyHour))
         {
-            _cloudSky.SetShaderParameter("top_color", k.SkyTop);
-            _cloudSky.SetShaderParameter("horizon_color", k.SkyHorizon);
-            _cloudSky.SetShaderParameter("ground_color", k.SkyHorizon.Darkened(0.45f));
+            _skyHour = hour;
+            _cloudSky.SetShaderParameter(global::Flash.App.Names.Of("top_color"), k.SkyTop);
+            _cloudSky.SetShaderParameter(global::Flash.App.Names.Of("horizon_color"), k.SkyHorizon);
+            _cloudSky.SetShaderParameter(global::Flash.App.Names.Of("ground_color"), k.SkyHorizon.Darkened(0.45f));
             // the clouds lit by the sun's own colour, shaded toward the sky's top; drifting a little each game hour
             // (at golden hour: gold-lit edges over violet bellies, the sky's own colours but further apart)
-            _cloudSky.SetShaderParameter("cloud_lit", k.SunColour.Lerp(Colors.White, 0.45f) * 1.12f);
-            _cloudSky.SetShaderParameter("cloud_shade", k.SkyTop.Darkened(0.18f).Lerp(k.SkyHorizon, 0.3f));
-            _cloudSky.SetShaderParameter("night", Mathf.Clamp(k.Lamps * 1.2f - 0.1f, 0, 1));
+            _cloudSky.SetShaderParameter(global::Flash.App.Names.Of("cloud_lit"), k.SunColour.Lerp(Colors.White, 0.45f) * 1.12f);
+            _cloudSky.SetShaderParameter(global::Flash.App.Names.Of("cloud_shade"), k.SkyTop.Darkened(0.18f).Lerp(k.SkyHorizon, 0.3f));
+            _cloudSky.SetShaderParameter(global::Flash.App.Names.Of("night"), Mathf.Clamp(k.Lamps * 1.2f - 0.1f, 0, 1));
             // in steps, not every frame: each change re-renders the sky's reflections
             var drift = Mathf.Snapped((float)(Game.Instance.Clock.Now.TotalHours * 0.35), 0.02f);
-            _cloudSky.SetShaderParameter("cloud_offset", new Vector2(drift, drift * 0.4f));
+            _cloudSky.SetShaderParameter(global::Flash.App.Names.Of("cloud_offset"), new Vector2(drift, drift * 0.4f));
         }
         Horizon = k.SkyHorizon;
         Env.AmbientLightColor = k.Ambient; Env.AmbientLightEnergy = k.AmbientEnergy;
         // The keys give an exponential density; depth fog takes the amount that reaches at FogReach.
         Env.FogLightColor = k.Fog; Env.FogDensity = (1 - Mathf.Exp(-k.FogDensity * FogReach)) * HazeScale; Env.FogSunScatter = k.FogSunScatter;
-        // The haze starts beyond what the camera is looking at: at the street's height 55 m out; from
-        // high up (the map zoomed out, a cutscene over the county) that much further, or the whole
-        // city would sit in it. The aerial perspective is in the distance, not in the view.
-        var cam = GetViewport()?.GetCamera3D();
-        var lift = cam is null ? 1f : Mathf.Clamp(cam.GlobalPosition.Y / 35f, 1f, 14f);
+        // The haze starts beyond what the camera is looking at: 55 m out in play. A cutscene's wide
+        // shot high over the county sets WideLift for the shot, and the haze and the sun's shadows
+        // reach that much further, or the whole city would sit in it. Fixed for the whole shot, never
+        // following the camera's height frame by frame (the shadows would crawl and the haze pulse).
+        var lift = WideLift;
         Env.FogDepthBegin = 55 * lift;
         Env.FogDepthEnd = FogReach * Mathf.Lerp(1f, lift, 0.8f);
-        // and the shadows reach as far: a wide view over the county with every block standing in its own shade
         var reach = _shadowReach * Mathf.Lerp(1f, lift, 0.75f);
-        if (Mathf.Abs(Sun.DirectionalShadowMaxDistance - reach) > 1) Sun.DirectionalShadowMaxDistance = reach;
+        if (!Mathf.IsEqualApprox(Sun.DirectionalShadowMaxDistance, reach)) Sun.DirectionalShadowMaxDistance = reach;
         Env.GlowIntensity = k.Glow;
         // Night glows harder: a lower threshold lets neon and lamps bloom onto the pavement.
         Env.GlowHdrThreshold = Mathf.Lerp(1.25f, 0.85f, k.Lamps);
@@ -252,7 +262,7 @@ public partial class TimeOfDay : Node
         foreach (var l in Lamps) l.LightEnergy = 4.5f * k.Lamps;
         Wetness = Mathf.SmoothStep(0.3f, 0.9f, k.Lamps);
         LampsOn = k.Lamps;
-        RenderingServer.GlobalShaderParameterSet("wet_level", Wetness);
+        RenderingServer.GlobalShaderParameterSet(global::Flash.App.Names.Of("wet_level"), Wetness);
         if (Probes.Count > 0 && (force || Mathf.Abs(hour - _probeHour) > 0.35f))
         {
             _probeHour = hour;
@@ -263,21 +273,21 @@ public partial class TimeOfDay : Node
         // at golden hour a warm sky would swallow warm hills, so they recede into lavender instead
         // (layered silhouettes, as in a painted backdrop). Stronger at night, under the city glow.
         var haze = k.SkyTop.Lerp(k.Ambient, 0.5f).Lerp(k.SkyHorizon, 0.25f).SrgbToLinear();
-        RenderingServer.GlobalShaderParameterSet("haze_color", new Vector4(haze.R, haze.G, haze.B, 1));
-        RenderingServer.GlobalShaderParameterSet("haze_amount", (_hazeOverride ?? 0.3f + 0.2f * k.Lamps) * HazeScale);
+        RenderingServer.GlobalShaderParameterSet(global::Flash.App.Names.Of("haze_color"), new Vector4(haze.R, haze.G, haze.B, 1));
+        RenderingServer.GlobalShaderParameterSet(global::Flash.App.Names.Of("haze_amount"), (_hazeOverride ?? 0.3f + 0.2f * k.Lamps) * HazeScale);
         var glow = k.SkyHorizon.Lerp(k.SunColour, 0.5f).SrgbToLinear() * Mathf.Lerp(1.3f, 0.5f, k.Lamps);
-        RenderingServer.GlobalShaderParameterSet("haze_sun", new Vector4(glow.R, glow.G, glow.B, _hazeOverride ?? 0.6f));
+        RenderingServer.GlobalShaderParameterSet(global::Flash.App.Names.Of("haze_sun"), new Vector4(glow.R, glow.G, glow.B, _hazeOverride ?? 0.6f));
         var toSun = Sun.GlobalBasis.Z;
-        RenderingServer.GlobalShaderParameterSet("sun_dir", new Vector4(toSun.X, toSun.Y, toSun.Z, 0));
+        RenderingServer.GlobalShaderParameterSet(global::Flash.App.Names.Of("sun_dir"), new Vector4(toSun.X, toSun.Y, toSun.Z, 0));
         // The sky as the wet street sees it: the zenith from above, the horizon at grazing angles.
         var mirrorSky = k.SkyTop.Lerp(k.SkyHorizon, 0.2f).SrgbToLinear();
         var mirrorHorizon = k.SkyHorizon.SrgbToLinear();
-        RenderingServer.GlobalShaderParameterSet("planar_sky", new Vector4(mirrorSky.R, mirrorSky.G, mirrorSky.B, 1));
-        RenderingServer.GlobalShaderParameterSet("planar_horizon", new Vector4(mirrorHorizon.R, mirrorHorizon.G, mirrorHorizon.B, 1));
+        RenderingServer.GlobalShaderParameterSet(global::Flash.App.Names.Of("planar_sky"), new Vector4(mirrorSky.R, mirrorSky.G, mirrorSky.B, 1));
+        RenderingServer.GlobalShaderParameterSet(global::Flash.App.Names.Of("planar_horizon"), new Vector4(mirrorHorizon.R, mirrorHorizon.G, mirrorHorizon.B, 1));
         // Neon comes on in the late afternoon, ahead of the street lamps: golden hour has its signs lit.
         var neon = Mathf.Max(k.Lamps, 0.55f * Mathf.SmoothStep(16.8f, 18.2f, hour) * (1f - Mathf.SmoothStep(20.4f, 21f, hour)));
-        RenderingServer.GlobalShaderParameterSet("neon_level", neon);
-        RenderingServer.GlobalShaderParameterSet("window_level", Mathf.Clamp(k.Lamps * 1.2f, 0, 1));
+        RenderingServer.GlobalShaderParameterSet(global::Flash.App.Names.Of("neon_level"), neon);
+        RenderingServer.GlobalShaderParameterSet(global::Flash.App.Names.Of("window_level"), Mathf.Clamp(k.Lamps * 1.2f, 0, 1));
         // The grade: shadows pushed toward the key's shadow colour, highlights toward its cream.
         // A 1D gradient is applied per channel, so each stop's channels are a tone curve.
         if (force || Mathf.Abs(hour - (float)_lastGradeHour) > 0.1f)

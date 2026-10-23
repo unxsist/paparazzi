@@ -35,10 +35,10 @@ public static class Anim
 
     public static string? Resolve(AnimationPlayer player, string name)
     {
-        if (player.HasAnimation(name)) return name;
+        if (player.HasAnimation(global::Flash.App.Names.Of(name))) return name;
         if (Fallback.TryGetValue(name, out var alts))
-            foreach (var a in alts) if (player.HasAnimation(a)) return a;
-        return player.HasAnimation("idle") ? "idle" : null;
+            foreach (var a in alts) if (player.HasAnimation(global::Flash.App.Names.Of(a))) return a;
+        return player.HasAnimation(global::Flash.App.Names.Of("idle")) ? "idle" : null;
     }
 
     /// <summary>Play with a blend at normal speed; returns the name actually playing.</summary>
@@ -49,7 +49,7 @@ public static class Anim
         if (resolved is null) return current;
         player.SpeedScale = 1;
         if (resolved == current) return current;
-        player.Play(resolved, blend);
+        player.Play(global::Flash.App.Names.Of(resolved), blend);
         return resolved;
     }
 

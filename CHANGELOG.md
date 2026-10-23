@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-10-23 (5)
+
+A pass on what was broken: flicker, cars on the overpass seen from below, see-through overpasses, colour banding,
+jitter, models that popped up, and a poor frame rate on a Mac.
+- Jitter: the cars, the people walking the county, the cutscene camera and the mission marker were
+  moved every frame but smoothed on the 60 Hz physics clock, so on a fast screen they stuttered,
+  and a car or a walker coming back from the pool somewhere else slid across the street for a
+  moment. They are drawn where they are now. The shadows and the haze no longer follow the street
+  camera's height (they crawled and pulsed whenever the road climbed); only a cutscene's wide shot
+  widens them, once per shot.
+- Flicker: the soft shades round the buildings lay at exactly the streets' height (gone); the
+  streets' centre lines ran into the junctions at the very height of the road they met (they stop
+  short now, as paint does); two neighbourhoods' grounds overlapped at one height (each has its
+  own); the lamps' pools of light sit clear of the asphalt.
+- Shimmer far off: the window grids of distant blocks, the roofs' ridges and eaves, the city's lots
+  and lawns now soften where they would be finer than a pixel instead of crawling as you move; the
+  sea is less mirror-like, so its ripples no longer sparkle pixel by pixel.
+- Banding: debanding is on (it was off in every preset), also for an existing settings file.
+- Overpasses: when the see-through hole opens a deck over Lou, the cars on that deck go with it
+  instead of floating in the air.
+- A stutter every second: the game made about 7 MB of garbage a second (the traffic's lists rebuilt
+  every frame, the street's traffic lights searched for their lamps every frame, the mission
+  tracker's words formatted every frame, names made anew for every shader parameter, animation and
+  key press), and collecting it stopped a frame for 10 to 18 ms about once a second. Now about 1 MB
+  a second: a short collection every several seconds. The sky's reflections are re-rendered only
+  when the light has moved on, not every frame.
+- Frame rate: the car models are culled to where their cars are (traffic was two thirds of every
+  frame's draws); trees, props, the hills' plants, the blocks and the terrain are drawn only as far
+  as play needs (a cutscene stretches them while it runs).
+- F8: a performance test. It measures a few seconds where Lou stands, then the same with SSAO,
+  reflections, the street mirror, glow, shadows, MSAA, traffic, the crowd, the trees, half the
+  resolution switched off one at a time and with the camera raised, and puts the report (frame,
+  GPU, renderer and script times, draws) on the clipboard.
+
 ## 2026-10-23 (4)
 
 The whole world had to look good, and the distance was empty and bland.

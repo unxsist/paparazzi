@@ -41,7 +41,9 @@ void fragment() {
 	// a touch of the crests lighter, the troughs deeper
 	float crest = clamp(0.5 + 0.5 * (g.x + g.y) * 0.6, 0.0, 1.0);
 	ALBEDO = base * mix(0.72, 1.05, crest);
-	ROUGHNESS = mix(0.07, 0.2, smoothstep(0.1, 2.0, px));   // the waves too fine to draw, as a sheen
+	// glossy but not a mirror: a sharper sun on moving ripples sparkles pixel by pixel (and the
+	// screen-space reflections flicker on it); the waves too fine to draw become a wider sheen
+	ROUGHNESS = mix(0.16, 0.28, smoothstep(0.1, 2.0, px));
 	METALLIC = 0.0;
 	SPECULAR = 0.65;
 }

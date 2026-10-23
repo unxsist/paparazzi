@@ -13,6 +13,7 @@ public partial class Marker : Node3D
 
     public override void _Ready()
     {
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;   // it bobs every frame and jumps to the next objective
         var gold = new StandardMaterial3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color("#ffc94a"),
@@ -61,6 +62,7 @@ public partial class Marker : Node3D
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Marker.frame");
         _t += delta;
         _diamond.RotateY((float)delta * 1.8f);
         var pulse = 1 + 0.08f * Mathf.Sin((float)_t * 3.2f);

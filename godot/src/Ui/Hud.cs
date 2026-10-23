@@ -197,6 +197,7 @@ public partial class Hud : CanvasLayer
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("hud");
         var g = Game.Instance;
         _time.Text = g.Clock.Now.Clock;
         _day.Text = Tr("ui.day").Replace("{0}", (g.Clock.Now.Day + 1).ToString()).ToUpperInvariant();
@@ -379,6 +380,7 @@ public partial class RepBar : Control
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("hud");
         if (_glow <= 0) return;
         _glow = Mathf.Max(0, _glow - (float)delta * 0.8f);
         QueueRedraw();

@@ -74,6 +74,7 @@ public partial class TopDownRig : Node3D
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("TopDownRig.frame");
         var dt = (float)delta;
         if (Attract)
         {
@@ -85,13 +86,13 @@ public partial class TopDownRig : Node3D
             UpdateCutaway();
             return;
         }
-        var orbit = Input.GetAxis("cam_rotate_left", "cam_rotate_right");
+        var orbit = Input.GetAxis(global::Flash.App.Names.Of("cam_rotate_left"), global::Flash.App.Names.Of("cam_rotate_right"));
         if (Mathf.Abs(orbit) > 0.01f) { Yaw -= orbit * OrbitSpeed * dt; _manualHold = 2.5f; }
         _manualHold = Mathf.Max(0, _manualHold - dt);
-        if (!Input.IsActionPressed("aim"))
+        if (!Input.IsActionPressed(global::Flash.App.Names.Of("aim")))
         {
-            if (Input.IsActionJustPressed("cam_zoom_in")) Zoom = Mathf.Min(1, Zoom + 0.12f);
-            if (Input.IsActionJustPressed("cam_zoom_out")) Zoom = Mathf.Max(0, Zoom - 0.12f);
+            if (Input.IsActionJustPressed(global::Flash.App.Names.Of("cam_zoom_in"))) Zoom = Mathf.Min(1, Zoom + 0.12f);
+            if (Input.IsActionJustPressed(global::Flash.App.Names.Of("cam_zoom_out"))) Zoom = Mathf.Max(0, Zoom - 0.12f);
         }
         if (Target is not null)
         {
@@ -140,7 +141,7 @@ public partial class TopDownRig : Node3D
         var on = Target is not null && Camera.Current && !Attract && Distance < 120;
         if (!on)
         {
-            RenderingServer.GlobalShaderParameterSet("cut_params", Vector4.Zero);
+            RenderingServer.GlobalShaderParameterSet(global::Flash.App.Names.Of("cut_params"), Vector4.Zero);
             Flash.Look.Cutaway.Update(Camera, Vector2.Zero, 0, 0);
             return;
         }
@@ -151,8 +152,8 @@ public partial class TopDownRig : Node3D
         var depth = -(Camera.GlobalTransform.AffineInverse() * head).Z;
         // in screen heights: about 5 m across at Lou, whatever the zoom; clear in the middle, soft to the rim
         var radius = CutRadius * (38f / Camera.Fov);
-        RenderingServer.GlobalShaderParameterSet("cut_params", new Vector4(px.X / size.X, px.Y / size.Y, radius, depth));
-        RenderingServer.GlobalShaderParameterSet("cut_floor", feet.Y + 0.35f);
+        RenderingServer.GlobalShaderParameterSet(global::Flash.App.Names.Of("cut_params"), new Vector4(px.X / size.X, px.Y / size.Y, radius, depth));
+        RenderingServer.GlobalShaderParameterSet(global::Flash.App.Names.Of("cut_floor"), feet.Y + 0.35f);
         Flash.Look.Cutaway.Update(Camera, px, radius * size.Y, depth);
     }
 

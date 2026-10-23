@@ -183,10 +183,10 @@ public sealed class Face
         var brow = new Vector4(_cur[(int)C.RaiseL], _cur[(int)C.RaiseR], 0, 0);
         foreach (var m in _paint)
         {
-            m.SetShaderParameter("fd_eyes", eyes);
-            m.SetShaderParameter("fd_mood", mood);
-            m.SetShaderParameter("fd_mouth", mouth);
-            m.SetShaderParameter("fd_brow", brow);
+            m.SetShaderParameter(global::Flash.App.Names.Of("fd_eyes"), eyes);
+            m.SetShaderParameter(global::Flash.App.Names.Of("fd_mood"), mood);
+            m.SetShaderParameter(global::Flash.App.Names.Of("fd_mouth"), mouth);
+            m.SetShaderParameter(global::Flash.App.Names.Of("fd_brow"), brow);
         }
     }
 

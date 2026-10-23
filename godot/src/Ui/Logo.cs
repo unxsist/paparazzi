@@ -54,6 +54,7 @@ public partial class Logo : Control
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Logo.frame");
         _t += delta;
         if (_word is not null) QueueRedraw();
         _glow?.QueueRedraw();

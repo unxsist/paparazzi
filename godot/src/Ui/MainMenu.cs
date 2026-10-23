@@ -365,8 +365,9 @@ public partial class MainMenu : CanvasLayer
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("MainMenu.frame");
         if (_busy) return;
-        var back = Input.IsActionJustPressed("ui_cancel") || Input.IsActionJustPressed("pause");
+        var back = Input.IsActionJustPressed(global::Flash.App.Names.Of("ui_cancel")) || Input.IsActionJustPressed(global::Flash.App.Names.Of("pause"));
         if (_settings.Visible)
         {
             if (back) CloseSettings();
@@ -378,7 +379,7 @@ public partial class MainMenu : CanvasLayer
             if (back) ClosePause();
             return;
         }
-        if (Input.IsActionJustPressed("pause") && Game.Instance.InPlay && !GetTree().Paused
+        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("pause")) && Game.Instance.InPlay && !GetTree().Paused
             && ReviewScreen.ClosedByPauseFrame != Engine.GetProcessFrames() && !Review.IsOpen)
             OpenPause(true);
     }

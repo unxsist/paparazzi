@@ -42,6 +42,7 @@ public partial class Contact : StaticBody3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Contact.tick");
         var dt = (float)delta;
         var lou = Flash.Player.Player.Instance;
         if (lou is null) return;

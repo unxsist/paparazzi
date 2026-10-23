@@ -35,6 +35,8 @@ public partial class Cinema : Node3D
     public override void _Ready()
     {
         Instance = this;
+        // the camera moves every frame: interpolated between physics ticks it judders on a 120 Hz screen
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         Camera = new Camera3D { Name = "CinemaCamera", Near = 0.1f, Far = 1600, Fov = 45 };
         AddChild(Camera);
         Settings.Bus("Voice");
@@ -79,6 +81,8 @@ public partial class Cinema : Node3D
         County.Instance?.SetLabelsVisible(true);
         Flash.Look.TimeOfDay.HazeScale = 1;
         Flash.Look.TimeOfDay.ExposureScale = 1;
+        Flash.Look.TimeOfDay.WideLift = 1;
+        County.Instance?.SetWide(false);
         County.FocusOverride = null;
         Flash.Look.TimeOfDay.HourOverride = null;
     }
@@ -113,16 +117,17 @@ public partial class Cinema : Node3D
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Cinema.frame");
         if (!Rolling) return;
         _shotTime += (float)delta;
         Place(Mathf.Clamp(_shotTime / _shotLength, 0, 1));
         if (_cut is null) return;
         // hold Space to skip
         var ui = CutsceneUi.Instance;
-        if (Input.IsActionPressed("interact")) _hold += (float)delta; else _hold = 0;
+        if (Input.IsActionPressed(global::Flash.App.Names.Of("interact"))) _hold += (float)delta; else _hold = 0;
         if (ui is not null) { ui.SkipShown = true; ui.SkipHeld = Mathf.Clamp(_hold / 0.8f, 0, 1); }
         if (_hold > 0.8f) { Finish(); return; }
-        if (Input.IsActionJustPressed("interact") && ui?.Typing == true) ui.Finish();
+        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("interact")) && ui?.Typing == true) ui.Finish();
         _shotLeft -= delta;
         if (_shotLeft <= 0 && !_voice.Playing) Next();
     }
@@ -144,6 +149,7 @@ public partial class Cinema : Node3D
         Flash.Look.TimeOfDay.HazeScale = 0.4f;   // the view from up there: clear air near, the far hills soft (the haze starts far out from up high)
         Flash.Look.TimeOfDay.ExposureScale = 0.66f;   // and the pale ground and the pastel walls not burnt white
         Begin(wide: true);
+        County.Instance?.SetWide(true);
         GD.Print($"cutscene: {def.Id}");
         Next();
         return true;
@@ -161,7 +167,11 @@ public partial class Cinema : Node3D
         if (s.Card is not null) Sounds.Play("whoosh", -6);
         _shotLeft = s.Seconds;
         if (s.Card is null && Resolve(s) is { } shot)
+        {
             Move(shot.From, shot.To, shot.Look, shot.Look, (float)s.Fov, (float)s.Seconds + 0.6f);
+            // the haze and the shadows for this shot's height, held while it lasts
+            Flash.Look.TimeOfDay.WideLift = Mathf.Clamp(Mathf.Min(shot.From.Y, shot.To.Y) / 35f, 1f, 14f);
+        }
         if (s.Line is [var speaker, var key])
         {
             var stream = Voice.For(key);

@@ -38,11 +38,15 @@ void fragment() {
 		bool land = abs(COLOR.a - 0.9) < 0.04;
 		c = mix(c, c * (land ? vec3(0.7, 0.86, 0.5) : vec3(0.86, 1.0, 0.78)), green * (land ? 0.75 : 0.55));
 		c = mix(c, c * vec3(1.06, 1.0, 0.9), (1.0 - green) * smoothstep(0.6, 0.95, big) * 0.4);
+		// (the city's lots and lawns: their noise and its derivatives outside the branch below)
+		float lot = noise(p * 0.028 + 11.0) * 0.75 + noise(p * 0.11) * 0.25;
+		float lawn = noise(p * 0.045 - 5.0) * 0.8 + noise(p * 0.13 + 2.0) * 0.2;
+		// their edges a metre soft, and never thinner than a pixel or two (no crawling edges far off)
+		float wl = 0.012 + fwidth(lot) * 1.5;
+		float wg = 0.012 + fwidth(lawn) * 1.5;
 		if (COLOR.a < 0.6) {
-			float lot = noise(p * 0.028 + 11.0) * 0.75 + noise(p * 0.11) * 0.25;
-			float lawn = noise(p * 0.045 - 5.0) * 0.8 + noise(p * 0.13 + 2.0) * 0.2;
-			c = mix(c, c * vec3(0.68, 0.67, 0.69), smoothstep(0.6, 0.625, lot));
-			c = mix(c, srgb_to_linear(vec3(0.55, 0.64, 0.36)), smoothstep(0.66, 0.685, lawn) * 0.9);
+			c = mix(c, c * vec3(0.68, 0.67, 0.69), smoothstep(0.6 - wl, 0.6 + wl, lot));
+			c = mix(c, srgb_to_linear(vec3(0.55, 0.64, 0.36)), smoothstep(0.67 - wg, 0.67 + wg, lawn) * 0.9);
 		}
 	}
 	ALBEDO = c;

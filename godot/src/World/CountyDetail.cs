@@ -63,6 +63,7 @@ public partial class CountyDetail : Node3D
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("detail stream");
         var lou = Flash.Player.Player.Instance;
         if (lou is null) return;
         _checkIn -= delta;

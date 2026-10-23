@@ -122,6 +122,7 @@ public partial class Main : Node3D
             }
         GD.Print($"Flash! booted; renderer={RenderingServer.GetCurrentRenderingMethod()} adapter={RenderingServer.GetVideoAdapterName()} preset={Flash.Look.Quality.Name(Settings.Current.PresetIndex)} settings={(Settings.Harness ? "harness defaults" : "user")}");
         AddChild(new Flash.Look.RenderScale { Name = "RenderScale" });
+        AddChild(new PerfTest { Name = "PerfTest" });   // F8
         if (args.Contains("--perf") || args.Contains("--drawscan")) AddChild(new Perf { Name = "Perf" });   // harness: frame times, spikes, draws by part
 
         _sun = GetNodeOrNull<DirectionalLight3D>("Sun");
@@ -255,6 +256,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Main.frame");
         if (_viewfinder.Active) ShotBuilder.Track(_viewfinder.Camera, Celeb.All);
         if (_quit && !_done)
         {
@@ -279,13 +281,13 @@ public partial class Main : Node3D
         if (_frame == Math.Max(3, _shotFrames - 6) && OS.GetCmdlineUserArgs().Contains("--map")) GetNodeOrNull<CountyMap>("Map")?.Toggle(true, pause: false);   // harness: the county map
         // harness: --raise N presses aim at frame N (with Godot's --fixed-fps, to catch the swoop part-way)
         if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--raise") is var ri && ri >= 0 && ri + 1 < OS.GetCmdlineUserArgs().Length
-            && _frame == int.Parse(OS.GetCmdlineUserArgs()[ri + 1])) Input.ActionPress("aim");
+            && _frame == int.Parse(OS.GetCmdlineUserArgs()[ri + 1])) Input.ActionPress(global::Flash.App.Names.Of("aim"));
         // harness: --interact N[,M...] presses Space (talk, next line, wait) at those frames
         if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--interact") is var ii && ii >= 0 && ii + 1 < OS.GetCmdlineUserArgs().Length)
         {
             var frames = OS.GetCmdlineUserArgs()[ii + 1].Split(',').Select(int.Parse).ToList();
-            if (frames.Contains(_frame)) Input.ActionPress("interact");
-            else if (frames.Contains(_frame - 1)) Input.ActionRelease("interact");
+            if (frames.Contains(_frame)) Input.ActionPress(global::Flash.App.Names.Of("interact"));
+            else if (frames.Contains(_frame - 1)) Input.ActionRelease(global::Flash.App.Names.Of("interact"));
         }
         if (_frame == 2 && Array.IndexOf(OS.GetCmdlineUserArgs(), "--follow") is var fi && fi >= 0 && fi + 1 < OS.GetCmdlineUserArgs().Length)
         {

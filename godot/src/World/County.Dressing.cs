@@ -7,9 +7,9 @@ namespace Flash.World;
 /// What makes the county look lived in from near and far (beyond the detailed districts' kit):
 /// trees along the streets (palms on the boulevards and in the beach towns, the odd jacaranda),
 /// trees in the parks and behind the houses, air conditioners and water towers on the city's
-/// roofs, a soft contact shade round the foot of every building, and street lamps that light up
-/// after dark with pools of light on the asphalt. Placed from the layout and hashes of the place,
-/// so a street looks the same every time; one MultiMesh per kind per chunk.
+/// roofs, and street lamps that light up after dark with pools of light on the asphalt. Placed from
+/// the layout and hashes of the place, so a street looks the same every time; one MultiMesh per kind
+/// per chunk, drawn as far as play needs (a cutscene's wide shots stretch it: SetWide).
 /// </summary>
 public partial class County
 {
@@ -20,7 +20,7 @@ public partial class County
     private readonly HashSet<(int, int)> _detailShown = new();
     private bool _nightOn;
     private Dictionary<(int, int), List<Vec2[]>>? _feet;
-    private static ShaderMaterial? _palms, _contact, _bulbs, _pools;
+    private static ShaderMaterial? _palms, _bulbs, _pools;
 
     private static readonly HashSet<string> Commercial = new() { "shops", "eastside", "midrise", "towers", "desert_town" };
     private static readonly HashSet<string> Beachy = new() { "beach_town", "resort", "beach_houses" };
@@ -98,7 +98,7 @@ public partial class County
                         }
                         Add("bulb", ToWorld(q, y), Basis.Identity, Colors.White, detail);
                         var pool = p + side * (lampSide * road.Width * 0.3);
-                        Add("pool", ToWorld(pool, (float)h + 0.09f), Basis.FromScale(new Vector3(14, 1, 14)), Colors.White, detail);
+                        Add("pool", ToWorld(pool, (float)h + Roads[road.Kind].Lift + 0.06f), Basis.FromScale(new Vector3(14, 1, 14)), Colors.White, detail);
                         continue;
                     }
                     if (freeway || road.Kind == RoadKind.Lane && style is null) continue;   // no trees on the freeways, few up the hill lanes
@@ -180,7 +180,6 @@ public partial class County
             if (keepOut.Any(k => k.Contains(centre))) continue;
             var angle = Mathf.Atan2(-(float)bld.Along.Z, (float)bld.Along.X);
             var detail = bld.Asset is not null && InDetail(centre);
-            Add("contact", ToWorld(centre, (float)bld.Base + 0.04f), new Basis(Vector3.Up, angle) * Basis.FromScale(new Vector3((float)bld.W + 3.2f, 1, (float)bld.D + 3.2f)), Colors.White, false);
             var r = Rand((long)centre.X, (long)centre.Z, 31);
             if (Houses.Contains(bld.Style))
             {
@@ -213,12 +212,6 @@ public partial class County
                 var at = centre + u * (bld.W * 0.22) - v * (bld.D * 0.18);
                 Add("tower", ToWorld(at, roof), new Basis(Vector3.Up, angle), Colors.White with { A = 0.5f }, detail);
             }
-        }
-        foreach (var l in layout.Landmarks)
-        {
-            if (layout.Def.Landmarks.FirstOrDefault(d => d.Id == l.Id)?.Built == false) continue;
-            var angle = Mathf.Atan2(-(float)l.Along.Z, (float)l.Along.X);
-            Add("contact", ToWorld(l.At, (float)l.Base + 0.04f), new Basis(Vector3.Up, angle) * Basis.FromScale(new Vector3((float)l.W + 4, 1, (float)l.D + 4)), Colors.White, false);
         }
 
         // the beach: umbrellas over towels in clusters (busy stretches and quiet ones), and a
@@ -259,20 +252,19 @@ public partial class County
         // one MultiMesh per kind per chunk
         var meshes = new Dictionary<string, (Mesh Mesh, Material Material, bool Shadow, float Range, bool Colours)>
         {
-            ["tree"] = (Flora.Tree.Value, _plants ??= CutMaterial(Solid), true, 2400, true),
-            ["palm"] = (Flora.Palm.Value, _palms ??= CutMaterial(TwoSided), true, 2400, true),
-            ["pine"] = (Flora.Pine.Value, _plants ??= CutMaterial(Solid), true, 1700, true),
-            ["shrub"] = (Flora.Shrub.Value, _plants ??= CutMaterial(Solid), true, 1800, true),
-            ["post"] = (Flora.LampPost.Value, _plants ??= CutMaterial(Solid), true, 900, true),
-            ["aircon"] = (Flora.AirCon.Value, _plants ??= CutMaterial(Solid), true, 800, true),
-            ["tower"] = (Flora.WaterTower.Value, _plants ??= CutMaterial(Solid), true, 1200, true),
-            ["umbrella0"] = (Flora.Umbrella[0].Value, _plants ??= CutMaterial(Solid), true, 900, true),
-            ["umbrella1"] = (Flora.Umbrella[1].Value, _plants ??= CutMaterial(Solid), true, 900, true),
-            ["umbrella2"] = (Flora.Umbrella[2].Value, _plants ??= CutMaterial(Solid), true, 900, true),
-            ["hut"] = (Flora.Hut.Value, _plants ??= CutMaterial(Solid), true, 1500, true),
-            ["contact"] = (new PlaneMesh { Size = Vector2.One }, _contact ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/contact.gdshader") }, false, 1100, false),
-            ["bulb"] = (new QuadMesh { Size = new Vector2(1.3f, 1.3f) }, _bulbs ??= Glow(true, 2.4f), false, 4000, false),
-            ["pool"] = (new PlaneMesh { Size = Vector2.One }, _pools ??= Glow(false, 0.35f), false, 700, false),
+            ["tree"] = (Flora.Tree.Value, _plants ??= CutMaterial(Solid), true, 1100, true),
+            ["palm"] = (Flora.Palm.Value, _palms ??= CutMaterial(TwoSided), true, 1300, true),
+            ["pine"] = (Flora.Pine.Value, _plants ??= CutMaterial(Solid), true, 1000, true),
+            ["shrub"] = (Flora.Shrub.Value, _plants ??= CutMaterial(Solid), true, 700, true),
+            ["post"] = (Flora.LampPost.Value, _plants ??= CutMaterial(Solid), true, 450, true),
+            ["aircon"] = (Flora.AirCon.Value, _plants ??= CutMaterial(Solid), true, 450, true),
+            ["tower"] = (Flora.WaterTower.Value, _plants ??= CutMaterial(Solid), true, 800, true),
+            ["umbrella0"] = (Flora.Umbrella[0].Value, _plants ??= CutMaterial(Solid), true, 450, true),
+            ["umbrella1"] = (Flora.Umbrella[1].Value, _plants ??= CutMaterial(Solid), true, 450, true),
+            ["umbrella2"] = (Flora.Umbrella[2].Value, _plants ??= CutMaterial(Solid), true, 450, true),
+            ["hut"] = (Flora.Hut.Value, _plants ??= CutMaterial(Solid), true, 900, true),
+            ["bulb"] = (new QuadMesh { Size = new Vector2(1.3f, 1.3f) }, _bulbs ??= Glow(true, 2.4f), false, 2500, false),
+            ["pool"] = (new PlaneMesh { Size = Vector2.One }, _pools ??= Glow(false, 0.35f), false, 600, false),
         };
         var count = 0;
         foreach (var ((key, detail), list) in items)
@@ -294,6 +286,7 @@ public partial class County
                 };
                 if (group.Key is "tree" or "palm" or "pine" or "shrub" or "aircon" or "tower") inst.SetMeta(Flash.Look.Cutaway.Meta, true);
                 _built!.AddChild(inst);
+                _ranged.Add((inst, range));
                 if (group.Key is "bulb" or "pool") { _nightLights.Add((inst, key, detail)); inst.Visible = false; }
                 else if (detail)
                 {

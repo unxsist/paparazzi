@@ -57,6 +57,7 @@ public partial class Dog : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Dog.tick");
         var dt = (float)delta;
         var owner = Keeper.GlobalPosition;
         var ownerSpeed = new Vector2(Keeper.Velocity.X, Keeper.Velocity.Z).Length();
@@ -117,6 +118,7 @@ public partial class Dog : Node3D
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Dog.frame");
         // The lead, from the fist to the collar as drawn this frame: a thin tube sagging by its slack.
         _leadMesh.ClearSurfaces();
         if (_ownerSkeleton is null || _hand < 0) return;

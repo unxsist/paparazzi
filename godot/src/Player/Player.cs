@@ -96,13 +96,14 @@ public partial class Player : CharacterBody3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Player.tick");
         var dt = (float)delta;
         var playing = Flash.App.Game.Instance.HasControl;   // not on the title screen, not while someone talks
-        if (playing && Input.IsActionJustPressed("mount") && !Aiming) SetMounted(!Mounted);
-        if (playing && InputMap.HasAction("turbo") && Input.IsActionJustPressed("turbo")) SetTurbo(!Turbo);
+        if (playing && Input.IsActionJustPressed(global::Flash.App.Names.Of("mount")) && !Aiming) SetMounted(!Mounted);
+        if (playing && InputMap.HasAction("turbo") && Input.IsActionJustPressed(global::Flash.App.Names.Of("turbo"))) SetTurbo(!Turbo);
 
-        var input = ScriptedInput ?? (playing ? Input.GetVector("move_left", "move_right", "move_forward", "move_back") : Vector2.Zero);
-        var sprint = ScriptedInput is not null ? ScriptedSprint : playing && Input.IsActionPressed("sprint");
+        var input = ScriptedInput ?? (playing ? Input.GetVector(global::Flash.App.Names.Of("move_left"), global::Flash.App.Names.Of("move_right"), global::Flash.App.Names.Of("move_forward"), global::Flash.App.Names.Of("move_back")) : Vector2.Zero);
+        var sprint = ScriptedInput is not null ? ScriptedSprint : playing && Input.IsActionPressed(global::Flash.App.Names.Of("sprint"));
         // relative to the street camera; with the viewfinder up, to where he looks (forward walks toward the subject)
         var fwd = Aiming ? (Facing with { Y = 0 }).Normalized() : Rig?.GroundForward ?? Vector3.Forward;
         var right = Aiming ? fwd.Cross(Vector3.Up) : Rig?.GroundRight ?? Vector3.Right;

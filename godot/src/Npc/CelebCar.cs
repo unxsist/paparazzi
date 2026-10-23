@@ -63,6 +63,7 @@ public partial class CelebCar : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("CelebCar.tick");
         if (Current == State.Away) return;
         var dt = (float)delta;
         var lane = _side * Boulevard.LaneZ[^1];

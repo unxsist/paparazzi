@@ -70,6 +70,7 @@ public partial class PlanarReflection : Node
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("PlanarReflection.frame");
         var main = GetViewport();
         var source = main.GetCamera3D();
         if (source is null) return;

@@ -136,6 +136,7 @@ public partial class Celeb : CharacterBody3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Celeb.tick");
         var dt = (float)delta;
         if (_stage is not null || _leaving) { StageProcess(dt, delta); return; }
         if (_ride != RideState.None && Ride(dt, delta)) return;

@@ -105,9 +105,10 @@ public partial class ReviewScreen : CanvasLayer
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("ReviewScreen.frame");
         // Only in play, and not over the pause menu (which pauses the tree).
-        if (Input.IsActionJustPressed("review") && (Game.Instance.HasControl || _root.Visible) && (_root.Visible || !GetTree().Paused)) Toggle(!_root.Visible);
-        if (_root.Visible && Input.IsActionJustPressed("pause")) { Toggle(false); ClosedByPauseFrame = Engine.GetProcessFrames(); }
+        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("review")) && (Game.Instance.HasControl || _root.Visible) && (_root.Visible || !GetTree().Paused)) Toggle(!_root.Visible);
+        if (_root.Visible && Input.IsActionJustPressed(global::Flash.App.Names.Of("pause"))) { Toggle(false); ClosedByPauseFrame = Engine.GetProcessFrames(); }
     }
 
     public void Toggle(bool open)

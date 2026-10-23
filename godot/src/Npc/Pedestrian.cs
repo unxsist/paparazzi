@@ -71,6 +71,7 @@ public partial class Pedestrian : CharacterBody3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Pedestrian.tick");
         // a shadow only near Lou: forty people in every shadow split are hundreds of draws
         _shadowIn -= delta;
         if (_shadowIn <= 0 && Flash.Player.Player.Instance is { } player)

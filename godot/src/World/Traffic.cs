@@ -89,6 +89,7 @@ public partial class Traffic : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Traffic.tick");
         var dt = (float)delta;
         var walkers = GetTree().GetNodesInGroup(WalkersGroup).OfType<Node3D>().ToList();
         var respawn = new List<Car>();

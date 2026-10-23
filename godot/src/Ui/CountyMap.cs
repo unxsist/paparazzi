@@ -63,12 +63,13 @@ public partial class CountyMap : CanvasLayer
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("CountyMap.frame");
         var playing = Game.Instance.HasControl;
-        if (Input.IsActionJustPressed("map") && (playing || Visible) && County.Instance?.Layout is not null) Toggle(!Visible);
-        else if (Visible && Input.IsActionJustPressed("pause")) Toggle(false);
+        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("map")) && (playing || Visible) && County.Instance?.Layout is not null) Toggle(!Visible);
+        else if (Visible && Input.IsActionJustPressed(global::Flash.App.Names.Of("pause"))) Toggle(false);
         if (!Visible) return;
         // the stick and the arrow keys look around too
-        var pan = Input.GetVector("move_left", "move_right", "move_forward", "move_back");
+        var pan = Input.GetVector(global::Flash.App.Names.Of("move_left"), global::Flash.App.Names.Of("move_right"), global::Flash.App.Names.Of("move_forward"), global::Flash.App.Names.Of("move_back"));
         if (pan.LengthSquared() > 0.01f) { _centre += pan * (float)(delta * 600 / _scale * 0.25); _canvas.QueueRedraw(); }
         _lou.QueueRedraw();
     }

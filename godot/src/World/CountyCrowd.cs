@@ -50,6 +50,9 @@ public partial class CountyCrowd : Node3D
 
     public override void _Ready()
     {
+        // the walkers move every frame and come back from the pool somewhere else: never
+        // interpolated between physics ticks (they would stutter, and slide in from where they were)
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         var defs = Game.Instance.Content.Crowd.Values.Where(c => c.Behaviour is "wander" or "jog" && c.Weight > 0 && c.Models.Count > 0).ToList();
         var total = defs.Sum(d => d.Weight);
         for (var i = 0; i < Pool; i++)
@@ -122,6 +125,7 @@ public partial class CountyCrowd : Node3D
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("CountyCrowd.frame");
         if (_graph is null || Flash.Player.Player.Instance is not { } lou) return;
         var dt = (float)Math.Min(delta, 0.1);
         var cam = GetViewport().GetCamera3D();
@@ -142,14 +146,16 @@ public partial class CountyCrowd : Node3D
                     foreach (var g in p.Meshes) g.CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
                 }
             }
-            Spawn(here, cam);
+            using (global::Flash.App.Perf.Time("crowd spawn")) Spawn(here, cam);
         }
+        using var _ = global::Flash.App.Perf.Time("crowd walk");
         foreach (var p in _people)
             if (p.Active) Walk(p, dt, here);
     }
 
     public override void _PhysicsProcess(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("CountyCrowd.tick");
         if (Flash.Player.Player.Instance is not { } lou) return;
         foreach (var p in _people)
         {

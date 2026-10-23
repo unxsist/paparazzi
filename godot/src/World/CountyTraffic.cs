@@ -68,6 +68,9 @@ public partial class CountyTraffic : Node3D
     public override void _Ready()
     {
         Instance = this;
+        // moved every frame, not on the physics tick: interpolating it would make it stutter on a fast screen
+        // (and a car slot reused far off would streak across the street for a tick)
+        PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         for (var m = 0; m < Models.Length; m++)
         {
             if (KitBatch.Parts(Models[m].Model) is not { } parts) continue;
@@ -139,6 +142,7 @@ public partial class CountyTraffic : Node3D
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("CountyTraffic.frame");
         if (_graph is null || Flash.Player.Player.Instance is not { } lou) return;
         var dt = (float)Math.Min(delta, 0.1);
         var cam = GetViewport().GetCamera3D();
@@ -147,6 +151,7 @@ public partial class CountyTraffic : Node3D
         if (_spawnIn <= 0)
         {
             _spawnIn = 0.15;
+            using var _ = global::Flash.App.Perf.Time("traffic spawn");
             Spawn(here, cam);
             for (var i = _cars.Count - 1; i >= 0; i--)
             {
@@ -157,15 +162,23 @@ public partial class CountyTraffic : Node3D
                 if (unseen && (d > Gone || c.Stuck > 20 && d > 60)) Remove(c);
             }
         }
-        Drive(dt, here);
-        Draw();
+        using (global::Flash.App.Perf.Time("traffic drive")) Drive(dt, here);
+        using (global::Flash.App.Perf.Time("traffic draw")) Draw();
     }
+
+    private readonly List<Car> _near = new();
 
     public override void _PhysicsProcess(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("CountyTraffic.tick");
         // the cars near Lou are solid (he bumps into them, they do not drive through his bike)
         if (Flash.Player.Player.Instance is not { } lou) return;
-        var near = _cars.OrderBy(c => Flat(c.Xf.Origin - lou.GlobalPosition)).Take(Bodies).ToList();
+        using var _ = global::Flash.App.Perf.Time("traffic bodies");
+        _near.Clear();
+        _near.AddRange(_cars);
+        var at = lou.GlobalPosition;
+        _near.Sort((a, b) => Flat(a.Xf.Origin - at).CompareTo(Flat(b.Xf.Origin - at)));
+        var near = _near;
         for (var i = 0; i < Bodies; i++)
         {
             var body = _bodies[i];
@@ -253,23 +266,46 @@ public partial class CountyTraffic : Node3D
 
     // ---------------------------------------------------------------- driving
 
+    // Drive's buffers, kept from frame to frame (a frame's worth of new lists and dictionaries, sixty
+    // times a second, was most of the garbage whose collection stalled a frame every second)
+    private readonly Dictionary<(int, bool, int), List<Car>> _lanes = new();
+    private readonly Stack<List<Car>> _spareLanes = new();
+    private readonly List<Car> _driving = new();
+    private readonly List<Vector3> _walkers = new();
+    private readonly List<Node3D> _walkerNodes = new();
+    private double _walkersIn;
+
+    private void Enter(Car c, RoadGraph.Edge e, bool fwd, int lane)
+    {
+        if (!_lanes.TryGetValue((e.Id, fwd, lane), out var l)) _lanes[(e.Id, fwd, lane)] = l = _spareLanes.Count > 0 ? _spareLanes.Pop() : new();
+        l.Add(c);
+    }
+
     private void Drive(float dt, Vector3 lou)
     {
         // each lane's cars in order, for following
-        var lanes = new Dictionary<(int, bool, int), List<Car>>();
-        void Enter(Car c, RoadGraph.Edge e, bool fwd, int lane)
-        {
-            if (!lanes.TryGetValue((e.Id, fwd, lane), out var l)) lanes[(e.Id, fwd, lane)] = l = new();
-            l.Add(c);
-        }
+        foreach (var l in _lanes.Values) { l.Clear(); _spareLanes.Push(l); }
+        _lanes.Clear();
+        var lanes = _lanes;
         foreach (var c in _cars)
         {
             Enter(c, c.Edge, c.Forward, c.Lane);
             if (c.Turning && c.Next is not null) Enter(c, c.Next, c.NextForward, c.NextLane);
         }
-        var walkers = GetTree().GetNodesInGroup(Traffic.WalkersGroup).OfType<Node3D>().Select(w => w.GlobalPosition).ToList();
-        walkers.Add(lou);
-        foreach (var c in _cars.ToList())
+        // who is on foot (asked of the scene a few times a second, not every frame)
+        if ((_walkersIn -= dt) <= 0)
+        {
+            _walkersIn = 0.25;
+            _walkerNodes.Clear();
+            foreach (var n in GetTree().GetNodesInGroup(Traffic.WalkersGroup)) if (n is Node3D w) _walkerNodes.Add(w);
+        }
+        _walkers.Clear();
+        foreach (var w in _walkerNodes) if (IsInstanceValid(w)) _walkers.Add(w.GlobalPosition);
+        _walkers.Add(lou);
+        var walkers = _walkers;
+        _driving.Clear();
+        _driving.AddRange(_cars);
+        foreach (var c in _driving)
         {
             var target = c.Cruise;
             if (!c.Turning)
@@ -345,25 +381,27 @@ public partial class CountyTraffic : Node3D
     private float Follow(Car c, Dictionary<(int, bool, int), List<Car>> lanes)
     {
         var limit = float.MaxValue;
-        void Check(RoadGraph.Edge e, bool fwd, int lane, double myProgress)
-        {
-            if (!lanes.TryGetValue((e.Id, fwd, lane), out var list)) return;
-            foreach (var o in list)
-            {
-                if (o == c) continue;
-                var p = o.Edge == e && o.Forward == fwd ? o.Progress : -(1 - o.T) * o.TurnLength;   // turning into this lane: just short of its start
-                var gap = p - myProgress - (o.Length + c.Length) / 2;
-                if (p > myProgress) limit = Mathf.Min(limit, Mathf.Max(0, ((float)gap - 2.5f) * 0.95f));
-            }
-        }
         if (!c.Turning)
         {
-            Check(c.Edge, c.Forward, c.Lane, c.Progress);
+            Check(lanes, c, c.Edge, c.Forward, c.Lane, c.Progress, ref limit);
             // the next lane's last car, when this one is near the end
-            if (c.Next is not null && c.Remaining < 30) Check(c.Next, c.NextForward, c.NextLane, -(c.Remaining + Radius(c.Edge) * 2));
+            if (c.Next is not null && c.Remaining < 30) Check(lanes, c, c.Next, c.NextForward, c.NextLane, -(c.Remaining + Radius(c.Edge) * 2), ref limit);
         }
-        else if (c.Next is not null) Check(c.Next, c.NextForward, c.NextLane, -(1 - c.T) * c.TurnLength);
+        else if (c.Next is not null) Check(lanes, c, c.Next, c.NextForward, c.NextLane, -(1 - c.T) * c.TurnLength, ref limit);
         return limit;
+    }
+
+    /// <summary>The nearest car ahead of <paramref name="c"/> in a lane lowers its speed limit (a static helper: no closure per car per frame).</summary>
+    private static void Check(Dictionary<(int, bool, int), List<Car>> lanes, Car c, RoadGraph.Edge e, bool fwd, int lane, double myProgress, ref float limit)
+    {
+        if (!lanes.TryGetValue((e.Id, fwd, lane), out var list)) return;
+        foreach (var o in list)
+        {
+            if (o == c) continue;
+            var p = o.Edge == e && o.Forward == fwd ? o.Progress : -(1 - o.T) * o.TurnLength;   // turning into this lane: just short of its start
+            var gap = p - myProgress - (o.Length + c.Length) / 2;
+            if (p > myProgress) limit = Mathf.Min(limit, Mathf.Max(0, ((float)gap - 2.5f) * 0.95f));
+        }
     }
 
     /// <summary>At the node ahead: which road next (straight on likelier, the busier roads likelier, never a freeway from a street).</summary>
@@ -486,24 +524,42 @@ public partial class CountyTraffic : Node3D
         c.Xf = new Transform3D(new Basis(right, up, -f), pos);
     }
 
+    private List<Car>[] _byModel = Array.Empty<List<Car>>();
+    private readonly List<Car> _shown = new();
+
     private void Draw()
     {
-        var counts = new int[Models.Length];
-        var byModel = new List<Car>[Models.Length];
-        for (var m = 0; m < Models.Length; m++) byModel[m] = new();
-        foreach (var c in _cars) byModel[c.Model].Add(c);
+        if (_byModel.Length != Models.Length) _byModel = Enumerable.Range(0, Models.Length).Select(_ => new List<Car>()).ToArray();
+        var byModel = _byModel;
+        foreach (var l in byModel) l.Clear();
+        // a car on a deck over Lou, inside the see-through hole, goes with the deck (it would float there)
+        var (holeCam, holeAt, holeR) = Flash.Look.Cutaway.Hole;
+        var feet = Flash.Player.Player.Instance?.GlobalPosition.Y ?? 0;
+        bool InHole(Vector3 at) => holeCam is not null && GodotObject.IsInstanceValid(holeCam) && at.Y > feet + 2.5f
+            && !holeCam.IsPositionBehind(at) && holeCam.UnprojectPosition(at).DistanceTo(holeAt) < holeR * 1.15f;
+        var shown = _shown;
+        shown.Clear();
+        foreach (var c in _cars)
+            if (!InHole(c.Xf.Origin)) { byModel[c.Model].Add(c); shown.Add(c); }
         foreach (var (inst, m) in _draw)
         {
             var mm = inst.Multimesh;
             var list = byModel[m];
-            for (var i = 0; i < list.Count && i < MaxCars; i++) mm.SetInstanceTransform(i, list[i].Xf);
-            mm.VisibleInstanceCount = Math.Min(list.Count, MaxCars);
+            var count = Math.Min(list.Count, MaxCars);
+            // a model with no car near is not drawn at all; the others' bounds fit their cars (so a
+            // view or a shadow split that misses them all skips them)
+            inst.Visible = count > 0;
+            if (count == 0) { mm.VisibleInstanceCount = 0; continue; }
+            var box = new Aabb(list[0].Xf.Origin, Vector3.Zero);
+            for (var i = 0; i < count; i++) { mm.SetInstanceTransform(i, list[i].Xf); box = box.Expand(list[i].Xf.Origin); }
+            inst.CustomAabb = box.Grow(6);
+            mm.VisibleInstanceCount = count;
         }
         var night = Flash.Look.TimeOfDay.LampsOn > 0.25f;
         _heads.Visible = _tails.Visible = night;
         if (!night) return;
         var n = 0;
-        foreach (var c in _cars)
+        foreach (var c in shown)
         {
             if (n + 2 > MaxCars * 2) break;
             var size = Models[c.Model].Size;

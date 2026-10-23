@@ -1,7 +1,7 @@
 // A street lamp after dark, from afar (src/World/County.Dressing.cs): a warm point that blooms, always
 // turned to the camera, lit with the city's windows (window_level). Additive, so it only adds light.
 shader_type spatial;
-render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled, fog_disabled;   // (fog on an added glow adds its colour over the whole quad: a square)
 
 uniform vec4 glow_color : source_color = vec4(1.0, 0.72, 0.4, 1.0);
 uniform float intensity = 2.2;

@@ -72,7 +72,7 @@ public partial class Viewfinder : Node3D
         // placed every frame instead (FollowEye), so it is neither parented to his transform nor interpolated.
         TopLevel = true;
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
-        Camera = new Camera3D { Name = "ViewfinderCamera", Near = 0.15f, Far = 9000 };   // a long lens down the boulevard sees the mountains
+        Camera = new Camera3D { Name = "ViewfinderCamera", Near = 0.15f, Far = 9000 };   // a long lens sees the hills and the mountains (the county's small things stop far nearer: their ranges)
         _attrs = new CameraAttributesPractical { DofBlurFarEnabled = true, DofBlurNearEnabled = true, DofBlurAmount = 0.07f };
         Camera.Attributes = _attrs;
         AddChild(Camera);
@@ -92,28 +92,29 @@ public partial class Viewfinder : Node3D
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Viewfinder.frame");
         var dt = (float)delta;
         var now = Time.GetTicksMsec() / 1000.0;
         FollowEye();
         _flashLight.LightEnergy = Mathf.MoveToward((float)_flashLight.LightEnergy, 0, 80 * dt);
 
-        var wantActive = Input.IsActionPressed("aim") && !Player.Mounted && Game.Instance.HasControl || _forced;
+        var wantActive = Input.IsActionPressed(global::Flash.App.Names.Of("aim")) && !Player.Mounted && Game.Instance.HasControl || _forced;
         if (wantActive != Active) SetActive(wantActive);
         Swoop(dt);
         if (!Active) return;
 
         var lens = Game.Instance.Lens;
-        var stick = Input.GetVector("cam_rotate_left", "cam_rotate_right", "lens_in", "lens_out");
+        var stick = Input.GetVector(global::Flash.App.Names.Of("cam_rotate_left"), global::Flash.App.Names.Of("cam_rotate_right"), global::Flash.App.Names.Of("lens_in"), global::Flash.App.Names.Of("lens_out"));
         // the stick slows while a star is under the crosshair, so it is easy to stay on them
         var sticky = SubjectUnderCrosshair is not null ? 0.5f : 1f;
         if (stick.LengthSquared() > 0.02f && !_assisting) Look(-stick.X * StickSensitivity * Sensitivity * sticky * dt, -stick.Y * StickSensitivity * Sensitivity * sticky * Invert * dt);
-        if (Input.IsActionJustPressed("cam_zoom_in")) FocalMm = Mathf.Min((float)lens.MaxMm, FocalMm * 1.15f);
-        if (Input.IsActionJustPressed("cam_zoom_out")) FocalMm = Mathf.Max((float)lens.MinMm, FocalMm / 1.15f);
-        if (Input.IsActionJustPressed("shutter_faster")) ShutterIndex = Mathf.Min(Shutters.Length - 1, ShutterIndex + 1);
-        if (Input.IsActionJustPressed("shutter_slower")) ShutterIndex = Mathf.Max(0, ShutterIndex - 1);
-        if (Input.IsActionJustPressed("flash_toggle")) Flash = !Flash;
-        if (Input.IsActionPressed("focus_near")) { FocusDistance = Mathf.Max(0.5f, FocusDistance * (1 - 1.2f * dt)); _manualUntil = now + 1.5; }
-        if (Input.IsActionPressed("focus_far")) { FocusDistance = Mathf.Min(300, FocusDistance * (1 + 1.2f * dt)); _manualUntil = now + 1.5; }
+        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("cam_zoom_in"))) FocalMm = Mathf.Min((float)lens.MaxMm, FocalMm * 1.15f);
+        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("cam_zoom_out"))) FocalMm = Mathf.Max((float)lens.MinMm, FocalMm / 1.15f);
+        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("shutter_faster"))) ShutterIndex = Mathf.Min(Shutters.Length - 1, ShutterIndex + 1);
+        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("shutter_slower"))) ShutterIndex = Mathf.Max(0, ShutterIndex - 1);
+        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("flash_toggle"))) Flash = !Flash;
+        if (Input.IsActionPressed(global::Flash.App.Names.Of("focus_near"))) { FocusDistance = Mathf.Max(0.5f, FocusDistance * (1 - 1.2f * dt)); _manualUntil = now + 1.5; }
+        if (Input.IsActionPressed(global::Flash.App.Names.Of("focus_far"))) { FocusDistance = Mathf.Min(300, FocusDistance * (1 + 1.2f * dt)); _manualUntil = now + 1.5; }
 
         if (Raised >= 1) Camera.Fov = Mathf.RadToDeg(2 * Mathf.Atan(12f / FocalMm));
 
@@ -148,7 +149,7 @@ public partial class Viewfinder : Node3D
         _lastShake = shake;
         if (Raised >= 1) Camera.Transform = new Transform3D(Basis.FromEuler(new Vector3(Mathf.DegToRad(shake.Y), Mathf.DegToRad(shake.X), 0)), Vector3.Zero);
 
-        if (Input.IsActionJustPressed("shoot") && Raised >= 1 && now > _cooldownUntil && !_busy) _ = TakePhotoAsync();
+        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("shoot")) && Raised >= 1 && now > _cooldownUntil && !_busy) _ = TakePhotoAsync();
     }
 
     /// <summary>At Lou's eye where he is drawn this frame, turned as he faces now (mouse look stays immediate).</summary>

@@ -75,6 +75,9 @@ public partial class Game : Node
 
     public override void _Ready()
     {
+        // no blocking full collections while playing: the collector works alongside (a full
+        // collection of the county's heap would stop a frame for tens of milliseconds)
+        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
         Instance = this;
         var dir = ContentDir();
         Content = ContentDb.Load(dir);
@@ -102,6 +105,7 @@ public partial class Game : Node
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("Game.frame");
         if (ClockRunning && !Talking) Clock.Advance(delta);   // conversations take no time
     }
 

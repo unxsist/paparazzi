@@ -61,6 +61,7 @@ public partial class Minimap : Control
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("minimap");
         var county = County.Instance;
         var lou = Flash.Player.Player.Instance;
         if (county?.Layout is null || lou is null) return;

@@ -62,7 +62,8 @@ public partial class RenderScale : Node
 
     public override void _Process(double delta)
     {
-        if (Input.IsActionJustPressed("debug_stats"))
+        using var perfTimer = global::Flash.App.Perf.Time("RenderScale.frame");
+        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("debug_stats")))
         {
             Settings.Current.Set("show_fps", Settings.Current.ShowFps ? 0 : 1);
             Settings.Current.Save();
@@ -72,7 +73,7 @@ public partial class RenderScale : Node
         if (delta > 1.0 / 52) _missed++;
         if (_window < 0.5) return;
         _fps = _frames / _window; _frameMs = 1000 * _frameSum / _frames; _gpuMs = _gpuSum / _frames;
-        if (_dynamic && !GetTree().Paused) Adjust(_missed / (double)_frames);
+        if (_dynamic && !GetTree().Paused && !PerfTest.Running) Adjust(_missed / (double)_frames);
         _window = 0; _gpuSum = 0; _frameSum = 0; _frames = 0; _missed = 0;
         if (_stats is not null && _layer!.Visible) _stats.Text = StatsText();
     }

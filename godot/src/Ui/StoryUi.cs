@@ -441,10 +441,11 @@ public partial class StoryUi : CanvasLayer
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("story ui");
         var g = Game.Instance;
         var aiming = Viewfinder.Active;
         // the conversation goes on under a cutscene's bars (its words are the subtitles then)
-        if (_talking && Input.IsActionJustPressed("interact")) Advance();
+        if (_talking && Input.IsActionJustPressed(global::Flash.App.Names.Of("interact"))) Advance();
         if (_talking && _autoIn > 0)
         {
             _autoIn -= delta;

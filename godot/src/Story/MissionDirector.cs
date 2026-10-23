@@ -211,16 +211,17 @@ public partial class MissionDirector : Node3D
 
     public override void _Process(double delta)
     {
+        using var perfTimer = global::Flash.App.Perf.Time("missions");
         var county = County.Instance;
         if (county?.Layout is null || Flash.Player.Player.Instance is not { } lou) return;
         HarnessPlace(lou);
         if (!G.InPlay) { Ui.SetObjective(null, null, null); _marker.Show(null); return; }
-        if (_interact is not null && G.HasControl && !Ui.Busy && Engine.GetProcessFrames() != Ui.ClosedFrame && Input.IsActionJustPressed("interact"))
+        if (_interact is not null && G.HasControl && !Ui.Busy && Engine.GetProcessFrames() != Ui.ClosedFrame && Input.IsActionJustPressed(global::Flash.App.Names.Of("interact")))
         {
             var act = _interact; _interact = null; act();
         }
         _tick -= delta;
-        if (_tick > 0) { Follow(lou); return; }
+        if (_tick > 0) { Follow(lou, false); return; }
         _tick = 0.2;
         if (Book.Active is null && Book.Done.Count < Lib.Missions.Count && Book.StartNext(Lib) is { } started) Announce(started);
         EnsureContacts(lou);
@@ -234,12 +235,18 @@ public partial class MissionDirector : Node3D
         // after the opening, Mum's conversation starts by itself
         if (_openingTalk && step is { Kind: "talk", Who: { } who } && _contacts.TryGetValue(who, out var mum)) { _openingTalk = false; Talk(step, mum); return; }
         Run(step, lou, delta);
-        Follow(lou);
+        Follow(lou, true);
         if (Flash.Audio.Music.Instance is { } music) music.Tense = Tense(step, lou);
     }
 
-    /// <summary>The marker, the objective's distance and the prompt, every frame.</summary>
-    private void Follow(Flash.Player.Player lou)
+    // the tracker's words, made on the tick (five times a second), not every frame: translating and
+    // formatting them sixty times a second was a stream of garbage
+    private string? _title, _objective, _tip, _act;
+    private List<(string, string, bool)> _jobLines = new();
+    private bool _textBusy;
+
+    /// <summary>The marker, the objective's distance and the prompt, every frame; its words when <paramref name="words"/> (the tick, or the HUD just freed).</summary>
+    private void Follow(Flash.Player.Player lou, bool words)
     {
         var step = Book.CurrentStep(Lib);
         var mission = Book.Current(Lib);
@@ -249,10 +256,17 @@ public partial class MissionDirector : Node3D
         var overHead = step?.Kind is "talk" ? 3.1f : step?.Kind == "photo" ? 2.9f : 3.6f;
         _marker.Show(Ui.Busy ? null : Target, overHead, aiming);
         Ui.SetTarget(Target);
-        Ui.SetObjective(mission is null ? null : Tr(mission.TitleKey), step is null || Ui.Busy ? null : Objective(step),
-            Target is { } t ? Flat(t - lou.GlobalPosition).Length() : null, step?.Tip is { } tip ? Tr(tip) : null,
-            mission is null ? null : $"{Tr($"story.act.{mission.Act}")}  ·  {Lib.Missions.Where(m => m.Act == mission.Act).ToList().FindIndex(m => m.Id == mission.Id) + 1}/{Lib.Missions.Count(m => m.Act == mission.Act)}");
-        Ui.SetJobs(Ui.Busy ? Array.Empty<(string, string, bool)>() : _open.Select(j => (JobLine(j), Tr("ui.job.until").Replace("{0}", j.End.Clock), j.Kind == "sighting")).ToList());
+        if (words || _textBusy != Ui.Busy)
+        {
+            _textBusy = Ui.Busy;
+            _title = mission is null ? null : Tr(mission.TitleKey);
+            _objective = step is null || Ui.Busy ? null : Objective(step);
+            _tip = step?.Tip is { } tip ? Tr(tip) : null;
+            _act = mission is null ? null : $"{Tr($"story.act.{mission.Act}")}  ·  {Lib.Missions.Where(m => m.Act == mission.Act).ToList().FindIndex(m => m.Id == mission.Id) + 1}/{Lib.Missions.Count(m => m.Act == mission.Act)}";
+            _jobLines = Ui.Busy ? new() : _open.Select(j => (JobLine(j), Tr("ui.job.until").Replace("{0}", j.End.Clock), j.Kind == "sighting")).ToList();
+            Ui.SetJobs(_jobLines);
+        }
+        Ui.SetObjective(_title, _objective, Target is { } t ? Flat(t - lou.GlobalPosition).Length() : null, _tip, _act);
     }
 
     /// <summary>A route to the objective, again when it moves or Lou strays from it.</summary>
