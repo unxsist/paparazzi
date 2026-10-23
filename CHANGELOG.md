@@ -30,6 +30,27 @@ Step 3, Starlight and Eastside in full detail:
   colours per vertex: a building is 28 draws instead of 75); further off the blocks stand in.
 - The generator is version 3.
 
+Step 4, the missions and act 1:
+- Missions are content (`content/missions/act1.jsonc`, the people in `content/contacts.jsonc`,
+  every word in `content/strings/story.csv`, English and Dutch): chains of steps (talk, a phone
+  message, go somewhere, a photo of someone doing something, sell it, have the money, pay, wait,
+  choose), places by role, time windows ("the carpet from 18:30"), stars staged where a step needs
+  them. The sim's mission book runs them in story order, keeps the flags the choices set and the
+  two reputation bars, and is saved with the game (and where Lou was).
+- Act 1, all ten: Rent Day, Benny Buys, Spotted!, Premiere Night, Stolen, Downtown, Creature of
+  Habit, Midnight at Starview, Front Page, Nonno's Bag. A new game starts at home, in front of Mum.
+- In the game: the objective under the status chip with how far it is, a gold marker over it and
+  an arrow at the screen's edge when it is out of view, a pin on the map; Space talks to people,
+  turns the pages of a conversation or a phone message, and waits for a window that has not opened
+  yet; choices; banners for a new and a finished mission.
+- Benny's buys over his counter (only there, and for less); every sale tells the missions who
+  bought it.
+- Ultra no longer turns on SDFGI by default: it made the county's shade near-black (and photos
+  taken in it); the setting is still there. The walking and coffee captions no longer name a place.
+- Simplified for now: no chase after Dirk, no metro to Downtown, no guard round at the observatory;
+  the stars still live on the hand-built street and are put at a mission's place while its step
+  is on. Mum, Benny and Dolores wear crowd models until their own exist.
+
 ## 2026-10-22 (2)
 
 The story and the mission catalog are decided. The first step of the county is in: a drivable blockout of the whole

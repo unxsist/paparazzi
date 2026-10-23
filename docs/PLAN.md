@@ -61,8 +61,14 @@ within it (`docs/DESIGN.md` section 2), with a storyline and a mission catalog t
    landmarks as their own models (Rosa's, Benny's), alleys, traffic and crowds beyond the hand-built
    street.*
 3. **Missions as content:** `content/missions/`, steps, place roles, triggers, the phone and feed.
+   *2026-10-23: in (`Flash.Sim.Story`: the mission book, steps, windows, staged stars, choices and
+   flags, saved; `godot/src/Story`: the director, contacts, the marker; the objective, dialogue and
+   choices in `godot/src/Ui/StoryUi.cs`). Still to come: triggers other than story order (arcs,
+   surprises, calendar dates), the feed, branching and parallel steps, failure.*
 4. **Act 1** (the ten missions of `docs/MISSIONS.md`) on that slice, with the core loop of
-   milestone 2 below.
+   milestone 2 below. *2026-10-23: all ten play through, simplified: no chase (1.3), no metro
+   (1.6), no guard round at Starview (1.8); stars are staged at a step's place, otherwise they
+   live on the hand-built street; the contacts wear crowd models.*
 
 ## Milestone 2: the core loop slice
 
