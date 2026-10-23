@@ -102,6 +102,7 @@ public partial class Main : Node3D
                     break;
                 case "--zoom" when i + 1 < args.Length: _zoom = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--lens" when i + 1 < args.Length: _lens = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--nohud": Flash.Ui.Hud.Hidden = true; break;   // harness: the world alone (look captures)
                 case "--time" when i + 1 < args.Length:
                     var hm = args[++i].Split(':');
                     Game.Instance.Clock = new Sim.Core.Clock(Sim.Core.GameTime.At(0, int.Parse(hm[0]), hm.Length > 1 ? int.Parse(hm[1]) : 0));
@@ -201,7 +202,7 @@ public partial class Main : Node3D
             var rv = args[rigArg + 1].Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             _rig.Distance = rv[0];
             if (rv.Length > 1) _rig.Pitch = rv[1];
-            _rig.Camera.Far = Mathf.Max(_rig.Camera.Far, rv[0] * 3);
+            _rig.Camera.Far = Mathf.Max(_rig.Camera.Far, rv[0] * 8);
         }
         if (args.Contains("--closeup"))
         {

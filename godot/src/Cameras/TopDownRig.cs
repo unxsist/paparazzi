@@ -136,7 +136,8 @@ public partial class TopDownRig : Node3D
     /// </summary>
     private void UpdateCutaway()
     {
-        var on = Target is not null && Camera.Current && !Attract;   // the title's hero shot keeps everything whole
+        // the title's hero shot keeps everything whole, and so does a view from high over the county
+        var on = Target is not null && Camera.Current && !Attract && Distance < 120;
         if (!on)
         {
             RenderingServer.GlobalShaderParameterSet("cut_params", Vector4.Zero);

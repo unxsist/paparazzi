@@ -79,9 +79,15 @@ public partial class County : Node3D
         var started = Time.GetTicksMsec();
         _built?.QueueFree();
         _solids.Clear();
+        _detailDressing.Clear();
+        _nightLights.Clear();
+        _detailShown.Clear();
+        _nightOn = false;
+        _feet = null;
         _surfaces.Clear();
         _colliders.Clear();
         _greens = null;
+        _hoodGrounds = null;
         _streets = null;
         var def = CountyDef.Load(Path.Combine(Game.ContentDir(), "world", "county.jsonc"));
         Layout = CountyGenerator.Generate(def, seed);
@@ -95,8 +101,10 @@ public partial class County : Node3D
         BuildSea();
         BuildGround();
         BuildTerrain();
+        BuildBackdrop();
         BuildRoads();
         BuildBlocks();
+        BuildDressing();
         BuildLabels();
         OnLayer(_built);
         _built.AddChild(new CountyDetail { Name = "Detail", County = this });
@@ -112,7 +120,7 @@ public partial class County : Node3D
 
     private static readonly Dictionary<string, (Color Colour, float Y)> Grounds = new()
     {
-        ["land"] = (C("#e6d6b6"), -0.100f),
+        ["land"] = (C("#d9cf9f") with { A = 0.9f }, -0.100f),   // (alpha 0.9: wild land, golden grass and scrub in the shader)
         ["hills"] = (C("#bdb47c"), -0.090f), ["mountains"] = (C("#8a9262"), -0.090f), ["desert"] = (C("#e8cc96"), -0.090f),
         ["peninsula"] = (C("#c6bc86"), -0.090f), ["island"] = (C("#cfe0a0"), -0.090f), ["beach"] = (C("#f4dba2"), -0.090f),
         ["park"] = (C("#9cc276"), -0.080f), ["golf"] = (C("#92c86e"), -0.080f), ["cemetery"] = (C("#a8c48a"), -0.080f),
@@ -123,6 +131,14 @@ public partial class County : Node3D
         ["parking"] = (C("#86818b"), -0.060f),
         ["lake"] = (C("#4fa3c4"), -0.050f), ["marina"] = (C("#4a9fc0"), -0.050f), ["harbour"] = (C("#4a9fc0"), -0.050f),
         ["pool"] = (C("#72cfe4"), -0.040f),
+    };
+
+    private static readonly Dictionary<string, Color> HoodGround = new()
+    {
+        ["suburb"] = C("#a4c27a"), ["houses"] = C("#a8c47e"), ["beach_town"] = C("#d8d1a8"), ["resort"] = C("#acc785"),
+        // the city's (alpha 0.5): concrete the shader breaks up with lots' asphalt and lawns
+        ["desert_town"] = C("#e3d2a4"), ["shops"] = C("#d8cfbf") with { A = 0.5f }, ["eastside"] = C("#d4c9b6") with { A = 0.5f },
+        ["midrise"] = C("#d0c8bb") with { A = 0.5f }, ["towers"] = C("#cbc5bc") with { A = 0.5f },
     };
 
     /// <summary>Colour per road kind, its lift over the graded height, and its sidewalks' width.</summary>
@@ -156,13 +172,69 @@ public partial class County : Node3D
         var centre = ToWorld(new Vec2(Layout.Def.Width / 2, Layout.Def.Height / 2), -0.4f);
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        var c = C("#4a9fc4");
+        var c = C("#2f86b0");
         foreach (var (x, z) in new[] { (-1f, -1f), (1f, -1f), (1f, 1f), (-1f, -1f), (1f, 1f), (-1f, 1f) })
         {
             st.SetColor(c); st.SetNormal(Vector3.Up);
             st.AddVertex(centre + new Vector3(x * size.X / 2, 0, z * size.Y / 2));
         }
-        _built!.AddChild(new MeshInstance3D { Name = "Sea", Mesh = st.Commit(), MaterialOverride = FlatMaterial(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        _built!.AddChild(new MeshInstance3D { Name = "Sea", Mesh = st.Commit(), MaterialOverride = WaterMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        BuildSurf(-0.34f);
+    }
+
+    private static readonly Lazy<ShaderMaterial> Water = new(() => new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/water.gdshader") });
+    private static ShaderMaterial WaterMaterial => Water.Value;
+
+    /// <summary>Surf along the coast: a strip from the water's edge 40 m out to sea, foam and the shallows' turquoise.</summary>
+    private void BuildSurf(float y)
+    {
+        var coast = Geo.CatmullRom(Layout!.Def.Coast, 12, false);
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        for (var i = 0; i < coast.Count - 1; i++)
+        {
+            Vec2 a = coast[i], b = coast[i + 1];
+            var dir = (b - a).Normalized();
+            var n = dir.Perp;
+            if (Layout.IsLand(Vec2.Lerp(a, b, 0.5) + n * 10)) n = n * -1;   // out to sea
+            var w = 40.0;
+            var pa = ToWorld(a, y); var pb = ToWorld(b, y);
+            var qa = ToWorld(a + n * w, y); var qb = ToWorld(b + n * w, y);
+            // a little up the beach too, under the sand's edge
+            pa = ToWorld(a - n * 3, y); pb = ToWorld(b - n * 3, y);
+            st.SetNormal(Vector3.Up); st.SetUV(new Vector2(0, 0)); st.AddVertex(pa);
+            st.SetNormal(Vector3.Up); st.SetUV(new Vector2(1, 0)); st.AddVertex(pb);
+            st.SetNormal(Vector3.Up); st.SetUV(new Vector2(1, 1)); st.AddVertex(qb);
+            st.SetNormal(Vector3.Up); st.SetUV(new Vector2(0, 0)); st.AddVertex(pa);
+            st.SetNormal(Vector3.Up); st.SetUV(new Vector2(1, 1)); st.AddVertex(qb);
+            st.SetNormal(Vector3.Up); st.SetUV(new Vector2(0, 1)); st.AddVertex(qa);
+        }
+        _built!.AddChild(new MeshInstance3D
+        {
+            Name = "Surf", Mesh = st.Commit(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/foam.gdshader") },
+        });
+    }
+
+    /// <summary>The sand along the shore: from the water's edge some 60 m up the beach, under the Coast Highway's seaward side.</summary>
+    private void Beach(SurfaceTool st)
+    {
+        var coast = Geo.CatmullRom(Layout!.Def.Coast, 12, false);
+        var sand = Grounds["beach"].Colour;
+        var y = Grounds["hood"].Y + 0.006f;   // over the land and the hoods, under the lots
+        var docks = Layout.Areas.Where(a => a.Kind is "port" or "harbour").Select(a => a.Polygon).ToList();
+        for (var i = 0; i < coast.Count - 1; i++)
+        {
+            Vec2 a = coast[i], b = coast[i + 1];
+            var n = (b - a).Normalized().Perp;
+            if (!Layout.IsLand(Vec2.Lerp(a, b, 0.5) + n * 10)) n = n * -1;   // up the beach
+            if (docks.Any(d => Geo.Inside(Vec2.Lerp(a, b, 0.5) + n * 20, d))) continue;   // the port's quays are concrete
+            Vector3 P(Vec2 v) => ToWorld(v, y);
+            Vector3 pa = P(a - n * 2), pb = P(b - n * 2), qa = P(a + n * 62), qb = P(b + n * 62);
+            // clockwise seen from above (Godot's front face), or the sand is lit from underneath
+            var tris = (pb - pa).Cross(qb - pa).Y < 0 ? new[] { pa, pb, qb, pa, qb, qa } : new[] { pa, qb, pb, pa, qa, qb };
+            foreach (var v in tris) { st.SetColor(sand); st.SetNormal(Vector3.Up); st.AddVertex(v); }
+        }
     }
 
     private void Polygon(SurfaceTool st, IReadOnlyList<Vec2> poly, Color colour, float y)
@@ -187,11 +259,19 @@ public partial class County : Node3D
         foreach (var a in Layout.Areas.Where(a => !AreaDef.WaterKinds.Contains(a.Kind) && a.Kind is not ("pool" or "parking")).OrderBy(a => Grounds.TryGetValue(a.Kind, out var gy) ? gy.Y : -0.05f))
             if (Grounds.TryGetValue(a.Kind, out var g)) Polygon(st, a.Polygon, g.Colour, g.Y);
         var (hc, hy) = Grounds["hood"];
-        foreach (var h in Layout.Hoods) Polygon(st, h.Polygon, hc, hy);
+        Beach(st);
+        // the neighbourhoods' own ground: lawns where people live, warm paving where they shop and work
+        foreach (var h in Layout.Hoods) Polygon(st, h.Polygon, HoodGround.GetValueOrDefault(h.Style, hc), hy);
         foreach (var a in Layout.Areas.Where(a => a.Kind == "parking")) Polygon(st, a.Polygon, Grounds["parking"].Colour, Grounds["parking"].Y);
+        var ground = FlatMaterial();
+        ground.SetShaderParameter("ground_detail", true);
+        _built!.AddChild(new MeshInstance3D { Name = "Ground", Mesh = st.Commit(), MaterialOverride = ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        // the lakes, the marina and the pools: water, with waves
+        var water = new SurfaceTool();
+        water.Begin(Mesh.PrimitiveType.Triangles);
         foreach (var a in Layout.Areas.Where(a => AreaDef.WaterKinds.Contains(a.Kind) || a.Kind == "pool"))
-            Polygon(st, a.Polygon, Grounds[a.Kind].Colour, a.Level > 0.01 ? (float)a.Level + 0.05f : Grounds[a.Kind].Y);
-        _built!.AddChild(new MeshInstance3D { Name = "Ground", Mesh = st.Commit(), MaterialOverride = FlatMaterial(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            Polygon(water, a.Polygon, Grounds[a.Kind].Colour, a.Level > 0.01 ? (float)a.Level + 0.05f : Grounds[a.Kind].Y);
+        _built.AddChild(new MeshInstance3D { Name = "Water", Mesh = water.Commit(), MaterialOverride = WaterMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
     public const float ChunkSize = Chunk;
@@ -207,6 +287,9 @@ public partial class County : Node3D
     public void SetDetailShown((int, int) key, bool shown)
     {
         if (_detailBlocks.TryGetValue(key, out var blocks) && GodotObject.IsInstanceValid(blocks)) blocks.Visible = !shown;
+        if (_detailDressing.TryGetValue(key, out var dressing))
+            foreach (var d in dressing) if (GodotObject.IsInstanceValid(d)) d.Visible = !shown;
+        NightLightsForDetail(key, shown);
     }
 
     /// <summary>A road other than <paramref name="self"/> runs within <paramref name="margin"/> m of its edge here (junctions: no props).</summary>
@@ -224,13 +307,18 @@ public partial class County : Node3D
     }
 
     /// <summary>The ground's colour on the raised land: by land, parks and the cemetery on it, rock on the steep, snow up top.</summary>
-    private List<(Box2 Box, IReadOnlyList<Vec2> Poly, Color Colour)>? _greens;
+    private List<(Box2 Box, IReadOnlyList<Vec2> Poly, Color Colour)>? _greens, _hoodGrounds;
 
     private Color TerrainColour(Vec2 p, float h, float slope)
     {
         var kind = Layout!.Terrain.ReliefAt(p) ?? "land";
         var c = Grounds.TryGetValue(kind, out var g) ? g.Colour : Grounds["land"].Colour;
         _greens ??= Layout.Areas.Where(a => a.Kind is "park" or "cemetery" or "golf").Select(a => (Box2.Of(a.Polygon), a.Polygon, Grounds[a.Kind].Colour)).ToList();
+        // a neighbourhood up in the hills (the Valley) has its own ground there too: lawns, not wild
+        // grass (and a park in it is a park)
+        _hoodGrounds ??= Layout.Hoods.Where(h => HoodGround.ContainsKey(h.Style)).Select(h => (Box2.Of(h.Polygon), h.Polygon, HoodGround[h.Style] with { A = 1 })).ToList();
+        foreach (var (box, poly, colour) in _hoodGrounds)
+            if (box.Contains(p) && Geo.Inside(p, poly)) { c = colour; break; }
         foreach (var (box, poly, colour) in _greens)
             if (box.Contains(p) && Geo.Inside(p, poly)) { c = colour; break; }
         c = c.Lerp(C("#8a7f66"), Mathf.Clamp((slope - 0.35f) * 1.6f, 0, 0.6f));          // steep: bare rock
@@ -238,11 +326,112 @@ public partial class County : Node3D
         return c;
     }
 
+    /// <summary>
+    /// Beyond the county's edges inland, mountains to the horizon: a ring of ridges from the map's
+    /// edge out some 2.5 km, rising from the land's own height there to peaks of up to a kilometre,
+    /// so a wide shot or a long lens ends on a skyline, not on the edge of the world. Never walked on.
+    /// </summary>
+    private void BuildBackdrop()
+    {
+        var def = Layout!.Def;
+        var t = Layout.Terrain;
+        double w = def.Width, h = def.Height;
+        // the edge inland, from the coast's north-west end round to its south-east end
+        var path = new List<Vec2> { new(def.Coast[0].X - 10, def.Coast[0].Z), new(-10, -10), new(w + 10, -10), new(w + 10, h + 10), new(def.Coast[^1].X, h + 10) };
+        var line = Geo.Densify(path, 70, false);
+        double[] outs = { 0, 150, 450, 900, 1500, 2300, 3200, 4200 };
+        var total = 0.0;
+        for (var i = 1; i < line.Count; i++) total += Vec2.Distance(line[i - 1], line[i]);
+        // peaks and saddles along the range, low where it runs down into the sea at either end
+        double Ridge(double s) => (180 + 420 * Fbm(s / 1500, 3) + 320 * Math.Pow(Fbm(s / 520 + 9, 5), 2)) * Smooth(s / 1800) * Smooth((total - s) / 1800);
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        var rows = new List<Vector3[]>();
+        double along = 0;
+        for (var i = 0; i < line.Count; i++)
+        {
+            if (i > 0) along += Vec2.Distance(line[i - 1], line[i]);
+            var prev = line[Math.Max(i - 1, 0)]; var next = line[Math.Min(i + 1, line.Count - 1)];
+            var dir = (next - prev).Normalized();
+            var outward = dir.Perp;
+            if (outward.X * (line[i].X - w / 2) + outward.Z * (line[i].Z - h / 2) < 0) outward = outward * -1;   // away from the county's middle
+            var edge = Math.Max(0, t.Height(line[i] - outward * 30));
+            var ridge = Ridge(along);
+            var row = new Vector3[outs.Length];
+            for (var k = 0; k < outs.Length; k++)
+            {
+                var d = outs[k];
+                // flat for the first 150 m (the freeways run out over it), then foothills up to the ridge
+                // two kilometres out, and down a little behind it
+                var rise = Math.Pow(Smooth((d - 150) / 2300), 1.3) * (1 - 0.35 * Smooth((d - 2800) / 1400));
+                var y = edge + Math.Max(0, ridge - edge) * rise + 60 * (Fbm(along / 210 + k * 3.1, 7) - 0.5) * Smooth((d - 150) / 500);
+                row[k] = ToWorld(line[i] + outward * d, (float)y - 1);
+            }
+            rows.Add(row);
+        }
+        Color Paint(float y, float slope)
+        {
+            var c = Grounds["mountains"].Colour.Lerp(Grounds["hills"].Colour, Mathf.Clamp(1 - y / 300, 0, 1) * 0.6f);
+            return c.Lerp(C("#8a7f66"), Mathf.Clamp((slope - 0.3f) * 1.4f, 0, 0.55f)) with { A = 1 };
+        }
+        for (var i = 0; i < rows.Count - 1; i++)
+            for (var k = 0; k < outs.Length - 1; k++)
+            {
+                Vector3 a = rows[i][k], b = rows[i][k + 1], c = rows[i + 1][k], d = rows[i + 1][k + 1];
+                foreach (var (p, q0, r0) in new[] { (a, b, d), (a, d, c) })
+                {
+                    var (q, r) = (q0, r0);
+                    // clockwise from above (Godot's front face), its normal up
+                    if ((q - p).Cross(r - p).Y > 0) (q, r) = (r, q);
+                    var n = -(q - p).Cross(r - p).Normalized();
+                    var col = Paint((p.Y + q.Y + r.Y) / 3, 1 - n.Y);
+                    foreach (var v in new[] { p, q, r }) { st.SetColor(col); st.SetNormal(n); st.AddVertex(v); }
+                }
+            }
+        var material = new ShaderMaterial { Shader = TwoSided };
+        material.SetShaderParameter("ground_detail", true);
+        material.SetShaderParameter("haze_range", new Vector2(1200, 6500));
+        _hazed.Add((material, 0.8f));
+        _built!.AddChild(new MeshInstance3D { Name = "Backdrop", Mesh = st.Commit(), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+
+    /// <summary>The far land's materials and how much of the horizon's haze they take at most (set each frame from the sky).</summary>
+    private readonly List<(ShaderMaterial Material, float Amount)> _hazed = new();
+    private Color _hazeWas;
+
+    private void UpdateHaze()
+    {
+        var c = Flash.Look.TimeOfDay.Horizon;
+        if (c == _hazeWas) return;
+        _hazeWas = c;
+        foreach (var (m, a) in _hazed) m.SetShaderParameter("haze_color", c with { A = a });
+    }
+
+    private static double Smooth(double x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+    /// <summary>Smooth noise along a line, 0..1, a few octaves.</summary>
+    private static double Fbm(double x, int salt)
+    {
+        double v = 0, a = 0.5, f = 1;
+        for (var o = 0; o < 4; o++)
+        {
+            var xi = Math.Floor(x * f);
+            var u = x * f - xi;
+            u = u * u * (3 - 2 * u);
+            v += a * (Rand((long)xi, o, salt) * (1 - u) + Rand((long)xi + 1, o, salt) * u);
+            a *= 0.5; f *= 2.1;
+        }
+        return v / 0.9375;
+    }
+
     /// <summary>The raised land, chunk by chunk, at 8 m; its triangles kept for collision.</summary>
     private void BuildTerrain()
     {
         var t = Layout!.Terrain;
         var material = CutMaterial(TwoSided);
+        material.SetShaderParameter("ground_detail", true);
+        material.SetShaderParameter("haze_range", new Vector2(1500, 6000));
+        _hazed.Add((material, 0.55f));
         var n = (int)(Chunk / TerrainStep);
         var keys = new HashSet<(int, int)>();
         foreach (var a in Layout.Areas.Where(a => Terrain.ReliefKinds.Contains(a.Kind)))
@@ -291,7 +480,7 @@ public partial class County : Node3D
             var chunk = new MeshInstance3D
             {
                 Name = $"Terrain_{key.Item1}_{key.Item2}", Mesh = st.Commit(), Position = o, MaterialOverride = material,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.On, VisibilityRangeEnd = 2600,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.On, VisibilityRangeEnd = 4500,
             };
             chunk.SetMeta(Flash.Look.Cutaway.Meta, true);   // a hillside between the camera and Lou opens up too
             _built!.AddChild(chunk);
@@ -300,8 +489,8 @@ public partial class County : Node3D
         }
     }
 
-    private static readonly Lazy<Mesh> Pine = new(() => new CylinderMesh { TopRadius = 0, BottomRadius = 2.6f, Height = 10, RadialSegments = 7, Rings = 1 });
-    private static readonly Lazy<Mesh> Bush = new(() => new SphereMesh { Radius = 1, Height = 1.4f, RadialSegments = 8, Rings = 4 });
+    private static readonly Lazy<Mesh> Pine = new(() => Flora.Pine.Value);
+    private static readonly Lazy<Mesh> Bush = new(() => Flora.Shrub.Value);
 
     /// <summary>
     /// Pines on the mountains, round bushes and oaks on the hills: one per 16 m cell at most, jittered,
@@ -312,6 +501,7 @@ public partial class County : Node3D
         var t = Layout!.Terrain;
         var pines = new List<Transform3D>(); var bushes = new List<Transform3D>();
         var pineCols = new List<Color>(); var bushCols = new List<Color>();
+        var oaks = new List<Transform3D>(); var oakCols = new List<Color>();
         const float step = 16;
         for (var j = 0; j < Chunk / step; j++)
             for (var i = 0; i < Chunk / step; i++)
@@ -322,7 +512,7 @@ public partial class County : Node3D
                 var local = new Vector3(i * step + step / 2, 0, j * step + step / 2) + jitter;
                 var p = ToCounty(o + local);
                 var kind = t.ReliefAt(p);
-                var chance = kind switch { "mountains" => 0.42, "hills" => 0.16, "peninsula" => 0.12, "island" => 0.08, _ => 0 };
+                var chance = kind switch { "mountains" => 0.55, "hills" => 0.3, "peninsula" => 0.22, "island" => 0.14, _ => 0 };
                 if (R(3) > chance) continue;
                 var ground = (float)t.Height(p);
                 if (ground < 2 || !Layout.IsLand(p) || UnderARoad(p, null) || Math.Abs(t.Natural(p) - ground) > 0.5) continue;
@@ -330,14 +520,20 @@ public partial class County : Node3D
                 var turn = new Basis(Vector3.Up, (float)R(5) * Mathf.Tau);
                 if (kind == "mountains" && ground > 40)
                 {
-                    pines.Add(new Transform3D(turn * Basis.FromScale(Vector3.One * size), local with { Y = ground + 5 * size - 0.5f }));
-                    pineCols.Add(C("#3f5a34").Lerp(C("#56703e"), (float)R(6)));
+                    pines.Add(new Transform3D(turn * Basis.FromScale(Vector3.One * size), local with { Y = ground - 0.3f }));
+                    pineCols.Add(C("#d6dccb").Lerp(Colors.White, (float)R(6)));   // the mesh has its colours; a tint per tree
+                }
+                else if (R(7) < 0.3)
+                {
+                    // a live oak, dark and round, standing over the grass
+                    oaks.Add(new Transform3D(turn * Basis.FromScale(new Vector3(1.1f, 0.85f, 1.1f) * (0.8f + size * 0.5f)), local with { Y = ground - 0.2f }));
+                    oakCols.Add(C("#cfd6b8").Lerp(C("#e8eccf"), (float)R(6)));
                 }
                 else
                 {
                     var r = 1.6f + 2.2f * size;
-                    bushes.Add(new Transform3D(turn * Basis.FromScale(new Vector3(r, r * 0.75f, r)), local with { Y = ground + r * 0.35f }));
-                    bushCols.Add(C("#6f7a3e").Lerp(C("#8a8a4a"), (float)R(6)));
+                    bushes.Add(new Transform3D(turn * Basis.FromScale(new Vector3(r, r * 0.8f, r)), local with { Y = ground - 0.1f }));
+                    bushCols.Add(C("#e8dcb0").Lerp(C("#f2fff0"), (float)R(6)));
                 }
             }
         void Emit(string name, Mesh mesh, List<Transform3D> xf, List<Color> cols)
@@ -345,12 +541,13 @@ public partial class County : Node3D
             if (xf.Count == 0) return;
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = xf.Count };
             for (var k = 0; k < xf.Count; k++) { mm.SetInstanceTransform(k, xf[k]); mm.SetInstanceColor(k, cols[k]); }
-            var inst = new MultiMeshInstance3D { Name = $"{name}_{key.Item1}_{key.Item2}", Multimesh = mm, Position = o, MaterialOverride = _plants ??= CutMaterial(Solid), VisibilityRangeEnd = 1600 };
+            var inst = new MultiMeshInstance3D { Name = $"{name}_{key.Item1}_{key.Item2}", Multimesh = mm, Position = o, MaterialOverride = _plants ??= CutMaterial(Solid), VisibilityRangeEnd = 3200 };
             inst.SetMeta(Flash.Look.Cutaway.Meta, true);
             _built!.AddChild(inst);
         }
         Emit("Pines", Pine.Value, pines, pineCols);
         Emit("Bushes", Bush.Value, bushes, bushCols);
+        Emit("Oaks", Flora.Tree.Value, oaks, oakCols);
     }
 
     /// <summary>A fixed hash of a cell and a salt into 0..1.</summary>
@@ -463,6 +660,9 @@ public partial class County : Node3D
                 Ribbon(st, pts, ys, (float)road.Width / 2, colour, closed);
                 if (kind == RoadKind.Channel) Ribbon(st, pts, ys.Select(v => v + 0.01f).ToList(), 2.2f, C("#5aa8c8"), closed);
                 if (kind == RoadKind.Freeway) Dashes(st, pts, ys);
+                // the paint: lane lines on the avenues and boulevards, a yellow centre line on the streets
+                else if (kind is RoadKind.Avenue or RoadKind.Boulevard) Dashes(st, pts, ys, new[] { -(float)road.Width / 4, 0f, (float)road.Width / 4 }, C("#efe7d4"), 12, 4, 0.14f);
+                else if (kind == RoadKind.Street) Dashes(st, pts, ys, new[] { 0f }, C("#e9c35a"), 9, 4, 0.13f);
             }
         _built!.AddChild(new MeshInstance3D { Name = "Roads", Mesh = st.Commit(), MaterialOverride = FlatMaterial(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         var decks = new MeshInstance3D { Name = "Decks", Mesh = deck.Commit(), MaterialOverride = CutMaterial(TwoSided), CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
@@ -552,9 +752,10 @@ public partial class County : Node3D
     }
 
     /// <summary>The freeways' lane dashes: 6 m painted, 9 m gap, either side of the middle.</summary>
-    private static void Dashes(SurfaceTool st, IReadOnlyList<Vector2> line, IReadOnlyList<float> ys)
+    private static void Dashes(SurfaceTool st, IReadOnlyList<Vector2> line, IReadOnlyList<float> ys, float[]? offsets = null, Color? colour = null, float every = 15, float dash = 6, float width = 0.18f)
     {
-        var paint = C("#f4ecd8");
+        var paint = colour ?? C("#f4ecd8");
+        offsets ??= new[] { -5f, 5f };
         double carried = 0;
         for (var i = 0; i < line.Count - 1; i++)
         {
@@ -563,15 +764,15 @@ public partial class County : Node3D
             if (len < 1e-3) continue;
             var dir = (b - a) / len;
             var side = new Vector2(-dir.Y, dir.X);
-            for (var s = carried; s < len; s += 15)
-                foreach (var off in new[] { -5f, 5f })
+            for (var s = carried; s < len; s += every)
+                foreach (var off in offsets)
                 {
-                    var e = Mathf.Min(len, (float)s + 6);
+                    var e = Mathf.Min(len, (float)s + dash);
                     var y0 = Mathf.Lerp(ys[i], ys[i + 1], (float)s / len) + 0.02f; var y1 = Mathf.Lerp(ys[i], ys[i + 1], e / len) + 0.02f;
-                    Ribbon(st, new[] { a + dir * (float)s + side * off, a + dir * e + side * off }, new[] { y0, y1 }, 0.18f, paint, false);
+                    Ribbon(st, new[] { a + dir * (float)s + side * off, a + dir * e + side * off }, new[] { y0, y1 }, width, paint, false);
                 }
-            carried = (carried - len) % 15;
-            if (carried < 0) carried += 15;
+            carried = (carried - len) % every;
+            if (carried < 0) carried += every;
         }
     }
 
@@ -600,7 +801,21 @@ public partial class County : Node3D
             Add(b.Centre, b.Along, b.W, b.D, b.H, b.Base, b.Colour, b.Asset is not null && InDetail(b.Centre), Houses.Contains(b.Style) ? 0.9f : 1f);
         foreach (var l in Layout.Landmarks)
             if (Layout.Def.Landmarks.FirstOrDefault(d => d.Id == l.Id)?.Built != false)
+            {
+                if (l.Id == "ferris_wheel")
+                {
+                    // not a block: the wheel itself, its axle across the pier
+                    var wheel = new MeshInstance3D
+                    {
+                        Name = "FerrisWheel", Mesh = Flora.FerrisWheel.Value, MaterialOverride = _plants ??= CutMaterial(Solid),
+                        Position = ToWorld(l.At, (float)l.Base + 1.95f), Rotation = new Vector3(0, Mathf.Atan2(-(float)l.Along.Z, (float)l.Along.X), 0),   // on the pier's deck
+                    };
+                    wheel.SetMeta(Flash.Look.Cutaway.Meta, true);
+                    _built!.AddChild(wheel);
+                    continue;
+                }
                 Add(l.At, l.Along, l.W, l.D, l.H, l.Base, l.Colour);
+            }
         foreach (var (at, top, ground, size) in _pillars) Add(at, new Vec2(1, 0), size, size, top - ground + 0.2, ground - 0.1, "#b8b0a4", facade: 0.5f);
         var box = new BoxMesh { Size = Vector3.One };
         var material = CutMaterial(Solid);
@@ -622,7 +837,7 @@ public partial class County : Node3D
         var inst = new MultiMeshInstance3D
         {
             Name = name, Multimesh = mm, Position = o, MaterialOverride = material,
-            VisibilityRangeEnd = 1400, VisibilityRangeEndMargin = 100, VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
+            VisibilityRangeEnd = 3800, VisibilityRangeEndMargin = 200, VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
         };
         inst.SetMeta(Flash.Look.Cutaway.Meta, true);
         _built!.AddChild(inst);
@@ -648,6 +863,8 @@ public partial class County : Node3D
     }
 
     // ---------------------------------------------------------------- near Lou: collision, the shore
+
+    public override void _Process(double delta) { UpdateNightLights(); UpdateHaze(); }
 
     public override void _PhysicsProcess(double delta)
     {

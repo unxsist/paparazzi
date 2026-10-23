@@ -75,7 +75,7 @@ public sealed class CountyLayout
 public static class CountyGenerator
 {
     /// <summary>Bump when the output for a given seed changes; old saves keep the version they were made with.</summary>
-    public const int Version = 4;   // 2: terrain heights, graded roads, overpasses; 3: kit buildings in the detailed hoods; 4: streets stitched to the next road, the desert and Pine Ridge linked
+    public const int Version = 5;   // 2: terrain heights, graded roads, overpasses; 3: kit buildings in the detailed hoods; 4: streets stitched to the next road, the desert and Pine Ridge linked; 5: the shore out past the Coast Highway (a beach, not the sea, under it)
 
     private const double SidewalkW = 3;
 

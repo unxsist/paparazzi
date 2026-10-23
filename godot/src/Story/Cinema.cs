@@ -48,11 +48,15 @@ public partial class Cinema : Node3D
 
     // ---------------------------------------------------------------- rolling
 
-    /// <summary>The camera takes over: the bars come in, the HUD rests.</summary>
-    public void Begin()
+    /// <summary>The camera takes over: the bars come in, the HUD rests. <paramref name="wide"/>: a cutscene's views over the county.</summary>
+    public void Begin(bool wide = false)
     {
         if (Rolling) return;
         Rolling = true;
+        // a conversation close up; a cutscene's wide shots see the whole county to the horizon (with
+        // a near plane that keeps the ground's layers apart)
+        if (wide) { Camera.Near = 0.6f; Camera.Far = 9000; }
+        else { Camera.Near = 0.1f; Camera.Far = 1600; }
         _before = GetViewport().GetCamera3D();
         Camera.GlobalTransform = _before?.GlobalTransform ?? Camera.GlobalTransform;
         Camera.MakeCurrent();
@@ -137,9 +141,9 @@ public partial class Cinema : Node3D
         Game.Instance.Talking = true;
         if (def.Music is not null && Music.Instance is { } m) m.Override = def.Music;
         if (def.Time is not null) Flash.Look.TimeOfDay.HourOverride = (float)(StepDef.Clock(def.Time) / 3600);
-        Flash.Look.TimeOfDay.HazeScale = 0.15f;   // the view from up there: clear air
-        Flash.Look.TimeOfDay.ExposureScale = 0.74f;   // and the pale ground not burnt white
-        Begin();
+        Flash.Look.TimeOfDay.HazeScale = 0.4f;   // the view from up there: clear air near, the far hills soft (the haze starts far out from up high)
+        Flash.Look.TimeOfDay.ExposureScale = 0.66f;   // and the pale ground and the pastel walls not burnt white
+        Begin(wide: true);
         GD.Print($"cutscene: {def.Id}");
         Next();
         return true;

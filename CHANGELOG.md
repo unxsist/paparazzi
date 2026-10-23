@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-10-23 (4)
+
+The whole world had to look good, and the distance was empty and bland.
+- The distance shots were empty because the films' camera stopped drawing at 1.6 km (a
+  conversation's setting overrode the cutscene's): they now see the whole county to the horizon, and
+  so does the viewfinder. The haze starts further out the higher the camera is, and the county's
+  ground, blocks and trees are drawn that far. The shadows reach as far too: from high up every
+  block stands in its own shade.
+- Mountains beyond the county's edges inland, ridges up to a kilometre high, so every wide shot and
+  long lens ends on a skyline instead of the edge of the world.
+- A sky with clouds: soft banks low over the horizon and thin streaks high up, gold-lit edges and
+  violet bellies at golden hour, stars at night.
+- The sea moves: waves catch the light, turquoise shallows run up to the beach, and surf foam washes
+  in and out along the whole coast; far off the sea goes calm rather than into a moire. Lakes, the
+  marina and the pools ripple too.
+- The Coast Highway runs along a beach now, not in the sea (the shore moved out; the county's
+  generator is version 5). The pier runs from the beach out over the water (it used to lie across
+  the highway) and its Ferris wheel is a real wheel now, pink, with coloured gondolas. Beach
+  umbrellas over their towels, busy stretches and quiet ones, and a lifeguard's hut every quarter
+  kilometre.
+- Trees everywhere: street trees and palms along the sidewalks (purple jacarandas among them),
+  palms down the boulevards and the beach towns, trees in the parks and back gardens, pines in the
+  cemetery; the hills have live oaks and lumpy scrub instead of cones and balls, twice as many, and
+  the open land between the neighbourhoods has scrub and the odd oak.
+- Roofs: clay tiles, slate and shingle on the houses, each roof's two slopes, one in the sun; pale
+  gravel or dark tar decks on the flat roofs, air conditioners on them, here and there a water tower.
+- The ground is not paper any more: broad patches lighter and darker, greener and drier; golden
+  grass and olive scrub on the hills; concrete broken up by parking lots and lawns in the city; each
+  neighbourhood its own ground (lawns in the suburbs, warm paving downtown).
+- Lane lines on the avenues and boulevards, a yellow centre line on the streets.
+- Every building and landmark has a soft shade round its foot.
+- Street lamps along every road: a post, an arm, a head out over the kerb. After dark they glow and
+  throw pools of light on the road (they come on as the sun goes down, not in the golden hour).
+- The opening's first shot flies up the coast with the sun at its side: the sea, the beach, the
+  city, the hills behind.
+
 ## 2026-10-23 (3)
 
 From a prototype to something that feels like a game: cutscenes, music and spoken lines.

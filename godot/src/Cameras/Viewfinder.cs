@@ -72,7 +72,7 @@ public partial class Viewfinder : Node3D
         // placed every frame instead (FollowEye), so it is neither parented to his transform nor interpolated.
         TopLevel = true;
         PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
-        Camera = new Camera3D { Name = "ViewfinderCamera", Near = 0.15f, Far = 600 };
+        Camera = new Camera3D { Name = "ViewfinderCamera", Near = 0.15f, Far = 9000 };   // a long lens down the boulevard sees the mountains
         _attrs = new CameraAttributesPractical { DofBlurFarEnabled = true, DofBlurNearEnabled = true, DofBlurAmount = 0.07f };
         Camera.Attributes = _attrs;
         AddChild(Camera);

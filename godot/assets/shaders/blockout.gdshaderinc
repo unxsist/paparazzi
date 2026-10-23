@@ -6,6 +6,9 @@
 
 uniform bool cutaway = false;
 uniform float roughness_value = 0.85;
+uniform bool ground_detail = false; // the terrain: broad patches of golden grass and olive scrub, metres across (never a grain)
+uniform vec4 haze_color : source_color = vec4(0.0); // the far land fading toward the sky's horizon (its alpha the most it takes)
+uniform vec2 haze_range = vec2(1500.0, 6000.0);    // from no haze to all of it, metres from the camera
 uniform bool facade = false; // the buildings' material: windows, shopfronts, parapets (the instance colour's alpha says which kind)
 global uniform vec4 main_camera;
 global uniform float window_level; // 0 by day, 1 with every window lit (TimeOfDay)
@@ -27,6 +30,11 @@ void vertex() {
 }
 
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash2(i), hash2(i + vec2(1, 0)), u.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), u.x), u.y);
+}
 
 vec3 srgb_to_linear(vec3 c) {
 	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
@@ -54,6 +62,15 @@ void fragment() {
 	// a little darker toward the ground, so blocks read as solid without textures
 	float base = v_up;
 	vec3 albedo = srgb_to_linear(COLOR.rgb) * mix(0.82, 1.0, base);
+	if (ground_detail) {
+		vec2 p = v_wpos.xz;
+		float big = vnoise(p * 0.012) * 0.6 + vnoise(p * 0.031) * 0.4;
+		float scrub = smoothstep(0.45, 0.85, vnoise(p * 0.09 + 7.3) * 0.6 + big * 0.4);
+		float snowy = smoothstep(0.6, 0.8, min(albedo.r, min(albedo.g, albedo.b)));   // the snow and the bare rock keep their colour
+		vec3 d = albedo * (0.85 + 0.28 * big);
+		d = mix(d, d * vec3(0.62, 0.8, 0.45), scrub * 0.7);
+		albedo = mix(d, albedo, snowy);
+	}
 	float rough = roughness_value;
 	float spec = 0.3;
 	vec3 glow = vec3(0.0);
@@ -89,13 +106,25 @@ void fragment() {
 		}
 	}
 	if (facade && COLOR.a > 0.7 && v_nlocal.y > 0.5) {
-		// the roof: a lighter parapet round a darker deck
 		float ex = (0.5 - abs(v_local.x)) * v_size.x;
 		float ez = (0.5 - abs(v_local.z)) * v_size.z;
-		albedo *= min(ex, ez) < 0.45 ? 1.08 : 0.86;
+		if (COLOR.a < 0.95) {
+			// a house's roof seen from up the hill: clay tiles, slate or shingle, its two slopes
+			// one in the sun and one not (a pitched roof without the triangles)
+			vec3 tile = v_seed < 0.5 ? vec3(0.62, 0.30, 0.20) : v_seed < 0.72 ? vec3(0.42, 0.40, 0.40) : v_seed < 0.88 ? vec3(0.50, 0.37, 0.28) : vec3(0.70, 0.66, 0.58);
+			bool along_x = v_size.x > v_size.z;
+			float across = along_x ? v_local.z : v_local.x;
+			albedo = srgb_to_linear(tile) * (across > 0.0 ? 1.0 : 0.74) * (min(ex, ez) < 0.25 ? 0.8 : 1.0);
+			rough = 0.8;
+		} else {
+			// a flat roof: a pale deck of gravel or membrane (some tar-dark), a parapet in the walls' colour
+			vec3 deck = v_seed < 0.22 ? vec3(0.30, 0.29, 0.29) : mix(vec3(0.64, 0.62, 0.59), vec3(0.56, 0.57, 0.56), fract(v_seed * 7.0));
+			albedo = min(ex, ez) < 0.45 ? albedo * 1.08 : srgb_to_linear(deck) * (0.94 + 0.12 * hash2(floor(v_wpos.xz / 6.0)));
+		}
 	}
-	ALBEDO = albedo;
+	float hz = haze_color.a * smoothstep(haze_range.x, haze_range.y, length(VERTEX));
+	ALBEDO = albedo * (1.0 - hz);
 	ROUGHNESS = rough;
-	SPECULAR = spec;
-	EMISSION = glow;
+	SPECULAR = spec * (1.0 - hz);
+	EMISSION = glow + haze_color.rgb * hz;
 }

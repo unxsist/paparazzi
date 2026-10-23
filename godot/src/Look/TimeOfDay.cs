@@ -26,6 +26,9 @@ public partial class TimeOfDay : Node
     /// <summary>Warm spill from shop windows onto the sidewalk after dark.</summary>
     public IReadOnlyList<OmniLight3D> ShopLights { get; set; } = Array.Empty<OmniLight3D>();
 
+    /// <summary>The sky's colour at the horizon now: the far land fades toward it (County's aerial haze).</summary>
+    public static Color Horizon { get; private set; } = new(0.8f, 0.88f, 0.98f);
+
     public static readonly LookKey[] Keys =
     {
         // az: light travels along (-sin az, -cos az): east 90, south 0, west -90 (keep it continuous across keys).
@@ -74,6 +77,7 @@ public partial class TimeOfDay : Node
     private GradientTexture1D _grade = null!;
     private Gradient _gradient = null!;
     private ProceduralSkyMaterial? _sky;
+    private ShaderMaterial? _cloudSky;
     private double _lastGradeHour = -1;
     private bool _compat;
     private float? _hazeOverride; // harness: --haze <amount>
@@ -97,7 +101,7 @@ public partial class TimeOfDay : Node
         Env.FogMode = Godot.Environment.FogModeEnum.Depth;
         Env.FogDepthBegin = 55; Env.FogDepthEnd = FogReach; Env.FogDepthCurve = 0.7f;
         Env.FogAerialPerspective = 0.35f;
-        Env.FogSkyAffect = 0.6f;
+        Env.FogSkyAffect = 0.35f;   // the sky keeps its own colours over the haze
         Env.SsaoRadius = 1.6f; Env.SsaoIntensity = 2.2f; Env.SsaoDetail = 0.6f;
         // No screen-space bounce light (SSIL): it added little and its half-resolution sampling
         // left checkered blotches that crawl as the camera moves.
@@ -114,6 +118,14 @@ public partial class TimeOfDay : Node
         Env.SdfgiBounceFeedback = 0.4f; Env.SdfgiEnergy = 0.9f; Env.SdfgiReadSkyLight = true;
         _sky = Env.Sky?.SkyMaterial as ProceduralSkyMaterial;
         if (_sky is not null) { _sky.SunAngleMax = 8; _sky.SunCurve = 0.4f; }
+        // the painted sky with clouds (sky.gdshader) in place of the plain gradient
+        if (Env.Sky is { } skyRes && !OS.GetCmdlineUserArgs().Contains("--plainsky"))
+        {
+            _cloudSky = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/sky.gdshader") };
+            skyRes.SkyMaterial = _cloudSky;
+            skyRes.ProcessMode = Sky.ProcessModeEnum.Incremental;
+            _sky = null;
+        }
         // Clean shadows: a crisp edge with a little filtering. No angular size: its contact-hardening
         // penumbras are sampled with per-pixel noise, which read as grain.
         Sun.LightAngularDistance = 0;
@@ -145,11 +157,14 @@ public partial class TimeOfDay : Node
     private void OnSettings(string key) => ApplySettings();
 
     /// <summary>The player's lighting settings: shadows, SSAO, SSR, GI, glow, reflection probes.</summary>
+    private float _shadowReach = 180;
+
     private void ApplySettings()
     {
         var s = Settings.Current;
         Sun.ShadowEnabled = s.Shadows > 0;
-        Sun.DirectionalShadowMaxDistance = s.Shadows switch { 1 => 80, 2 => 110, 3 => 140, _ => 180 };
+        _shadowReach = s.Shadows switch { 1 => 80, 2 => 110, 3 => 140, _ => 180 };
+        Sun.DirectionalShadowMaxDistance = _shadowReach;
         Sun.ShadowBlur = s.Shadows switch { 1 => 0f, 2 => 0.8f, _ => 1f };
         // two splits below Ultra: every caster near Lou is drawn into each split it reaches, and the
         // county has many; the first split stays tight round the street camera's view
@@ -199,9 +214,34 @@ public partial class TimeOfDay : Node
             _sky.SkyTopColor = k.SkyTop; _sky.SkyHorizonColor = k.SkyHorizon;
             _sky.GroundHorizonColor = k.SkyHorizon; _sky.GroundBottomColor = k.SkyHorizon.Darkened(0.5f);
         }
+        if (_cloudSky is not null)
+        {
+            _cloudSky.SetShaderParameter("top_color", k.SkyTop);
+            _cloudSky.SetShaderParameter("horizon_color", k.SkyHorizon);
+            _cloudSky.SetShaderParameter("ground_color", k.SkyHorizon.Darkened(0.45f));
+            // the clouds lit by the sun's own colour, shaded toward the sky's top; drifting a little each game hour
+            // (at golden hour: gold-lit edges over violet bellies, the sky's own colours but further apart)
+            _cloudSky.SetShaderParameter("cloud_lit", k.SunColour.Lerp(Colors.White, 0.45f) * 1.12f);
+            _cloudSky.SetShaderParameter("cloud_shade", k.SkyTop.Darkened(0.18f).Lerp(k.SkyHorizon, 0.3f));
+            _cloudSky.SetShaderParameter("night", Mathf.Clamp(k.Lamps * 1.2f - 0.1f, 0, 1));
+            // in steps, not every frame: each change re-renders the sky's reflections
+            var drift = Mathf.Snapped((float)(Game.Instance.Clock.Now.TotalHours * 0.35), 0.02f);
+            _cloudSky.SetShaderParameter("cloud_offset", new Vector2(drift, drift * 0.4f));
+        }
+        Horizon = k.SkyHorizon;
         Env.AmbientLightColor = k.Ambient; Env.AmbientLightEnergy = k.AmbientEnergy;
         // The keys give an exponential density; depth fog takes the amount that reaches at FogReach.
         Env.FogLightColor = k.Fog; Env.FogDensity = (1 - Mathf.Exp(-k.FogDensity * FogReach)) * HazeScale; Env.FogSunScatter = k.FogSunScatter;
+        // The haze starts beyond what the camera is looking at: at the street's height 55 m out; from
+        // high up (the map zoomed out, a cutscene over the county) that much further, or the whole
+        // city would sit in it. The aerial perspective is in the distance, not in the view.
+        var cam = GetViewport()?.GetCamera3D();
+        var lift = cam is null ? 1f : Mathf.Clamp(cam.GlobalPosition.Y / 35f, 1f, 14f);
+        Env.FogDepthBegin = 55 * lift;
+        Env.FogDepthEnd = FogReach * Mathf.Lerp(1f, lift, 0.8f);
+        // and the shadows reach as far: a wide view over the county with every block standing in its own shade
+        var reach = _shadowReach * Mathf.Lerp(1f, lift, 0.75f);
+        if (Mathf.Abs(Sun.DirectionalShadowMaxDistance - reach) > 1) Sun.DirectionalShadowMaxDistance = reach;
         Env.GlowIntensity = k.Glow;
         // Night glows harder: a lower threshold lets neon and lamps bloom onto the pavement.
         Env.GlowHdrThreshold = Mathf.Lerp(1.25f, 0.85f, k.Lamps);
