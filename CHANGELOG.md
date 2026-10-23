@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-10-23 (3)
+
+From a prototype to something that feels like a game: cutscenes, music and spoken lines.
+- A soundtrack (ElevenLabs music): the main theme on the title screen, two day
+  grooves taking turns, a night track after dark, a stakeout track when a star the story wants is
+  near, warm piano at home, the opening's own piece, stings when a mission starts and when it is
+  done, a finale at the end of act 1. Tracks crossfade; the music steps back under voices and the
+  raised camera. New settings: music volume, voice volume.
+- Every line spoken (ElevenLabs voices), in English and in Dutch: Lou (Liam),
+  Mum (Matilda), Benny (Bill), Dolores (Lily), Vic (Callum); the words come as they are said and
+  the line moves on by itself.
+- Cutscenes: a new game opens on a golden-hour flight over Sunset Bay, Lou telling who he is, down
+  to Mum's laundromat and the title; the premiere's red carpet; midnight at Starview; the end of
+  act 1. Black bars, subtitles, title cards; hold Space to skip.
+- Conversations are filmed: Lou steps up, the bars come in, the camera opens on the two of them and
+  cuts over the shoulder to each speaker.
+- Barks: Lou on a great shot or a blurry one and when he sells; Aria, Dirk and Kiki when the
+  camera is on them (their own voices: Laura, Adam, Jessica); Mum and Benny calling him over.
+- Missions open with a title card (the act, the mission's number) and a sting, and close with a
+  fanfare and the till; tips under the objective teach the camera, selling, the map, waiting.
+- Sounds (ElevenLabs sound effects): a real shutter, the phone, the till, the
+  album's stamp, clicks, whooshes, the premiere crowd; surf and gulls along the coast.
+
+Then the game's UI, its dialogues and its audio:
+- One look for the whole HUD: warm dark glass cards with a coloured accent, soft shadows, keys drawn
+  as keycaps beside their gamepad buttons. The status card: the clock with the sun or the moon, the
+  day, the cash counting up, Respect and Sleaze as segmented gauges that light up when they grow,
+  the photos still to sell and the lens. The mission tracker: the mission, its act and number, the
+  objective (it flashes in when it changes), how far, a tip.
+- Messages come on Lou's phone: it slides in, the sender's face live in a round avatar, a typing
+  "…", then a voice note with its waveform playing and the words under it.
+- Choices are cards with their number and which way they push his reputation (+2 SLEAZE).
+- MISSION COMPLETE is a tabloid stamp slammed onto the screen with the money under it; a mission
+  opens on a title card across a dark band. Every photo flies in as a polaroid with what it fetches.
+- The minimap has a shadow, a gold rim, compass ticks, a glowing route.
+- Subtitles in the films sit in the black bar, each name in its speaker's colour.
+- Every line was listened to (ElevenLabs speech to text) and held against its
+  words; the few read wrong were rewritten or given a spoken form and made again.
+
 ## 2026-10-23 (2)
 
 Since the map grew the frame rate had been bad and new places felt empty. So: people and cars everywhere, cars that no
