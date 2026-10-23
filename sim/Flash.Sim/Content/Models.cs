@@ -83,6 +83,8 @@ public sealed class OutletDef
     public double FreshnessWeight { get; set; } = 1;
     /// <summary>Overall price level.</summary>
     public double PriceLevel { get; set; } = 1;
+    /// <summary>A place role when it buys only there, over the counter (Benny's); null: from anywhere, by phone.</summary>
+    public string? At { get; set; }
 }
 
 public sealed class LensDef

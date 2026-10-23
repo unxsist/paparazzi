@@ -34,6 +34,11 @@ public static class PriceModel
         return (int)Math.Round(Math.Max(0, value));
     }
 
-    public static IReadOnlyList<(OutletDef Outlet, int Dollars)> EstimateAll(PhotoScore photo, ContentDb content, GameTime now) =>
-        content.Outlets.Values.Select(o => (o, Estimate(photo, o, content, now))).OrderByDescending(p => p.Item2).ToList();
+    /// <summary>
+    /// Every outlet's offer, best first. <paramref name="here"/>: whether Lou is at a place role, for
+    /// the outlets that buy only over their own counter (none of those without it).
+    /// </summary>
+    public static IReadOnlyList<(OutletDef Outlet, int Dollars)> EstimateAll(PhotoScore photo, ContentDb content, GameTime now, Func<string, bool>? here = null) =>
+        content.Outlets.Values.Where(o => o.At is null || here?.Invoke(o.At) == true)
+            .Select(o => (o, Estimate(photo, o, content, now))).OrderByDescending(p => p.Item2).ToList();
 }

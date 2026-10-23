@@ -2,6 +2,7 @@ using Flash.Sim.Content;
 using Flash.Sim.Core;
 using Flash.Sim.Economy;
 using Flash.Sim.Photo;
+using Flash.Sim.Story;
 using Flash.Sim.World;
 using System.Diagnostics;
 using System.Globalization;
@@ -34,6 +35,7 @@ if (args.Length >= 3 && args[0] == "content")
         case "validate":
             var problems = db.Validate();
             var countyPath = Path.Combine(dir, "world", "county.jsonc");
+            IReadOnlyDictionary<string, Place>? places = null;
             if (File.Exists(countyPath))
             {
                 try
@@ -42,12 +44,24 @@ if (args.Length >= 3 && args[0] == "content")
                     problems.AddRange(county.Validate());
                     var layout = CountyGenerator.Generate(county, 1);
                     if (layout.Buildings.Count == 0) problems.Add("county: generated no buildings");
+                    places = layout.Places;
                 }
                 catch (Exception e) { problems.Add($"county: {e.Message}"); }
             }
+            var strings = StringTable.Load(Path.Combine(dir, "strings"));
+            problems.AddRange(StringTable.Validate(strings));
+            MissionLibrary missions;
+            try
+            {
+                missions = MissionLibrary.Load(dir);
+                problems.AddRange(missions.Validate(db, places, strings.Keys.ToHashSet()));
+                foreach (var o in db.Outlets.Values)
+                    if (o.At is not null && places is not null && !places.ContainsKey(o.At)) problems.Add($"outlet {o.Id}: unknown place '{o.At}'");
+            }
+            catch (Exception e) { problems.Add($"missions: {e.Message}"); missions = new MissionLibrary([], []); }
             foreach (var p in problems) Console.Error.WriteLine($"content: {p}");
             Console.WriteLine(problems.Count == 0
-                ? $"content: ok ({db.Celebs.Count} celebs, {db.Moments.Count} moments, {db.Outlets.Count} outlets, {db.Lenses.Count} lenses)"
+                ? $"content: ok ({db.Celebs.Count} celebs, {db.Moments.Count} moments, {db.Outlets.Count} outlets, {db.Lenses.Count} lenses, {missions.Missions.Count} missions, {strings.Count} strings)"
                 : $"content: {problems.Count} problem(s)");
             return problems.Count == 0 ? 0 : 1;
         case "summary":

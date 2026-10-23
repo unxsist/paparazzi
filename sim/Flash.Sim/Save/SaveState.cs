@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Flash.Sim.Core;
 using Flash.Sim.Photo;
+using Flash.Sim.Story;
 
 namespace Flash.Sim.Save;
 
@@ -11,9 +12,12 @@ namespace Flash.Sim.Save;
 /// </summary>
 /// <param name="CountySeed">The playthrough's county (Sim.World.CountyGenerator); 0 in saves from before the county.</param>
 /// <param name="CountyVersion">The generator version the county was made with.</param>
-public sealed record SaveState(int Version, GameTime Now, int Money, string LensId, IReadOnlyList<PhotoEntry> Photos, ulong CountySeed = 0, int CountyVersion = 0)
+/// <param name="Story">The mission book (Sim.Story); null in saves from before the missions.</param>
+/// <param name="Lou">Where Lou was, in the world's metres [x, y, z]; null: he starts at home.</param>
+public sealed record SaveState(int Version, GameTime Now, int Money, string LensId, IReadOnlyList<PhotoEntry> Photos, ulong CountySeed = 0, int CountyVersion = 0,
+    MissionBook? Story = null, double[]? Lou = null)
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     private static readonly JsonSerializerOptions Options = new()
     {
