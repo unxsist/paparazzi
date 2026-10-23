@@ -1,0 +1,26 @@
+// The work between the story missions (sim Story/Jobs.cs, docs/MISSIONS.md: timed jobs, surprises).
+// Every day: briefsPerDay briefs (an outlet wants a kind of photo of a star by a time, for a bonus on
+// top of what it pays) and sightings.perDay sightings (a star turns up at one of the places for a
+// while, doing one of their moments). Made from the playthrough's seed and the day.
+{
+  "briefsPerDay": 2,
+  "briefs": [
+    { "outlet": "glimmer", "category": "glamour", "bonus": [150, 320], "hours": [5, 9], "text": "job.brief.glimmer" },
+    { "outlet": "daily_exposure", "category": "scandal", "bonus": [200, 420], "hours": [4, 8], "text": "job.brief.exposure" },
+    { "outlet": "spill", "category": "everyday", "bonus": [60, 140], "hours": [3, 6], "text": "job.brief.spill" }
+  ],
+  "sightings": {
+    "perDay": 4,
+    "places": ["the_pier", "boardwalk", "ferris_wheel", "hotel_marquise", "via_bella", "club_velvet", "yacht_club", "union_station",
+               "awards_hall", "golden_mile", "bay_stadium", "reservoir_lookout", "the_sign", "evergreen", "st_mercy", "sbx", "the_port",
+               "pine_ridge_lodge", "mirage_resort", "festival_stage", "juice_bar"],
+    "minutes": [45, 100],
+    "hours": [8, 23],
+    "moments": {
+      "aria_vale": ["phone", "coffee", "shopping", "phone_argument", "pose"],
+      "dirk_steelman": ["coffee", "phone", "stumble", "pose", "tantrum"],
+      "kiki_belmont": ["selfie", "coffee", "pose", "phone_argument", "stumble"]
+    },
+    "text": "job.sighting"
+  }
+}

@@ -1,0 +1,42 @@
+// Cutscenes (godot/src/Story/Cutscenes.cs): shots one after another, each a camera move with,
+// perhaps, a spoken line (its subtitle shown, its voice) or a title card.
+// A camera move: from and to (where the camera starts and ends), look (what it looks at),
+// in county metres [x, height, z]; or, with "at": a place role, in metres round that place's spot
+// [right, up, out toward the street]. seconds: how long (a spoken line keeps it on until it ends).
+// trigger: new_game (after the title), mission:<id>:<step> with near: a place (the step on, its
+// window open, Lou that close), or done:<mission id>. time: the hour the light shows meanwhile.
+// music: the track it plays. Each plays once a game.
+[
+  {
+    "id": "opening", "trigger": "new_game", "music": "opening", "time": "18:35",
+    "shots": [
+      { "from": [2020, 130, 2950], "to": [2520, 96, 2620], "look": [3950, 70, 1950], "fov": 52, "seconds": 7.5, "line": ["narrator", "story.cut.opening.1"] },
+      { "from": [3120, 64, 2540], "to": [3400, 40, 2470], "look": [3900, 90, 1900], "fov": 48, "seconds": 6.5, "line": ["narrator", "story.cut.opening.2"] },
+      { "from": [4560, 150, 2930], "to": [4760, 118, 3160], "look": [4880, 48, 3020], "fov": 46, "seconds": 6.5, "line": ["narrator", "story.cut.opening.3"] },
+      { "from": [5620, 70, 2980], "to": [5745, 16, 2862], "look": [5800, 4, 2800], "fov": 44, "seconds": 6.5, "line": ["narrator", "story.cut.opening.4"] },
+      { "at": "home", "from": [4.5, 2.1, 9.5], "to": [1.8, 1.7, 6.0], "look": [0, 1.35, 0], "fov": 40, "seconds": 4.5, "line": ["narrator", "story.cut.opening.5"] },
+      { "card": "logo", "seconds": 3.6 }
+    ]
+  },
+  {
+    "id": "premiere", "trigger": "mission:premiere:3", "near": "the_grand", "music": "stakeout",
+    "shots": [
+      { "at": "the_grand", "from": [-10, 2.4, 11], "to": [-4, 2.0, 8.5], "look": [1.5, 1.4, 0], "fov": 44, "seconds": 6, "line": ["narrator", "story.cut.premiere.1"] },
+      { "at": "the_grand", "from": [7, 1.3, 6], "to": [4.5, 1.45, 4.5], "look": [2.6, 1.55, 0], "fov": 34, "seconds": 3.5 }
+    ]
+  },
+  {
+    "id": "starview", "trigger": "mission:starview:2", "near": "starview", "music": "stakeout",
+    "shots": [
+      { "at": "starview", "from": [14, 7, 20], "to": [7, 3.2, 12], "look": [2.6, 1.5, 0], "fov": 44, "seconds": 6.5, "line": ["narrator", "story.cut.starview.1"] }
+    ]
+  },
+  {
+    "id": "act1_end", "trigger": "done:nonnos_bag", "music": "act_end", "time": "19:10",
+    "shots": [
+      { "at": "benny", "from": [5, 2.2, 8], "to": [-2.5, 2.6, 10], "look": [0, 1.3, 0], "fov": 42, "seconds": 7, "line": ["narrator", "story.cut.act1_end.1"] },
+      { "from": [5600, 60, 3000], "to": [5300, 150, 3300], "look": [4880, 60, 3020], "fov": 50, "seconds": 6.5, "line": ["narrator", "story.cut.act1_end.2"] },
+      { "card": "act_end", "seconds": 5 }
+    ]
+  }
+]

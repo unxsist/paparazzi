@@ -107,3 +107,7 @@ settings.look_sensitivity,Look sensitivity,Kijkgevoeligheid
 settings.look_sensitivity.desc,How fast the viewfinder turns with the mouse or the stick.,Hoe snel de zoeker draait met de muis of de stick.
 settings.invert_look,Invert look,Kijken omkeren
 settings.invert_look.desc,Pushing up looks down in the viewfinder.,Omhoog duwen kijkt omlaag in de zoeker.
+settings.music_volume,Music volume,Muziekvolume
+settings.music_volume.desc,"The soundtrack: the city by day and by night, the stakeouts, the big moments.","De soundtrack: de stad overdag en 's nachts, de posten, de grote momenten."
+settings.voice_volume,Voice volume,Stemvolume
+settings.voice_volume.desc,"Mum, Benny, Dolores, Vic and Lou himself.","Mama, Benny, Dolores, Vic en Lou zelf."

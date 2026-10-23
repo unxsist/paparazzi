@@ -29,6 +29,8 @@ public sealed class CountyDef
     public List<SeededRoleDef> SeededRoles { get; init; } = new();
     /// <summary>Rectangles where nothing is generated (the hand-built street), [minX, minZ, maxX, maxZ].</summary>
     public List<double[]> KeepOut { get; init; } = new();
+    /// <summary>The hand-built street's own roads (not drawn here: the street has them), so the road network runs through it.</summary>
+    public List<HandBuiltRoadDef> HandBuilt { get; init; } = new();
 
     public static readonly JsonSerializerOptions Json = new(ContentDb.JsonOptions) { Converters = { new Vec2Converter(), new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
 
@@ -169,6 +171,15 @@ public sealed class LandmarkDef
     public bool Built { get; init; } = true;
     /// <summary>Mission place roles it plays ("the_grand", "home"...); its id when empty.</summary>
     public List<string> Roles { get; init; } = new();
+}
+
+/// <summary>A road of the hand-built street: its centreline, width and kind, at height 0.</summary>
+public sealed class HandBuiltRoadDef
+{
+    public string Id { get; init; } = "";
+    public RoadKind Kind { get; init; } = RoadKind.Boulevard;
+    public double Width { get; init; } = 30;
+    public List<Vec2> Points { get; init; } = new();
 }
 
 /// <summary>How a kind of block fills: lot sizes, heights, colours.</summary>

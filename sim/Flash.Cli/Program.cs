@@ -55,6 +55,13 @@ if (args.Length >= 3 && args[0] == "content")
             {
                 missions = MissionLibrary.Load(dir);
                 problems.AddRange(missions.Validate(db, places, strings.Keys.ToHashSet()));
+                problems.AddRange(JobDefs.Load(dir).Validate(db, places, strings.Keys.ToHashSet()));
+                var musicPath = Path.Combine(dir, "music.jsonc");
+                var tracks = File.Exists(musicPath)
+                    ? System.Text.Json.JsonDocument.Parse(File.ReadAllText(musicPath), new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true })
+                        .RootElement.GetProperty("tracks").EnumerateObject().Select(x => x.Name).ToHashSet()
+                    : null;
+                problems.AddRange(Cutscenes.Validate(Cutscenes.Load(dir), missions, places, strings.Keys.ToHashSet(), tracks));
                 foreach (var o in db.Outlets.Values)
                     if (o.At is not null && places is not null && !places.ContainsKey(o.At)) problems.Add($"outlet {o.Id}: unknown place '{o.At}'");
             }

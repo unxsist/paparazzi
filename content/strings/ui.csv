@@ -39,3 +39,14 @@ ui.map.help,"Scroll to zoom, drag to look around, click to go there (the nearest
 ui.turbo.on,TURBO BIKE: ON,TURBOFIETS: AAN
 ui.turbo.off,TURBO BIKE: OFF,TURBOFIETS: UIT
 ui.turbo.body,"On the bike, at a car's speed, to get round the county until there are cars. T switches it.","Op de fiets, zo snel als een auto, om door het county te komen tot er auto's zijn. T zet hem aan en uit."
+ui.area.hills,The Hills,De Heuvels
+ui.area.mountains,The Mountains,De Bergen
+ui.area.desert,The Desert,De Woestijn
+ui.area.island,The Island,Het Eiland
+ui.area.peninsula,The Headland,De Landtong
+ui.area.beach,The Beach,Het Strand
+ui.area.park,The Park,Het Park
+ui.stat.respect,Respect,Respect
+ui.stat.sleaze,Sleaze,Sleaze
+ui.stat.photos,Photos,Foto's
+ui.unit.kmh,km/h,km/u

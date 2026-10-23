@@ -75,7 +75,7 @@ public sealed class CountyLayout
 public static class CountyGenerator
 {
     /// <summary>Bump when the output for a given seed changes; old saves keep the version they were made with.</summary>
-    public const int Version = 3;   // 2: terrain heights, graded roads, overpasses; 3: kit buildings in the detailed hoods
+    public const int Version = 4;   // 2: terrain heights, graded roads, overpasses; 3: kit buildings in the detailed hoods; 4: streets stitched to the next road, the desert and Pine Ridge linked
 
     private const double SidewalkW = 3;
 
@@ -130,6 +130,7 @@ public static class CountyGenerator
             AuthoredRoads();
             // every hood's streets first, then the lots: a later hood's streets must not cut an earlier one's buildings
             var lots = _def.Neighbourhoods.Select(Grid).ToList();
+            Stitch();
             foreach (var fill in lots) fill();
             Frontages();
             var places = Places();
@@ -192,6 +193,57 @@ public static class CountyGenerator
                 if (!inside) run.Add(p);
             }
             if (run.Count > 1) Commit(part == 0 ? id : $"{id}.{part}", kind, width, run, closed && part == 0);
+        }
+
+        /// <summary>
+        /// Streets that stop just short of another road (a grid's edge facing the next neighbourhood's)
+        /// carry on to meet it, so the city is one network (traffic, routes). Only straight on (within
+        /// 55 degrees of the street's own heading), up to 75 m (an authored road, 140), over land,
+        /// round landmarks and parks.
+        /// </summary>
+        private void Stitch()
+        {
+            bool Joinable(Road r) => r.Kind is not (RoadKind.Freeway or RoadKind.Channel);
+            // a grid's streets are one group (its id before the first dot): an end on its own grid's edge street still looks outward
+            static string Group(Road r) => r.Id.Split('.')[0];
+            for (var ri = 0; ri < _roads.Count; ri++)
+            {
+                var road = _roads[ri];
+                if (!Joinable(road) || road.Closed || road.Points.Count < 2 || road.Id.Contains(".estate")) continue;   // a driveway ends at its house
+                var pts = road.Points.ToList();
+                var changed = false;
+                var reach = _def.Neighbourhoods.Any(h => road.Id.StartsWith(h.Id + ".")) ? 75.0 : 140;   // a grid street, or an authored road
+                foreach (var atStart in new[] { true, false })
+                {
+                    var end = atStart ? pts[0] : pts[^1];
+                    var inner = atStart ? pts[1] : pts[^2];
+                    var heading = (end - inner).Normalized();
+                    (Vec2 To, double D)? best = null;
+                    var joined = false;
+                    foreach (var other in _roads)
+                    {
+                        if (ReferenceEquals(other, road) || !Joinable(other)) continue;
+                        for (var i = 0; i < other.Points.Count - 1; i++)
+                        {
+                            var (d, tt) = Geo.SegmentDistance(end, other.Points[i], other.Points[i + 1]);
+                            if (d < other.Width / 2 + road.Width / 2 + 4) { if (Group(other) != Group(road)) { joined = true; break; } continue; }
+                            if (d > reach || (best is { } bb && d >= bb.D)) continue;
+                            var to = Vec2.Lerp(other.Points[i], other.Points[i + 1], tt);
+                            if ((to - end).Normalized().Dot(heading) < Math.Cos(55 * Math.PI / 180)) continue;
+                            best = (to, d);
+                        }
+                        if (joined) break;
+                    }
+                    if (joined || best is not { } b) continue;
+                    var link = Geo.Densify(new List<Vec2> { end, b.To }, 10, false);
+                    if (link.Any(p => !IsLand(p) || InKeepOut(p)) || CrossesNoBuild(end, b.To) || CrossesLandmark(end, b.To, road.Width)) continue;
+                    if (atStart) { link.Reverse(); pts.InsertRange(0, link.Take(link.Count - 1)); }
+                    else pts.AddRange(link.Skip(1));
+                    _corridors.Add(link, road.Width / 2);
+                    changed = true;
+                }
+                if (changed) _roads[ri] = road with { Points = pts };
+            }
         }
 
         /// <summary>Where the segment a-b crosses a keep-out's edge (one end in, one out).</summary>

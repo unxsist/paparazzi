@@ -665,6 +665,27 @@
    "id": "mirage_north",
    "kind": "street",
    "points": [[7800, 3800], [7900, 3000], [7700, 2900]]
+  },
+  // the desert highways out of the Basin to Palm Mirage, and Pine Ridge's road down into Eastside
+  {
+   "id": "mirage_hwy",
+   "kind": "avenue",
+   "points": [[6380, 3622], [6700, 3610], [7060, 3622]]
+  },
+  {
+   "id": "mirage_south",
+   "kind": "avenue",
+   "points": [[6380, 4200], [6900, 4230], [7400, 4200]]
+  },
+  {
+   "id": "observatory_link",
+   "kind": "street",
+   "points": [[4299, 2219], [4350, 2175], [4400, 2140]]
+  },
+  {
+   "id": "pine_ridge_link",
+   "kind": "street",
+   "points": [[6345, 2732], [6480, 2700], [6600, 2650]]
   }
  ],
  "switchbacks": [
@@ -1190,5 +1211,9 @@
  "keepOut": [
   [3436, 2348, 3564, 2452],
   [3316, 2364, 3684, 2436]
+ ],
+ // the hand-built street's Sunset (godot/src/World/Boulevard.cs), so traffic and routes run through it
+ "handBuilt": [
+  { "id": "sunset_street", "kind": "boulevard", "width": 30, "points": [[3316, 2400], [3684, 2400]] }
  ]
 }

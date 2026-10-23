@@ -101,3 +101,30 @@ ui.mission.act,END OF ACT {0},EINDE VAN DEEL {0}
 ui.message.title,MESSAGE,BERICHT
 ui.choose.title,What do you do?,Wat doe je?
 ui.outlet.counter,Over the counter,Over de toonbank
+job.brief.glimmer,"Glimmer wants {celeb} looking glamorous (a pose, an arrival, a selfie), sold to them by {until}: ${bonus} on top.","Glimmer wil {celeb} glamoureus in beeld (een pose, een entree, een selfie), aan hen verkocht voor {until}: ${bonus} extra."
+job.brief.exposure,"The Daily Exposure wants {celeb} caught in a scandal, on their desk by {until}: ${bonus} extra.","De Daily Exposure wil {celeb} betrapt op een schandaal, voor {until} op hun bureau: ${bonus} extra."
+job.brief.spill,"Spill wants {celeb} doing something ordinary, by {until}: ${bonus} on top.","Spill wil {celeb} die iets gewoons doet, voor {until}: ${bonus} extra."
+job.sighting,"{celeb} at {place}, right now. Gone by {until}.","{celeb} bij {place}, nu meteen. Weg om {until}."
+ui.jobs.title,JOBS,KLUSSEN
+ui.job.brief,"{outlet}: {celeb}, {category}","{outlet}: {celeb}, {category}"
+ui.job.sighting,{celeb} at {place},{celeb} bij {place}
+ui.job.until,until {0},tot {0}
+ui.job.bonus,BRIEF ANSWERED,OPDRACHT GELEVERD
+ui.job.scoop,SCOOP,SCOOP
+ui.category.glamour,glamour,glamour
+ui.category.scandal,a scandal,een schandaal
+ui.category.everyday,everyday,alledaags
+ui.category.news,news,nieuws
+story.cut.opening.1,"Sunset Bay. Eight hundred thousand people, and every single one of them wants to be famous.","Sunset Bay. Achthonderdduizend mensen, en ieder van hen wil beroemd worden."
+story.cut.opening.2,The stars live up in the Hills. Everybody else lives off them.,De sterren wonen boven in de Hills. Alle anderen leven van ze.
+story.cut.opening.3,"The papers pay for their secrets. The dirtier the secret, the bigger the cheque.","De kranten betalen voor hun geheimen. Hoe vuiler het geheim, hoe dikker de cheque."
+story.cut.opening.4,Me? Lou Marconi. Fifteen. My mum runs the laundromat on the corner in Eastside.,Ik? Lou Marconi. Vijftien. Mijn moeder heeft de wasserette op de hoek in Eastside.
+story.cut.opening.5,"And as of this morning, we've got a problem.",En sinds vanochtend hebben we een probleem.
+story.cut.premiere.1,"Premiere night. Every lens in Sunset Bay, one red carpet, and one shot that matters.","Premièreavond. Elke lens van Sunset Bay, één rode loper, en één foto die telt."
+story.cut.starview.1,"Midnight at Starview. If she comes, she comes up here. And I'll be waiting.","Middernacht bij Starview. Als ze komt, dan komt ze hierheen. En ik wacht op haar."
+story.cut.act1_end.1,Three thousand dollars. A front page. And a roll of film nobody was ever supposed to find.,Drieduizend dollar. Een voorpagina. En een filmrolletje dat niemand ooit had mogen vinden.
+story.cut.act1_end.2,"P.L., September eighty-six. Nonno... what did you see that night?","P.L., september zesentachtig. Nonno... wat heb jij die nacht gezien?"
+story.cut.act_end.title,END OF ACT ONE,EINDE VAN DEEL EEN
+story.cut.act_end.subtitle,The Kid,Het Joch
+story.cut.skip,Hold Space to skip,Houd Spatie ingedrukt om over te slaan
+story.act.1,ACT 1 · THE KID,DEEL 1 · HET JOCH

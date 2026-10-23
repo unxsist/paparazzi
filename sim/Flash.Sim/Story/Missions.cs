@@ -260,6 +260,8 @@ public sealed class MissionBook
     public HashSet<string> Flags { get; init; } = new();
     public int Sleaze { get; set; }
     public int Respected { get; set; }
+    /// <summary>The jobs (Story.JobBoard) done: briefs answered, sightings caught.</summary>
+    public HashSet<string> JobsDone { get; init; } = new();
 
     public MissionDef? Current(MissionLibrary lib) => Active is null ? null : lib.Find(Active);
     public StepDef? CurrentStep(MissionLibrary lib) => Current(lib) is { } m && Step >= 0 && Step < m.Steps.Count ? m.Steps[Step] : null;
