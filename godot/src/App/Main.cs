@@ -219,9 +219,10 @@ public partial class Main : Node3D
         if (_at is { } at)
         {
             // --onroad: onto the nearest county road (an --at point may be inside a building)
-            if (args.Contains("--onroad") && GetNodeOrNull<County>("County") is { Layout: not null } c)
+            // (--onstreet: the nearest street or avenue, never a freeway or a deck)
+            if ((args.Contains("--onroad") || args.Contains("--onstreet")) && GetNodeOrNull<County>("County") is { Layout: not null } c)
             {
-                var (road, h) = c.NearestRoad(c.ToCounty(at));
+                var (road, h) = c.NearestRoad(c.ToCounty(at), args.Contains("--onstreet"));
                 at = c.ToWorld(road, (float)h + 0.4f);
                 c.RefreshCollision(at);
             }

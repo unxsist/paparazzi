@@ -204,6 +204,12 @@ public sealed class StyleDef
     public List<string> Colours { get; init; } = new() { "#f4b49c" };
     /// <summary>Kit buildings this style is made of (the lots take their widths); empty for plain blocks.</summary>
     public List<KitPiece> Kit { get; init; } = new();
+    /// <summary>Between kit buildings in a row, [min, max] metres (side yards between houses); null: wall to wall, as shops.</summary>
+    public double[]? KitGap { get; init; }
+    /// <summary>Kit blocks: a parking lot in the middle, behind the rows (shops); false: back yards (houses).</summary>
+    public bool Parking { get; init; } = true;
+    /// <summary>People live here rather than shop: quieter sidewalks, yards (the game's crowd and dressing).</summary>
+    public bool Residential { get; init; }
 }
 
 /// <summary>A kit building a style can use: its asset (godot/assets/models), frontage, depth, height, how often.</summary>

@@ -157,6 +157,15 @@
    ]
   },
   "suburb": {
+   "kit": [
+    {"asset": "house_ranch_16m", "width": 16, "height": 5, "weight": 3},
+    {"asset": "house_bungalow_12m", "width": 12, "height": 6, "weight": 2},
+    {"asset": "house_spanish_12m", "width": 12, "height": 6, "weight": 2},
+    {"asset": "house_twostory_12m", "width": 12, "height": 8.5, "weight": 2}
+   ],
+   "kitGap": [4, 8],
+   "parking": false,
+   "residential": true,
    "lot": [14, 22],
    "depth": [10, 14],
    "height": [4, 7],
@@ -172,6 +181,15 @@
    ]
   },
   "houses": {
+   "kit": [
+    {"asset": "house_bungalow_12m", "width": 12, "height": 6, "weight": 3},
+    {"asset": "house_spanish_12m", "width": 12, "height": 6, "weight": 3},
+    {"asset": "house_ranch_16m", "width": 16, "height": 5, "weight": 2},
+    {"asset": "house_twostory_12m", "width": 12, "height": 8.5, "weight": 2}
+   ],
+   "kitGap": [3, 6],
+   "parking": false,
+   "residential": true,
    "lot": [12, 18],
    "depth": [10, 13],
    "height": [4, 7],
@@ -188,6 +206,17 @@
    ]
   },
   "midrise": {
+   "kit": [
+    {"asset": "bldg_corner_12m", "width": 12, "height": 10, "corner": true},
+    {"asset": "bldg_deco_16m", "width": 16, "height": 16, "weight": 2},
+    {"asset": "bldg_loft_16m", "width": 16, "height": 15.7, "weight": 2},
+    {"asset": "bldg_office_20m", "width": 20, "height": 19.8, "weight": 1.2},
+    {"asset": "bldg_market_12m", "width": 12, "height": 8, "weight": 1},
+    {"asset": "bldg_apartments_16m", "width": 16, "height": 16, "weight": 1.2},
+    {"asset": "bldg_hotel_16m", "width": 16, "height": 20, "weight": 0.6},
+    {"asset": "bldg_cafe_8m", "width": 8, "height": 7, "weight": 0.8},
+    {"asset": "bldg_boutique_12m", "width": 12, "height": 8, "weight": 0.6}
+   ],
    "tall": 0.08,
    "lot": [16, 30],
    "depth": [16, 26],
@@ -244,6 +273,16 @@
    ]
   },
   "beach_town": {
+   "kit": [
+    {"asset": "bldg_corner_12m", "width": 12, "height": 10, "corner": true},
+    {"asset": "bldg_surfshop_8m", "width": 8, "height": 8.25, "weight": 2},
+    {"asset": "bldg_tacos_8m", "width": 8, "height": 5.5, "weight": 1.5},
+    {"asset": "bldg_icecream_8m", "width": 8, "height": 6, "weight": 1.2},
+    {"asset": "bldg_beachhouse_10m", "width": 10, "height": 8, "weight": 3},
+    {"asset": "bldg_motel_16m", "width": 16, "height": 6.8, "weight": 0.8},
+    {"asset": "bldg_cafe_8m", "width": 8, "height": 7, "weight": 1}
+   ],
+   "kitGap": [0, 2.5],
    "lot": [10, 15],
    "depth": [10, 14],
    "height": [4, 9],
@@ -259,6 +298,15 @@
    ]
   },
   "desert_town": {
+   "kit": [
+    {"asset": "bldg_motel_16m", "width": 16, "height": 6.8, "weight": 1.5},
+    {"asset": "bldg_diner_12m", "width": 12, "height": 5, "weight": 1.5},
+    {"asset": "bldg_tacos_8m", "width": 8, "height": 5.5, "weight": 1},
+    {"asset": "house_ranch_16m", "width": 16, "height": 5, "weight": 2.5},
+    {"asset": "house_spanish_12m", "width": 12, "height": 6, "weight": 1.5}
+   ],
+   "kitGap": [3, 8],
+   "parking": false,
    "lot": [18, 30],
    "depth": [14, 22],
    "height": [4, 6],
@@ -273,6 +321,14 @@
    ]
   },
   "resort": {
+   "kit": [
+    {"asset": "bldg_beachhouse_10m", "width": 10, "height": 8, "weight": 2},
+    {"asset": "bldg_icecream_8m", "width": 8, "height": 6, "weight": 1},
+    {"asset": "bldg_surfshop_8m", "width": 8, "height": 8.25, "weight": 1},
+    {"asset": "bldg_cafe_8m", "width": 8, "height": 7, "weight": 1},
+    {"asset": "bldg_hotel_16m", "width": 16, "height": 20, "weight": 0.8}
+   ],
+   "kitGap": [1, 3],
    "lot": [14, 24],
    "depth": [14, 20],
    "height": [5, 10],
@@ -349,7 +405,8 @@
    "angle": 0,
    "block": [260, 160],
    "avenueEvery": 5,
-   "style": "suburb"
+   "style": "suburb",
+   "detail": true
   },
   {
    "id": "starlight",
@@ -374,7 +431,8 @@
    "angle": 22,
    "block": [120, 90],
    "avenueEvery": 4,
-   "style": "beach_town"
+   "style": "beach_town",
+   "detail": true
   },
   {
    "id": "venice",
@@ -386,7 +444,8 @@
    "angle": 15,
    "block": [90, 70],
    "avenueEvery": 4,
-   "style": "beach_town"
+   "style": "beach_town",
+   "detail": true
   },
   {
    "id": "mid_city",
@@ -398,7 +457,8 @@
    "angle": 0,
    "block": [190, 110],
    "avenueEvery": 4,
-   "style": "midrise"
+   "style": "midrise",
+   "detail": true
   },
   {
    "id": "downtown",
@@ -435,7 +495,8 @@
    "angle": 0,
    "block": [210, 125],
    "avenueEvery": 5,
-   "style": "houses"
+   "style": "houses",
+   "detail": true
   },
   {
    "id": "south_bay",
@@ -447,7 +508,8 @@
    "angle": 12,
    "block": [150, 110],
    "avenueEvery": 4,
-   "style": "beach_town"
+   "style": "beach_town",
+   "detail": true
   },
   {
    "id": "palm_mirage",
@@ -459,7 +521,8 @@
    "angle": 0,
    "block": [170, 170],
    "avenueEvery": 3,
-   "style": "desert_town"
+   "style": "desert_town",
+   "detail": true
   },
   {
    "id": "dorada_town",
@@ -471,7 +534,8 @@
    "angle": 10,
    "block": [70, 60],
    "avenueEvery": 3,
-   "style": "resort"
+   "style": "resort",
+   "detail": true
   }
  ],
  "roads": [

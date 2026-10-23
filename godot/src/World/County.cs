@@ -38,7 +38,7 @@ public partial class County : Node3D
     private readonly Dictionary<(int, int), StaticBody3D> _colliders = new();
     private Node3D? _built;
     private Vec2 _origin;
-    private List<Polygon> _detailHoods = new();
+    private List<Polygon> _detailHoods = new(), _residentialHoods = new();
     private readonly Dictionary<(int, int), MultiMeshInstance3D> _detailBlocks = new();
     private Vector3 _lastOnLand;
     private double _collideIn;
@@ -99,6 +99,7 @@ public partial class County : Node3D
         var generated = Time.GetTicksMsec() - started;
         _origin = def.Origin;
         _detailHoods = Layout.Hoods.Where(h => def.Neighbourhoods.FirstOrDefault(d => d.Id == h.Id)?.Detail == true).Select(h => new Polygon(h.Polygon)).ToList();
+        _residentialHoods = Layout.Hoods.Where(h => def.Styles.TryGetValue(h.Style, out var st) && st.Residential).Select(h => new Polygon(h.Polygon)).ToList();
         _detailBlocks.Clear();
         _built = new Node3D { Name = $"Seed{seed}" };
         AddChild(_built);
@@ -284,6 +285,13 @@ public partial class County : Node3D
     public static (int, int) KeyOf(Vector3 w) => ((int)Mathf.Floor(w.X / Chunk), (int)Mathf.Floor(w.Z / Chunk));
 
     /// <summary>Inside a district drawn in full detail near Lou (Starlight, Eastside).</summary>
+    /// <summary>In a neighbourhood where people live rather than shop (its style says so: houses, the Valley).</summary>
+    public bool Residential(Vec2 p)
+    {
+        foreach (var h in _residentialHoods) if (h.Contains(p)) return true;
+        return false;
+    }
+
     public bool InDetail(Vec2 p)
     {
         // a plain loop: called for every walker every frame (LINQ's closure and enumerator were garbage)
@@ -307,8 +315,10 @@ public partial class County : Node3D
     public bool NearOtherRoad(Vec2 p, Road self, double margin)
     {
         UnderARoad(p, self);   // builds the index
-        return _streets!.TryGetValue(((int)Math.Floor(p.X / 64), (int)Math.Floor(p.Z / 64)), out var near)
-            && near.Any(s => s.Id != self.Id && Geo.DistanceToSegment(p, s.A, s.B) < s.Half + margin);
+        if (!_streets!.TryGetValue(((int)Math.Floor(p.X / 64), (int)Math.Floor(p.Z / 64)), out var near)) return false;
+        foreach (var s in near)
+            if (s.Id != self.Id && Geo.DistanceToSegment(p, s.A, s.B) < s.Half + margin) return true;
+        return false;
     }
 
     private List<Vector3> Surfaces((int, int) key)
@@ -667,8 +677,10 @@ public partial class County : Node3D
             return list;
         }).ToList();
         bool Whole((Road Road, List<int> Idx, bool Up) run) => run.Idx.Count == run.Road.Points.Count;
-        // the detailed districts draw their own streets (CountyDetail); decks stay blockout
-        runs = runs.SelectMany(run => run.Up ? new[] { run } : SplitByDetail(run)).Where(run => run.Up || !InDetail(run.Road.Points[run.Idx[run.Idx.Count / 2]])).ToList();
+        // the detailed districts draw their own streets (CountyDetail); decks stay blockout, and so do the
+        // freeways and channels at grade through them (CountyDetail has no freeways: they went missing)
+        runs = runs.SelectMany(run => run.Up || run.Road.Kind is RoadKind.Freeway or RoadKind.Channel ? new[] { run } : SplitByDetail(run))
+            .Where(run => run.Up || run.Road.Kind is RoadKind.Freeway or RoadKind.Channel || !InDetail(run.Road.Points[run.Idx[run.Idx.Count / 2]])).ToList();
         // sidewalks first (under every road kind), then the carriageways, then the freeways
         foreach (var run in runs.Where(r => !r.Up && r.Road.Kind != RoadKind.Freeway))
         {
@@ -884,9 +896,13 @@ public partial class County : Node3D
         var locale = Game.Instance.Locale;
         foreach (var l in Layout!.Landmarks)
         {
-            if (Layout.Def.Landmarks.FirstOrDefault(d => d.Id == l.Id)?.Built == false) continue;
+            var def = Layout.Def.Landmarks.FirstOrDefault(d => d.Id == l.Id);
+            if (def?.Built == false) continue;
+            // a kit shopfront (Rosa's, Benny's) carries its own sign: its name floats over it only from further off
+            var signed = def?.Kit is not null && InDetail(l.At);
             _built!.AddChild(new Label3D
             {
+                VisibilityRangeBegin = signed ? 70 : 0,
                 Name = $"Label_{l.Id}", Text = l.Name.Get(locale), Position = ToWorld(l.At, (float)(l.Base + l.H) + 4),
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0009f, FontSize = 40,
                 OutlineSize = 10, Modulate = new Color("#fff4dc"), OutlineModulate = new Color(0.17f, 0.11f, 0.08f, 0.9f),
@@ -965,12 +981,15 @@ public partial class County : Node3D
     }
 
     /// <summary>The nearest point on a road to a county point, and the road's height there (where a teleport lands).</summary>
-    public (Vec2 At, double Height) NearestRoad(Vec2 p)
+    public (Vec2 At, double Height) NearestRoad(Vec2 p, bool streetsOnly = false)
     {
         var best = p; var bestH = 0.0; var bestD = double.MaxValue;
+        var t0 = Layout!.Terrain;
         foreach (var r in Layout!.Roads)
             for (var i = 0; i < r.Points.Count - 1; i++)
             {
+                // (streets only: no freeway, channel or lane, nothing raised on a deck)
+                if (streetsOnly && (r.Kind is RoadKind.Freeway or RoadKind.Channel or RoadKind.Lane || r.HeightAt(i) - t0.Height(r.Points[i]) > 1.5)) continue;
                 var (d, t) = Geo.SegmentDistance(p, r.Points[i], r.Points[i + 1]);
                 if (d >= bestD) continue;
                 bestD = d;

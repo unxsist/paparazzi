@@ -27,6 +27,8 @@ public partial class CountyTraffic : Node3D
         ("car_sedan", new(1.9f, 1.45f, 4.6f), 4), ("car_taxi", new(1.9f, 1.55f, 4.8f), 2.2f), ("car_suv", new(2.0f, 1.8f, 4.9f), 3),
         ("car_convertible", new(1.9f, 1.3f, 4.7f), 1.4f), ("van_delivery", new(2.1f, 2.5f, 5.6f), 1.2f), ("car_limo", new(2.0f, 1.5f, 7.6f), 0.3f),
         ("bus_tour", new(2.6f, 3.6f, 11f), 0.25f),
+        // the city's own: a route bus (the avenues and the boulevard) and a taco truck
+        ("bus_city", new(2.6f, 3.3f, 12.3f), 0.45f), ("truck_tacos", new(2.3f, 3.3f, 6.9f), 0.35f),
     };
 
     private sealed class Car
@@ -56,6 +58,8 @@ public partial class CountyTraffic : Node3D
     private readonly List<Car> _cars = new();
     private readonly RandomNumberGenerator _rng = new() { Seed = 7311 };
     private readonly List<(MultiMeshInstance3D Inst, MultiMeshInstance3D? Shadow, int Model)> _draw = new();
+    /// <summary>The models that exist (a missing one would drive about unseen).</summary>
+    private readonly bool[] _available = new bool[Models.Length];
     private MultiMeshInstance3D _heads = null!, _tails = null!;
     private readonly AnimatableBody3D[] _bodies = new AnimatableBody3D[Bodies];
     private readonly int[] _bodyModel = Enumerable.Repeat(-1, Bodies).ToArray();
@@ -76,6 +80,7 @@ public partial class CountyTraffic : Node3D
         for (var m = 0; m < Models.Length; m++)
         {
             if (KitBatch.Parts(Models[m].Model) is not { } parts) continue;
+            _available[m] = true;
             foreach (var part in parts)
             {
                 // the bounds fit the cars drawn, every frame (Draw); the shadows come from the one-surface shadow mesh
@@ -132,7 +137,8 @@ public partial class CountyTraffic : Node3D
         foreach (var e in _graph.Edges)
         {
             // cars per metre of lane, by kind
-            var weight = e.Road.Kind switch { RoadKind.Freeway => 1f / 38, RoadKind.Boulevard => 1f / 48, RoadKind.Avenue => 1f / 62, RoadKind.Street => 1f / 95, _ => 1f / 260 };
+            // (the avenues and the boulevard busy: they are the city's arteries)
+            var weight = e.Road.Kind switch { RoadKind.Freeway => 1f / 38, RoadKind.Boulevard => 1f / 30, RoadKind.Avenue => 1f / 38, RoadKind.Street => 1f / 95, _ => 1f / 260 };
             for (var s = 12.0; s < e.Length - 12; s += 40)
             {
                 var p = e.At(s).P;
@@ -264,8 +270,10 @@ public partial class CountyTraffic : Node3D
         {
             r -= Models[i].Weight;
             if (r > 0) continue;
-            // no tour buses up the hill lanes
-            return kind == RoadKind.Lane && Models[i].Size.Z > 6 ? 0 : i;
+            // no tour buses up the hill lanes; the route bus keeps to the avenues and the boulevard
+            if (!_available[i] || kind == RoadKind.Lane && Models[i].Size.Z > 6) return 0;
+            if (Models[i].Model == "bus_city" && kind is not (RoadKind.Avenue or RoadKind.Boulevard)) return 0;
+            return i;
         }
         return 0;
     }

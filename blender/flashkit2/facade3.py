@@ -181,14 +181,16 @@ def storefront(b, op, bays, frame="gold_trim", bulkhead="marble_black", bulk_h=0
         n = max(1, int(round((a1 - a0) / 0.75)))
         for k in range(1, n):
             xx = a0 + (a1 - a0) * k / n
-            b.span(xx - 0.02, xx + 0.02, d0 + 0.01, d1 - 0.01, zt, z1 - fw, frame, bevel=0)
+            b.span(xx - 0.02, xx + 0.02, d0 + 0.01, d1 - 0.01, zt + 0.045, z1 - fw, frame, bevel=0)
         b.pane(a0 + fw, a1 - fw, zt + 0.045, z1 - fw, ym, GLASS)
+    # the bars' undersides: stiles and mullions stop there, not inside them (no coplanar overlap)
+    zs = zt - 0.045 if transom_h else z1 - fw
     for ba, bb, kind in bays:
         if kind == "pier":
             b.span(ba, bb, d0 - 0.04, d1 + 0.06, z0, zt + (0.045 if transom_h else 0.0), pier, bevel=0.02, seg=1)
             continue
-        b.span(ba, ba + fw, d0, d1, z0, zt, frame, bevel=0)
-        b.span(bb - fw, bb, d0, d1, z0, zt, frame, bevel=0)
+        b.span(ba, ba + fw, d0, d1, z0, zs, frame, bevel=0)
+        b.span(bb - fw, bb, d0, d1, z0, zs, frame, bevel=0)
         if kind == "window":
             b.span(ba, bb, d0 - 0.03, d1 + 0.05, z0, z0 + bulk_h, bulkhead, bevel=0.02, seg=1)
             if panel:
@@ -198,7 +200,7 @@ def storefront(b, op, bays, frame="gold_trim", bulkhead="marble_black", bulk_h=0
             n = max(1, int(round((bb - ba) / mull)))
             for k in range(1, n):
                 xx = ba + (bb - ba) * k / n
-                b.span(xx - 0.03, xx + 0.03, d0, d1, z0 + bulk_h, zt, frame, bevel=0)
+                b.span(xx - 0.03, xx + 0.03, d0, d1, z0 + bulk_h + 0.05, zs, frame, bevel=0)
             b.pane(ba + fw, bb - fw, z0 + bulk_h + 0.05, zt - 0.045, ym, GLASS)
         else:
             nl = 2 if kind == "door2" else 1
@@ -637,10 +639,11 @@ def window(b, op, seed, trim, frame="lacquer_white", style=None):
     ym = -rd + 0.05
     fw = 0.055
     life = st.get("life", r.random())
+    # (the stiles stand between the bars: overlapping, their coplanar faces' AO differed into dark squares)
     b.span(a0, a1, fd0, fd1, z0, z0 + fw, frame, bevel=0)
     b.span(a0, a1, fd0, fd1, z1 - fw, z1, frame, bevel=0)
-    b.span(a0, a0 + fw, fd0, fd1, z0, z1, frame, bevel=0)
-    b.span(a1 - fw, a1, fd0, fd1, z0, z1, frame, bevel=0)
+    b.span(a0, a0 + fw, fd0, fd1, z0 + fw, z1 - fw, frame, bevel=0)
+    b.span(a1 - fw, a1, fd0, fd1, z0 + fw, z1 - fw, frame, bevel=0)
     mull = st.get("mullions", "cross" if w > 1.0 else "transom")
     zt = z0 + h * 0.62
     if mull in ("cross", "vertical", "sash"):

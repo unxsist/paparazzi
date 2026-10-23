@@ -9,8 +9,9 @@ def registry():
     """Ordered dict: asset name -> (generator(Builder), kind)."""
     import importlib
     reg = {}
-    for modname, kind in (("street", "street"), ("buildings", "building"), ("props", "prop"),
-                          ("plants", "prop"), ("props3", "prop"), ("vehicles", "vehicle"), ("backdrop", "backdrop")):
+    for modname, kind in (("street", "street"), ("buildings", "building"), ("beach", "building"), ("midrise", "building"),
+                          ("houses", "building"), ("props", "prop"), ("plants", "prop"), ("props3", "prop"), ("avenue", "prop"),
+                          ("vehicles", "vehicle"), ("vehicles2", "vehicle"), ("backdrop", "backdrop")):
         try:
             mod = importlib.import_module(f".{modname}", __name__)
         except ModuleNotFoundError as e:

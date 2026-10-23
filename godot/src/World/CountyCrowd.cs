@@ -44,6 +44,9 @@ public partial class CountyCrowd : Node3D
         public bool Shadows = true;
         /// <summary>Stopped at a shop window: seconds left; and seconds of walking until the next stop.</summary>
         public float Pause, WalkFor;
+        /// <summary>Waiting at a bus stop or a cart (CountyDetail.Stands): its index, -1 none; the way they face there.</summary>
+        public int Stand = -1;
+        public float StandYaw;
     }
 
     private readonly List<Person> _people = new();
@@ -96,6 +99,7 @@ public partial class CountyCrowd : Node3D
     private void Reset()
     {
         foreach (var p in _people) Deactivate(p);
+        _standing.Clear();
         _filled = false;
         _graph = County.Graph;
         _slots = new(); _slotGrid = new();
@@ -108,7 +112,9 @@ public partial class CountyCrowd : Node3D
             {
                 var p = e.At(s).P;
                 // people per 10 m of street (both sidewalks): busy in the districts, fewer elsewhere
-                var weight = County.InDetail(p) ? 4.5f : hoods.Any(h => h.Contains(p)) ? 0.8f : 0.03f;
+                // (the shopping avenues busiest; the house streets quiet: joggers, dog walkers, a neighbour)
+                var weight = County.InDetail(p) ? (County.Residential(p) ? 1.3f : e.Road.Kind is RoadKind.Avenue or RoadKind.Boulevard ? 6f : 4.5f)
+                    : hoods.Any(h => h.Contains(p)) ? 0.8f : 0.03f;
                 var at = County.ToWorld(p);
                 var id = _slots.Count;
                 _slots.Add((e, s, new Vector2(at.X, at.Z), weight));
@@ -150,8 +156,9 @@ public partial class CountyCrowd : Node3D
             {
                 var d = Flat(p.Pos - here);
                 if (d > Gone && (cam is null || !cam.IsPositionInFrustum(p.Pos + Vector3.Up))) Deactivate(p);
-                // shadows only near the camera's focus: thirty people in every shadow pass are hundreds of draws
-                var shadows = d < 45;
+                // shadows only near the camera's focus (the view is about 23 m to either side): sixty people
+                // in every shadow split were the busiest street's biggest cost
+                var shadows = d < 32;
                 if (shadows != p.Shadows)
                 {
                     p.Shadows = shadows;
@@ -204,10 +211,23 @@ public partial class CountyCrowd : Node3D
             var pos = Walkway(edge, s, side);
             // never in sight once playing; the first fill (behind the title's flash or a fade) may
             if (_filled && cam is not null && cam.IsPositionInFrustum(pos + Vector3.Up) && Flat(pos - here) < 90) continue;
+            // now and then someone waiting at a bus stop or a cart near the sidewalk they would have walked
+            var stand = -1;
+            if (_rng.Randf() < 0.3f) stand = FreeStand(pos, cam);
             var p = idle[^1];
             idle.RemoveAt(idle.Count - 1);
             p.Edge = edge; p.S = s; p.Side = side; p.Forward = _rng.Randf() < 0.5f; p.Crossing = false; p.Dodge = 0;
             p.Pause = 0; p.WalkFor = _rng.RandfRange(4, 30);
+            p.Stand = stand;
+            if (stand >= 0)
+            {
+                var (at, yaw) = CountyDetail.Stands[stand];
+                _standing.Add(stand);
+                pos = at;
+                p.StandYaw = yaw;
+                p.Pause = _rng.RandfRange(25, 110);
+                p.Node.Rotation = new Vector3(0, yaw, 0);
+            }
             p.Pos = pos;
             p.Active = true;
             p.Node.Visible = true;
@@ -230,8 +250,25 @@ public partial class CountyCrowd : Node3D
         return (active, seen);
     }
 
-    private static void Deactivate(Person p)
+    /// <summary>The stands taken now.</summary>
+    private readonly HashSet<int> _standing = new();
+
+    /// <summary>A free stand within 12 m of a sidewalk point (out of sight once the street is filled), or -1.</summary>
+    private int FreeStand(Vector3 near, Camera3D? cam)
     {
+        var stands = CountyDetail.Stands;
+        for (var i = 0; i < stands.Count; i++)
+        {
+            if (_standing.Contains(i) || Flat(stands[i].At - near) > 12) continue;
+            if (_filled && cam is not null && cam.IsPositionInFrustum(stands[i].At + Vector3.Up)) continue;
+            return i;
+        }
+        return -1;
+    }
+
+    private void Deactivate(Person p)
+    {
+        if (p.Stand >= 0) { _standing.Remove(p.Stand); p.Stand = -1; }
         p.Active = false;
         p.Node.Visible = false;
         p.Node.ProcessMode = ProcessModeEnum.Disabled;
@@ -248,6 +285,26 @@ public partial class CountyCrowd : Node3D
         var aside = toLou.Dot(p.Dir.Cross(Vector3.Up));
         if (ahead > -0.3f && ahead < 2.2f && Mathf.Abs(aside) < 1.1f) { p.Dodge = Mathf.MoveToward(p.Dodge, aside > 0 ? -1.2f : 1.2f, 2.5f * dt); speed *= 0.6f; }
         else p.Dodge = Mathf.MoveToward(p.Dodge, 0, 0.8f * dt);
+        // waiting at a stand: then on to the sidewalk, crossing over to it (no jump)
+        if (p.Stand >= 0)
+        {
+            if (p.Pause > 0)
+            {
+                p.Pause -= dt;
+                p.Node.Rotation = new Vector3(0, Mathf.LerpAngle(p.Node.Rotation.Y, p.StandYaw, 1 - Mathf.Exp(-4 * dt)), 0);
+                if (Flat(p.Pos - lou) < 60) p.Playing = Anim.Move(p.Anim, 0, p.Playing);
+                if (p.Face is not null && Flat(p.Pos - lou) < 22) p.Face.Update(dt);
+                return;
+            }
+            _standing.Remove(p.Stand);
+            p.Stand = -1;
+            p.From = p.Pos;
+            p.To = Walkway(p.Edge, Math.Clamp(p.S, 0, p.Edge.Length), p.Side);
+            p.CrossLength = p.From.DistanceTo(p.To);
+            p.T = 0;
+            p.Crossing = p.CrossLength > 0.2f;
+            p.WalkFor = _rng.RandfRange(15, 40);
+        }
         // a stop at a shop window (not the joggers, not while crossing, not with Lou in the way)
         if (!p.Crossing && p.Speed < 2 && p.Dodge == 0)
         {

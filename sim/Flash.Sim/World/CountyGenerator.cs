@@ -75,7 +75,7 @@ public sealed class CountyLayout
 public static class CountyGenerator
 {
     /// <summary>Bump when the output for a given seed changes; old saves keep the version they were made with.</summary>
-    public const int Version = 5;   // 2: terrain heights, graded roads, overpasses; 3: kit buildings in the detailed hoods; 4: streets stitched to the next road, the desert and Pine Ridge linked; 5: the shore out past the Coast Highway (a beach, not the sea, under it)
+    public const int Version = 6;   // 2: terrain heights, graded roads, overpasses; 3: kit buildings in the detailed hoods; 4: streets stitched to the next road, the desert and Pine Ridge linked; 5: the shore out past the Coast Highway (a beach, not the sea, under it); 6: kit rows with side yards (houses), no parking lot in a residential block or over a road
 
     private const double SidewalkW = 3;
 
@@ -442,10 +442,11 @@ public static class CountyGenerator
                     Vec2 Swapped(double along, double across) => at(across, along);
                     KitRow(rng, style, h, Swapped, w, u, w0 + depth, w1 - depth, u0, 1);
                     KitRow(rng, style, h, Swapped, w, u, w0 + depth, w1 - depth, u1, -1);
-                    // the middle of the block: a parking lot behind the shops
+                    // the middle of the block: a parking lot behind the shops (houses keep their back yards)
+                    if (!style.Parking) return;
                     double pu0 = u0 + depth + 2, pu1 = u1 - depth - 2, pw0 = w0 + depth + 2, pw1 = w1 - depth - 2;
                     var lot = new[] { at(pu0, pw0), at(pu1, pw0), at(pu1, pw1), at(pu0, pw1) };
-                    if (pu1 - pu0 > 20 && pw1 - pw0 > 16 && !lot.Any(InKeepOut) && !_keepOut.Any(k => k.Overlaps(Box2.Of(lot))))
+                    if (pu1 - pu0 > 20 && pw1 - pw0 > 16 && !lot.Any(InKeepOut) && !_keepOut.Any(k => k.Overlaps(Box2.Of(lot))) && _corridors.Clear(lot, 1.0))
                         _areas.Add(new Area("parking", h.Id, lot));
                 }
                 return;
@@ -493,19 +494,24 @@ public static class CountyGenerator
                 return from[^1];
             }
             var row = new List<KitPiece>();
+            var gaps = new List<double>();   // after each piece (side yards; 0 wall to wall)
+            double Gap() => style.KitGap is { } g ? rng.Range(g[0], g[1]) : 0;
             var length = u1 - u0;
             var used = 0.0;
-            if (corners.Count > 0 && length > corners.Min(k => k.Width) * 2 + 8) { var c = Pick(corners); row.Add(c); used += c.Width; }
+            if (corners.Count > 0 && length > corners.Min(k => k.Width) * 2 + 8) { var c = Pick(corners); row.Add(c); used += c.Width; gaps.Add(Gap()); used += gaps[^1]; }
             var endCorner = corners.Count > 0 && row.Count == 1 ? Pick(corners) : null;
             var reserve = endCorner?.Width ?? 0;
             for (var tries = 0; tries < 40; tries++)
             {
+                var gap = Gap();
                 var fits = middles.Where(k => used + k.Width + reserve <= length).ToList();
                 if (fits.Count == 0) break;
                 var k = Pick(fits);
                 row.Add(k); used += k.Width;
+                if (used + gap + reserve > length) { gaps.Add(0); break; }
+                gaps.Add(gap); used += gap;
             }
-            if (endCorner is not null) { row.Add(endCorner); used += endCorner.Width; }
+            if (endCorner is not null) { row.Add(endCorner); used += endCorner.Width; gaps.Add(0); }
             var x = u0 + (length - used) / 2;   // centred, the spare split between the ends
             for (var i = 0; i < row.Count; i++)
             {
@@ -520,7 +526,7 @@ public static class CountyGenerator
                     _buildings.Add(new Building(c, u, k.Width, k.Depth, k.Height, h.Style, rng.Pick(style.Colours), h.Id, Asset: k.Asset, Front: front4));
                     _footprints.Add(corners4, 0);
                 }
-                x += k.Width;
+                x += k.Width + gaps[i];
             }
         }
 

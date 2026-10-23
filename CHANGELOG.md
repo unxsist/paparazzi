@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-10-23 (8)
+
+The other districts built out and alive, the avenues too, with new models for variety.
+- Every neighbourhood but Downtown is a detailed district now (Starlight and Eastside were the only
+  ones): Mid City, Pier Town, Venice, South Bay, the Basin, the Valley, Palm Mirage and Dorada Town
+  get real streets with kerbs and sidewalks, kit buildings close up, their people and dressing.
+- Eighteen new kit models (blender/flashkit2: beach.py, midrise.py, houses.py, avenue.py,
+  vehicles2.py). The beach towns: Salt & Swell surf shop, Tacos El Pato with its patio, Scoops ice
+  cream with the giant cone, a clapboard beach cottage, the Sea Breeze Motel. Mid City: The
+  Calloway (art deco, a bakery and a cocktail lounge), The Foundry Lofts (brick, a coffee roaster
+  behind the roll-up door), Sunset Bay Savings (a 1960s bank and offices), Delgado's Market (fruit
+  stands under the awning). The houses: a Craftsman bungalow, a Spanish revival with a barrel-tile
+  roof, a mid-century ranch with a carport and a basketball hoop, a colonial two-storey; their
+  roofs laid course by course for the high camera. The avenues: three rooftop billboards, a fruit
+  cart, a bus bench, the 12 Sunset Blvd city bus and a taco truck.
+- The house streets: houses with side yards and back yards (no parking lot in the middle of a
+  residential block), a mailbox at each path, now and then a car in the drive or the carport;
+  quieter sidewalks (joggers, dog walkers) than the shopping streets.
+- The avenues: a double yellow centre line and white lane dashes (stopping short of every crossing,
+  as paint does), a bus shelter every 120 m with people waiting under it, billboards on a third of
+  the low buildings facing them, fruit carts with customers, busier traffic with buses (on the
+  avenues and the boulevard) and taco trucks, the busiest sidewalks in the county.
+- People wait at bus stops, carts, kiosks and flower stands for a minute or two, then walk on.
+- Fixes: a freeway at grade through a detailed district (the 10 through Mid City) was drawn by
+  neither the county nor the district: traffic drove over sand. Parking lots in the middle of a
+  block are kept off the roads. Window and shopfront frames no longer overlap at their joints (the
+  overlapping faces' baked shading differed: small dark squares that could flicker), on every
+  building. Rosa's and Benny's floating names show only from further off now that their fronts
+  carry the signs. Streets build faster (arrays, not a call per vertex; crosswalks only test the
+  roads they could cross): the detail for six times the area builds in about two seconds.
+
 ## 2026-10-23 (7)
 
 The city in play did not look as good as the title screen yet. Side by side, the title is golden hour on the hand-built
