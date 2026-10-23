@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-10-23 (9)
+
+- Downtown built out too: three towers (blender/flashkit2/towers.py): 1200 Meridian, blue-green glass
+  over a double-height lobby with a helipad on top; The Halcyon, a 1931 art-deco skyscraper stepping
+  back three times to a gold spire, a jeweller and a cafe either side of its brass doors; The Grand
+  Lumiere, a 60s hotel with a balcony on every floor, a bulb-lit drop-off canopy and a rooftop pool.
+  Mid-rise offices, the art-deco block and lofts between them. Every neighbourhood is detailed now.
+- Palm Mirage less empty: shorter setbacks and gaps, more of its lots built on.
+- The crowd's shadows only within 32 m of Lou (the view reaches about 23 m to either side): on the
+  busiest street they were the largest cost of the frame (469 shadow draws).
+
 ## 2026-10-23 (8)
 
 The other districts built out and alive, the avenues too, with new models for variety.

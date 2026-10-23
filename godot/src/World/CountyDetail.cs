@@ -180,6 +180,13 @@ public partial class CountyDetail : Node3D
             new[] { ("bench_slats", -7f, 1.6f, 0, 0f), ("bollard", -1.5f, 2.6f, 0, 0f), ("bollard", 1.5f, 2.6f, 0, 0f), ("newspaper_box", 8f, 2.2f, 0, 0f) }),
         ["bldg_market_12m"] = (Array.Empty<(string, float, float, int, float)>(),
             new[] { ("flower_stand", -4.6f, 2.2f, 0, 0f), ("sandwich_board", 3.8f, 2.4f, 0, 0f) }),
+        // Downtown's towers (their lobbies, planters and canopies are in the models)
+        ["tower_glass_24m"] = (Array.Empty<(string, float, float, int, float)>(),
+            new[] { ("newspaper_box", 10.6f, 1.8f, 0, 0f), ("bollard", -6f, 2.4f, 0, 0f), ("bollard", 6f, 2.4f, 0, 0f) }),
+        ["tower_deco_24m"] = (new[] { ("potted_palm", -3.8f, 0.6f, 0, 0f), ("potted_palm", 3.8f, 0.6f, 0, 0f) },
+            new[] { ("newsstand_kiosk", -10.4f, 2.4f, 0, 0f), ("hotdog_cart", 10.4f, 2.6f, 1, 0f) }),
+        ["tower_hotel_24m"] = (new[] { ("velvet_rope_pair", -2.6f, 1.2f, 0, 0f), ("velvet_rope_pair", 2.6f, 1.2f, 0, 0f) },
+            Array.Empty<(string, float, float, int, float)>()),
         // houses: a mailbox by the sidewalk at the path, now and then a car in the drive (in the side yard
         // or the ranch's carport, nose to the house), pots by the porch
         ["house_bungalow_12m"] = (new[] { ("mailbox", -0.9f, 4.5f, 0, 0f) },

@@ -233,6 +233,16 @@
    ]
   },
   "towers": {
+   "kit": [
+    {"asset": "bldg_corner_12m", "width": 12, "height": 10, "corner": true},
+    {"asset": "tower_glass_24m", "width": 24, "depth": 24, "height": 60, "weight": 2},
+    {"asset": "tower_deco_24m", "width": 24, "depth": 24, "height": 70, "weight": 1.2},
+    {"asset": "tower_hotel_24m", "width": 24, "depth": 24, "height": 42, "weight": 1},
+    {"asset": "bldg_office_20m", "width": 20, "height": 19.8, "weight": 1.5},
+    {"asset": "bldg_deco_16m", "width": 16, "height": 16, "weight": 1.5},
+    {"asset": "bldg_loft_16m", "width": 16, "height": 15.7, "weight": 0.8}
+   ],
+   "kitGap": [1, 4],
    "tall": 0.12,
    "lot": [24, 45],
    "depth": [24, 40],
@@ -305,14 +315,14 @@
     {"asset": "house_ranch_16m", "width": 16, "height": 5, "weight": 2.5},
     {"asset": "house_spanish_12m", "width": 12, "height": 6, "weight": 1.5}
    ],
-   "kitGap": [3, 8],
+   "kitGap": [2, 5],
    "parking": false,
    "lot": [18, 30],
    "depth": [14, 22],
    "height": [4, 6],
-   "setback": 8,
+   "setback": 5,
    "gap": [4, 10],
-   "fill": 0.7,
+   "fill": 0.86,
    "colours": [
     "#f4dcb0",
     "#ecc890",
@@ -470,7 +480,8 @@
    "angle": 36,
    "block": [105, 105],
    "avenueEvery": 3,
-   "style": "towers"
+   "style": "towers",
+   "detail": true
   },
   {
    "id": "eastside",
