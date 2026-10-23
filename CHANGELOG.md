@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-10-23 (2)
+
+Since the map grew the frame rate had been bad and new places felt empty. So: people and cars everywhere, cars that no
+longer vanish, a pleasant ride from one place to the next, a minimap and the first missions.
+- Frame rate: the street's static kit pieces (buildings, palms, lamps, benches, the distant
+  stretch) are batched into one MultiMesh per model; the detailed districts stream in 512 m cells
+  (four times fewer draws) and their small street furniture casts no shadow; the wet street's
+  mirror only runs over the hand-built street and leaves the county out; collision is built one
+  chunk at a time while riding; the kit models are merged on the title screen, not mid-ride.
+- Traffic everywhere: cars drive the whole county's road network round Lou, in their lanes,
+  following each other, slowing for bends, taking junctions in turn, stopping for people and the
+  street's red light, turning round at dead ends, headlights and tail lights after dark. They
+  appear and go out of sight; the hand-built street's cars no longer vanish at its ends (they are
+  the county's cars now, driving through), nor do the stars' limousines.
+- People everywhere: sidewalks busy in the detailed districts, quieter elsewhere, joggers up the
+  hills; they cross at corners, step round Lou, and cars stop for them.
+- The road network: the county's roads joined where they meet at one height (a freeway deck over a
+  street is no junction); streets that stopped short of the next neighbourhood carry on to meet it
+  and the desert, Pine Ridge and the observatory are linked in (the generator is version 4).
+- A new HUD: a status card (the clock with the sun or the moon, the day, the cash counting up,
+  Respect and Sleaze); a minimap that turns with the camera and zooms out with speed, with the
+  GPS route to the objective along the roads, the objective (on the rim when it is far), the
+  story's people and the stars nearby; the neighbourhood's name under it, big when Lou rides into a
+  new one; the speed when riding.
+- Jobs every day: the outlets send briefs (a kind of photo of a star by a time, a bonus on top) and
+  Benny hears of sightings (a star somewhere in the county for an hour: a gold star on the minimap
+  and the map). The same day offers the same jobs.
+- The county's buildings have facades: floors of windows, shopfronts, parapets; at night windows
+  light up across the city.
+- Sound: wind as Lou speeds up, the freewheel ticking, the nearest cars' engines, the traffic's hum,
+  people talking, birds by day, crickets at night (all synthesised for now).
+- Harness: --perf (frame times, spikes and their causes), --drawscan (draw calls by part).
+
 ## 2026-10-23
 
 The size of the county is right. Steps 1 and 2, terrain and overpasses:
