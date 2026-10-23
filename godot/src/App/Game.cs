@@ -32,6 +32,8 @@ public partial class Game : Node
 
     /// <summary>The story's missions and contacts (content/missions, content/contacts.jsonc).</summary>
     public MissionLibrary Missions { get; private set; } = null!;
+    /// <summary>The kinds of daily job (content/jobs.jsonc): briefs and sightings.</summary>
+    public JobDefs Jobs { get; private set; } = new();
     /// <summary>The story so far: saved with the game, a fresh one for a new game.</summary>
     public MissionBook Story { get; private set; } = new();
     /// <summary>Where a loaded game had Lou (world metres); null for a new game: he starts at home.</summary>
@@ -80,6 +82,7 @@ public partial class Game : Node
         foreach (var p in problems) GD.PushWarning($"content: {p}");
         Strings.Load(Path.Combine(dir, "strings"));
         Missions = MissionLibrary.Load(dir);
+        Jobs = JobDefs.Load(dir);
         foreach (var p in Missions.Validate(Content, null, new HashSet<string>(Flash.Sim.Content.StringTable.Load(Path.Combine(dir, "strings")).Keys)))
             GD.PushWarning($"missions: {p}");
         var version = Path.Combine(dir, "version.txt");

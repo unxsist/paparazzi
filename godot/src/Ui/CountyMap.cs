@@ -227,11 +227,30 @@ public partial class CountyMap : CanvasLayer
         var lou = Flash.Player.Player.Instance;
         var county = County.Instance;
         if (lou is null || county?.Layout is null) return;
+        if (Flash.Story.MissionDirector.Instance is { } director)
+            foreach (var (at, job) in director.SightingSpots())
+            {
+                // the day's sightings: a gold star and who it is
+                var sp = Screen(county.ToCounty(at));
+                var pts = new Vector2[10];
+                for (var i = 0; i < 10; i++) pts[i] = sp + new Vector2(0, -(i % 2 == 0 ? 13f : 5.5f)).Rotated(i * Mathf.Pi / 5);
+                _lou.DrawCircle(sp, 15, UiStyle.Ink);
+                _lou.DrawColoredPolygon(pts, UiStyle.Gold);
+                var text = director.JobLine(job);
+                _lou.DrawStringOutline(UiStyle.Nunito(900), sp + new Vector2(18, 6), text, HorizontalAlignment.Left, -1, 16, 6, UiStyle.Ink);
+                _lou.DrawString(UiStyle.Nunito(900), sp + new Vector2(18, 6), text, HorizontalAlignment.Left, -1, 16, UiStyle.Gold);
+            }
         if (Flash.Story.MissionDirector.Instance?.Target is { } target)
         {
-            // the objective: a pin, and a line to it from Lou
+            // the objective: a pin, and the way there along the roads (or a line, without one)
             var pin = Screen(county.ToCounty(target));
-            _lou.DrawDashedLine(Screen(county.ToCounty(lou.GlobalPosition)), pin, new Color(UiStyle.Tabloid, 0.8f), 3, 10);
+            if (Flash.Story.MissionDirector.Instance.Route is { Count: > 1 } route)
+            {
+                var pts = route.Select(Screen).ToArray();
+                _lou.DrawPolyline(pts, UiStyle.Ink, 7, true);
+                _lou.DrawPolyline(pts, new Color("#ff4f6d"), 4, true);
+            }
+            else _lou.DrawDashedLine(Screen(county.ToCounty(lou.GlobalPosition)), pin, new Color(UiStyle.Tabloid, 0.8f), 3, 10);
             _lou.DrawCircle(pin + new Vector2(0, -22), 13, UiStyle.Ink);
             _lou.DrawColoredPolygon(new[] { pin, pin + new Vector2(-9, -18), pin + new Vector2(9, -18) }, UiStyle.Ink);
             _lou.DrawCircle(pin + new Vector2(0, -22), 10, UiStyle.Tabloid);

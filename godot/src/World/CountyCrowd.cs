@@ -1,0 +1,277 @@
+using Flash.App;
+using Flash.Npc;
+using Flash.Sim.World;
+using Godot;
+
+namespace Flash.World;
+
+/// <summary>
+/// People on the county's sidewalks, around Lou: busy in the detailed districts, fewer in the
+/// other neighbourhoods, the odd jogger up the hills, nobody on the freeways. They walk the road
+/// network's sidewalks (Sim.World.RoadGraph), cross at the corners, step round Lou, and come and go
+/// out of sight. A fixed pool of characters is reused, so nothing is created while riding.
+/// Cars stop for them (they are walkers); Lou bumps into them.
+/// </summary>
+public partial class CountyCrowd : Node3D
+{
+    public County County { get; set; } = null!;
+
+    private const int Pool = 30;
+    private const float SpawnMin = 55, SpawnMax = 140, Gone = 175;
+
+    private sealed class Person
+    {
+        public Node3D Node = null!;
+        public AnimationPlayer? Anim;
+        public string Playing = "";
+        public Face? Face;
+        public AnimatableBody3D Body = null!;
+        public List<GeometryInstance3D> Meshes = new();
+        public bool Active;
+        public RoadGraph.Edge Edge = null!;
+        public bool Forward;
+        public int Side;
+        public double S;
+        public float Speed, Dodge;
+        public bool Crossing;
+        public Vector3 From, To;
+        public float T, CrossLength;
+        public Vector3 Pos, Dir = Vector3.Forward;
+        public bool Shadows = true;
+    }
+
+    private readonly List<Person> _people = new();
+    private readonly RandomNumberGenerator _rng = new() { Seed = 5150 };
+    private List<(RoadGraph.Edge Edge, double S, Vector2 At, float Weight)> _slots = new();
+    private Dictionary<(int, int), List<int>> _slotGrid = new();
+    private RoadGraph? _graph;
+    private double _spawnIn;
+    private bool _filled;
+
+    public override void _Ready()
+    {
+        var defs = Game.Instance.Content.Crowd.Values.Where(c => c.Behaviour is "wander" or "jog" && c.Weight > 0 && c.Models.Count > 0).ToList();
+        var total = defs.Sum(d => d.Weight);
+        for (var i = 0; i < Pool; i++)
+        {
+            // the pool's mix follows the crowd's weights (tourists, locals, fans, joggers)
+            var r = _rng.RandfRange(0, (float)total);
+            var def = defs[^1];
+            foreach (var d in defs) { r -= (float)d.Weight; if (r <= 0) { def = d; break; } }
+            var model = Kit.First(def.Models[(int)(_rng.Randi() % (uint)def.Models.Count)], def.Models[0]);
+            var node = model is not null ? Kit.Instance(model, Vector3.One, character: true) : StandIn.Character((float)def.Height, def.Body, "skin_tan", def.Hat);
+            node.Visible = false;
+            node.ProcessMode = ProcessModeEnum.Disabled;
+            AddChild(node);
+            var body = new AnimatableBody3D { CollisionLayer = 0, CollisionMask = 0, SyncToPhysics = false };
+            body.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.5f }, Position = new Vector3(0, 0.75f, 0) });
+            AddChild(body);
+            var p = new Person
+            {
+                Node = node, Body = body, Face = Face.Find(node), Speed = (float)def.Speed * _rng.RandfRange(0.85f, 1.12f),
+                Anim = node.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault(),
+                Meshes = node.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().ToList(),
+            };
+            foreach (var g in p.Meshes) g.VisibilityRangeEnd = 150;
+            _people.Add(p);
+        }
+        County.Rebuilt += Reset;
+        Reset();
+    }
+
+    public override void _ExitTree() => County.Rebuilt -= Reset;
+
+    /// <summary>Where people can appear, by how busy the sidewalk is: the detailed districts, the other neighbourhoods, out of town.</summary>
+    private void Reset()
+    {
+        foreach (var p in _people) Deactivate(p);
+        _filled = false;
+        _graph = County.Graph;
+        _slots = new(); _slotGrid = new();
+        if (_graph is null || County.Layout is not { } layout) return;
+        var hoods = layout.Hoods.Select(h => new Polygon(h.Polygon)).ToList();
+        foreach (var e in _graph.Edges)
+        {
+            if (e.Road.Kind == RoadKind.Freeway || e.Road.Id == "sunset_street") continue;   // the street has its own crowd
+            for (var s = 10.0; s < e.Length - 10; s += 30)
+            {
+                var p = e.At(s).P;
+                var weight = County.InDetail(p) ? 30f / 20 : hoods.Any(h => h.Contains(p)) ? 30f / 70 : 30f / 600;
+                var at = County.ToWorld(p);
+                var id = _slots.Count;
+                _slots.Add((e, s, new Vector2(at.X, at.Z), weight * 2));
+                var key = ((int)Mathf.Floor(at.X / 64), (int)Mathf.Floor(at.Z / 64));
+                if (!_slotGrid.TryGetValue(key, out var list)) _slotGrid[key] = list = new();
+                list.Add(id);
+            }
+        }
+    }
+
+    private static float SideOffset(RoadGraph.Edge e) => (float)e.Road.Width / 2 + e.Road.Kind switch
+    {
+        RoadKind.Boulevard => 3.7f, RoadKind.Avenue => 2.5f, RoadKind.Street => 1.9f, _ => 1.1f,
+    };
+
+    private Vector3 Walkway(RoadGraph.Edge e, double s, int side)
+    {
+        var (p, h, d) = e.At(s);
+        var right = new Vec2(-d.Z, d.X);
+        var at = p + right * (side * SideOffset(e));
+        return County.ToWorld(at, (float)h + (County.InDetail(at) ? 0.15f : 0.03f));
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_graph is null || Flash.Player.Player.Instance is not { } lou) return;
+        var dt = (float)Math.Min(delta, 0.1);
+        var cam = GetViewport().GetCamera3D();
+        var here = lou.GlobalPosition;
+        _spawnIn -= delta;
+        if (_spawnIn <= 0)
+        {
+            _spawnIn = 0.2;
+            foreach (var p in _people.Where(p => p.Active))
+            {
+                var d = Flat(p.Pos - here);
+                if (d > Gone && (cam is null || !cam.IsPositionInFrustum(p.Pos + Vector3.Up))) Deactivate(p);
+                // shadows only near the camera's focus: thirty people in every shadow pass are hundreds of draws
+                var shadows = d < 45;
+                if (shadows != p.Shadows)
+                {
+                    p.Shadows = shadows;
+                    foreach (var g in p.Meshes) g.CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
+                }
+            }
+            Spawn(here, cam);
+        }
+        foreach (var p in _people)
+            if (p.Active) Walk(p, dt, here);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (Flash.Player.Player.Instance is not { } lou) return;
+        foreach (var p in _people)
+        {
+            var solid = p.Active && Flat(p.Pos - lou.GlobalPosition) < 40;
+            p.Body.CollisionLayer = solid ? Walker.Bystanders : 0;
+            if (solid) p.Body.GlobalTransform = new Transform3D(Basis.Identity, p.Pos);
+        }
+    }
+
+    private static float Flat(Vector3 v) => new Vector2(v.X, v.Z).Length();
+
+    private void Spawn(Vector3 here, Camera3D? cam)
+    {
+        var idle = _people.Where(p => !p.Active).ToList();
+        if (idle.Count == 0) return;
+        var min = _filled ? SpawnMin : 12;
+        var candidates = new List<int>();
+        for (var cx = (int)Mathf.Floor((here.X - SpawnMax) / 64); cx <= (int)Mathf.Floor((here.X + SpawnMax) / 64); cx++)
+            for (var cz = (int)Mathf.Floor((here.Z - SpawnMax) / 64); cz <= (int)Mathf.Floor((here.Z + SpawnMax) / 64); cz++)
+                if (_slotGrid.TryGetValue((cx, cz), out var list)) candidates.AddRange(list);
+        var lou = new Vector2(here.X, here.Z);
+        var inRing = candidates.Where(id => (_slots[id].At - lou).Length() < SpawnMax).ToList();
+        var want = Math.Min(Pool, (int)Math.Round(inRing.Sum(id => _slots[id].Weight) * 0.5));
+        var active = _people.Count(p => p.Active);
+        var ring = inRing.Where(id => (_slots[id].At - lou).Length() >= min).ToList();
+        for (var k = 0; k < (_filled ? 2 : 30) && active < want && idle.Count > 0 && ring.Count > 0; k++)
+        {
+            var total = ring.Sum(id => _slots[id].Weight);
+            var r = _rng.RandfRange(0, total);
+            var pick = ring[^1];
+            foreach (var id in ring) { r -= _slots[id].Weight; if (r <= 0) { pick = id; break; } }
+            var (edge, s, _, _) = _slots[pick];
+            var side = _rng.Randf() < 0.5f ? 1 : -1;
+            var pos = Walkway(edge, s, side);
+            if (cam is not null && cam.IsPositionInFrustum(pos + Vector3.Up) && Flat(pos - here) < 90) continue;
+            var p = idle[^1];
+            idle.RemoveAt(idle.Count - 1);
+            p.Edge = edge; p.S = s; p.Side = side; p.Forward = _rng.Randf() < 0.5f; p.Crossing = false; p.Dodge = 0;
+            p.Pos = pos;
+            p.Active = true;
+            p.Node.Visible = true;
+            p.Node.ProcessMode = ProcessModeEnum.Inherit;
+            p.Node.GlobalPosition = pos;
+            p.Node.ResetPhysicsInterpolation();
+            p.Node.AddToGroup(Traffic.WalkersGroup);
+            active++;
+        }
+        _filled = true;
+    }
+
+    private static void Deactivate(Person p)
+    {
+        p.Active = false;
+        p.Node.Visible = false;
+        p.Node.ProcessMode = ProcessModeEnum.Disabled;
+        p.Body.CollisionLayer = 0;
+        if (p.Node.IsInGroup(Traffic.WalkersGroup)) p.Node.RemoveFromGroup(Traffic.WalkersGroup);
+    }
+
+    private void Walk(Person p, float dt, Vector3 lou)
+    {
+        var speed = p.Speed;
+        // round Lou: slow down and step aside when he is in the way
+        var toLou = lou - p.Pos; toLou.Y = 0;
+        var ahead = toLou.Dot(p.Dir);
+        var aside = toLou.Dot(p.Dir.Cross(Vector3.Up));
+        if (ahead > -0.3f && ahead < 2.2f && Mathf.Abs(aside) < 1.1f) { p.Dodge = Mathf.MoveToward(p.Dodge, aside > 0 ? -1.2f : 1.2f, 2.5f * dt); speed *= 0.6f; }
+        else p.Dodge = Mathf.MoveToward(p.Dodge, 0, 0.8f * dt);
+        Vector3 target;
+        if (p.Crossing)
+        {
+            p.T += speed * dt / Math.Max(0.5f, p.CrossLength);
+            target = p.From.Lerp(p.To, Mathf.Clamp(p.T, 0, 1));
+            if (p.T >= 1) p.Crossing = false;
+        }
+        else
+        {
+            p.S += (p.Forward ? 1 : -1) * speed * dt;
+            if (p.S >= p.Edge.Length - 1 || p.S <= 1) Corner(p);
+            target = Walkway(p.Edge, Math.Clamp(p.S, 0, p.Edge.Length), p.Side);
+        }
+        var move = target - p.Pos;
+        if (move.LengthSquared() > 1e-6f) p.Dir = new Vector3(move.X, 0, move.Z).Normalized();
+        p.Pos = target;
+        var right = p.Dir.Cross(Vector3.Up);
+        var shown = p.Pos + right * p.Dodge;
+        var yaw = Mathf.Atan2(-p.Dir.X, -p.Dir.Z);
+        p.Node.GlobalTransform = new Transform3D(new Basis(Vector3.Up, Mathf.LerpAngle(p.Node.Rotation.Y, yaw, 1 - Mathf.Exp(-8 * dt))), shown);
+        var near = Flat(p.Pos - lou) < 60;
+        if (near) p.Playing = Anim.Move(p.Anim, speed, p.Playing);
+        if (p.Face is not null && Flat(p.Pos - lou) < 22) p.Face.Update(dt);
+    }
+
+    /// <summary>At the end of a sidewalk: on round the corner, or across to the other side, or back.</summary>
+    private void Corner(Person p)
+    {
+        var nodeId = p.Forward ? p.Edge.B : p.Edge.A;
+        var node = _graph!.Nodes[nodeId];
+        var options = node.Edges.Where(id => id != p.Edge.Id).Select(id => _graph.Edges[id]).Where(e => e.Road.Kind != RoadKind.Freeway && e.Road.Id != "sunset_street").ToList();
+        var from = p.Pos;
+        if (options.Count == 0)
+        {
+            // a dead end: back the way they came, on the other side
+            p.Forward = !p.Forward;
+            p.Side = -p.Side;
+        }
+        else
+        {
+            var next = options[(int)(_rng.Randi() % (uint)options.Count)];
+            p.Forward = next.A == nodeId;
+            p.Edge = next;
+            // the nearer side of the next street, now and then the far one (they cross)
+            var s0 = p.Forward ? 1.5 : next.Length - 1.5;
+            var a = Walkway(next, s0, 1); var b = Walkway(next, s0, -1);
+            var near = from.DistanceTo(a) < from.DistanceTo(b) ? 1 : -1;
+            p.Side = _rng.Randf() < 0.25f ? -near : near;
+        }
+        p.S = p.Forward ? 1.5 : p.Edge.Length - 1.5;
+        p.From = from;
+        p.To = Walkway(p.Edge, p.S, p.Side);
+        p.CrossLength = from.DistanceTo(p.To);
+        p.T = 0;
+        p.Crossing = p.CrossLength > 0.5f;
+    }
+}

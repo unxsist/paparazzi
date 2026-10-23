@@ -25,6 +25,9 @@ public partial class StoryUi : CanvasLayer
     private Label _bannerKicker = null!, _bannerTitle = null!, _bannerMoney = null!;
     private VBoxContainer _options = null!;
     private EdgeArrow _arrow = null!;
+    private PanelContainer _jobs = null!;
+    private VBoxContainer _jobList = null!;
+    private string _jobsKey = "";
 
     private List<(string Speaker, string Text, Action<bool>? Speaking)> _lines = new();
     private int _lineIndex;
@@ -43,8 +46,11 @@ public partial class StoryUi : CanvasLayer
         _root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
 
-        // the objective, under the phone status chip
-        _objective = new PanelContainer { Position = new Vector2(24, 78), Visible = false };
+        // the objective and the day's jobs, under the status card
+        var left = new VBoxContainer { Position = new Vector2(24, 128), MouseFilter = Control.MouseFilterEnum.Ignore };
+        left.AddThemeConstantOverride("separation", 8);
+        _root.AddChild(left);
+        _objective = new PanelContainer { Visible = false };
         _objective.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Glass, 16, 14));
         var oc = new VBoxContainer(); oc.AddThemeConstantOverride("separation", 2);
         _objTitle = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 17, UiStyle.Gold) };
@@ -52,7 +58,13 @@ public partial class StoryUi : CanvasLayer
         _objDistance = new Label { LabelSettings = UiStyle.Text(UiStyle.Mono, 15, new Color(UiStyle.Cream, 0.75f)) };
         oc.AddChild(_objTitle); oc.AddChild(_objText); oc.AddChild(_objDistance);
         _objective.AddChild(oc);
-        _root.AddChild(_objective);
+        left.AddChild(_objective);
+        _jobs = new PanelContainer { Visible = false };
+        _jobs.AddThemeStyleboxOverride("panel", UiStyle.Box(new Color(UiStyle.Glass, 0.55f), 14, 12));
+        _jobList = new VBoxContainer(); _jobList.AddThemeConstantOverride("separation", 3);
+        _jobList.AddChild(new Label { Text = Tr("ui.jobs.title"), LabelSettings = UiStyle.Text(UiStyle.Anton, 14, new Color(UiStyle.Cream, 0.6f)) });
+        _jobs.AddChild(_jobList);
+        left.AddChild(_jobs);
 
         // what Space does here
         _prompt = new PanelContainer { Visible = false };
@@ -125,6 +137,24 @@ public partial class StoryUi : CanvasLayer
         _objText.Text = text;
         _objDistance.Visible = metres is not null;
         if (metres is { } m) _objDistance.Text = m >= 1000 ? $"{m / 1000:0.0} km" : $"{m:0} m";
+    }
+
+    /// <summary>The day's open jobs: a line each with until when (sightings marked with a star).</summary>
+    public void SetJobs(IReadOnlyList<(string Line, string Until, bool Sighting)> jobs)
+    {
+        var key = string.Join("|", jobs.Select(j => j.Line + j.Until));
+        if (key == _jobsKey) return;
+        _jobsKey = key;
+        while (_jobList.GetChildCount() > 1) { var c = _jobList.GetChild(1); _jobList.RemoveChild(c); c.QueueFree(); }
+        foreach (var (line, until, sighting) in jobs)
+        {
+            var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 8);
+            row.AddChild(new Label { Text = sighting ? "★" : "✎", LabelSettings = UiStyle.Text(UiStyle.Nunito(900), 16, sighting ? UiStyle.Gold : UiStyle.Teal) });
+            row.AddChild(new Label { Text = line, LabelSettings = UiStyle.Text(UiStyle.Nunito(800), 16, UiStyle.Cream) });
+            row.AddChild(new Label { Text = until, LabelSettings = UiStyle.Text(UiStyle.Mono, 13, new Color(UiStyle.Cream, 0.6f)), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+            _jobList.AddChild(row);
+        }
+        _jobs.Visible = jobs.Count > 0;
     }
 
     /// <summary>What Space does here (null: nothing).</summary>

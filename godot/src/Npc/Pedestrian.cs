@@ -37,6 +37,9 @@ public partial class Pedestrian : CharacterBody3D
     private Walker _walker = null!;
     private SpotLight3D? _phoneFlash;
     private double _flashIn = 1;
+    private List<GeometryInstance3D> _meshes = new();
+    private double _shadowIn;
+    private bool _shadows = true;
 
     public override void _Ready()
     {
@@ -50,6 +53,7 @@ public partial class Pedestrian : CharacterBody3D
         _anim = node.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().FirstOrDefault();
 
         _face = Face.Find(node);
+        _meshes = node.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>().ToList();
         _walker = new Walker(this, 0.3f, (float)Def.Speed * 1.5f, priority: 0.4f);
         if (Def.Behaviour == "dogwalk")
         {
@@ -67,6 +71,18 @@ public partial class Pedestrian : CharacterBody3D
 
     public override void _PhysicsProcess(double delta)
     {
+        // a shadow only near Lou: forty people in every shadow split are hundreds of draws
+        _shadowIn -= delta;
+        if (_shadowIn <= 0 && Flash.Player.Player.Instance is { } player)
+        {
+            _shadowIn = 0.5;
+            var near = GlobalPosition.DistanceSquaredTo(player.GlobalPosition) < 32 * 32;
+            if (near != _shadows)
+            {
+                _shadows = near;
+                foreach (var g in _meshes) g.CastShadow = near ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+        }
         var dt = (float)delta;
         var v = Velocity;
         v.Y = IsOnFloor() ? 0 : v.Y - 9.8f * dt;

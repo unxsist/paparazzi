@@ -63,6 +63,10 @@ public partial class Boulevard : Node3D
         BuildAmbientFx();
         BuildDistance();
         Decals.Scatter(this, new RandomNumberGenerator { Seed = 88 });
+        // the static kit models as one MultiMesh per model (the navigation is baked from them already)
+        var started = Time.GetTicksMsec();
+        var batched = StaticBatch.Collapse(this, n => TrafficLights.Contains(n));
+        GD.Print($"street: {batched} static pieces batched in {Time.GetTicksMsec() - started} ms");
     }
 
     /// <summary>

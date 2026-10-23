@@ -12,6 +12,10 @@ public partial class Traffic : Node3D
     public Boulevard Street { get; set; } = null!;
     public Signals Signals { get; set; } = null!;
     public const float Wrap = 72f;
+    /// <summary>False when the county's traffic drives the street (CountyTraffic): this one then has no cars of its own.</summary>
+    public bool Cars { get; init; } = true;
+    /// <summary>Where a celebrity's car leaving the street is out of sight: the slice's end, or with the county round it the street's far end.</summary>
+    public float LeaveAt => Cars ? Wrap : 190f;
     public const string WalkersGroup = "walkers";
 
     private sealed class Car
@@ -39,6 +43,7 @@ public partial class Traffic : Node3D
 
     public override void _Ready()
     {
+        if (!Cars) return;
         foreach (var dir in new[] { 1, -1 })
             for (var lane = 0; lane < Boulevard.LaneZ.Length; lane++)
             {
@@ -134,6 +139,7 @@ public partial class Traffic : Node3D
     /// <summary>Metres from <paramref name="frontProgress"/> to the back of the nearest traffic car ahead in a lane.</summary>
     public float GapAhead(int dir, int lane, float frontProgress)
     {
+        if (!Cars) return CountyTraffic.Instance?.GapAheadOnStreet(dir, dir * frontProgress) ?? float.MaxValue;
         var gap = float.MaxValue;
         foreach (var c in _cars)
             if (c.Dir == dir && c.Lane == lane && c.Back > frontProgress) gap = Mathf.Min(gap, c.Back - frontProgress);

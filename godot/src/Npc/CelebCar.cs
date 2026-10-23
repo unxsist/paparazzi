@@ -78,7 +78,7 @@ public partial class CelebCar : Node3D
         else if (Current == State.Leave)
         {
             _z = Mathf.MoveToward(_z, lane, 1.2f * dt);
-            if (_dir * _x > Traffic.Wrap) { Current = State.Away; Hide(true); return; }
+            if (_dir * _x > Traffic.LeaveAt) { Current = State.Away; Hide(true); return; }
         }
         else target = 0;
         // Do not drive into the car ahead while in the lane.

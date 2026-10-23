@@ -16,7 +16,11 @@ namespace Flash.World;
 public partial class County : Node3D
 {
     public static County? Instance { get; private set; }
+    /// <summary>The visual layer the county's geometry is on (the street mirror leaves it out).</summary>
+    public const uint Layer = 1u << 4;
     public CountyLayout? Layout { get; private set; }
+    /// <summary>The roads as a network (traffic, the GPS, the people on the sidewalks).</summary>
+    public RoadGraph? Graph { get; private set; }
     public event Action? Rebuilt;
 
     private const float Chunk = 256;
@@ -52,6 +56,12 @@ public partial class County : Node3D
         if (Instance == this) Instance = null;
     }
 
+    /// <summary>Everything drawn under a node onto the county's layer (the street mirror leaves it out).</summary>
+    public static void OnLayer(Node root)
+    {
+        foreach (var g in root.FindChildren("*", "VisualInstance3D", true, false).OfType<VisualInstance3D>()) g.Layers = Layer;
+    }
+
     /// <summary>(Re)makes the county for a seed: a new game gets a new one, a loaded game its own.</summary>
     public void Rebuild(ulong seed)
     {
@@ -64,6 +74,7 @@ public partial class County : Node3D
         _streets = null;
         var def = CountyDef.Load(Path.Combine(Game.ContentDir(), "world", "county.jsonc"));
         Layout = CountyGenerator.Generate(def, seed);
+        Graph = RoadGraph.Build(Layout);
         var generated = Time.GetTicksMsec() - started;
         _origin = def.Origin;
         _detailHoods = Layout.Hoods.Where(h => def.Neighbourhoods.FirstOrDefault(d => d.Id == h.Id)?.Detail == true).Select(h => new Polygon(h.Polygon)).ToList();
@@ -76,6 +87,7 @@ public partial class County : Node3D
         BuildRoads();
         BuildBlocks();
         BuildLabels();
+        OnLayer(_built);
         _built.AddChild(new CountyDetail { Name = "Detail", County = this });
         _lastOnLand = Vector3.Zero;
         _collideIn = 0;
@@ -117,6 +129,8 @@ public partial class County : Node3D
     private static readonly Color Concrete = C("#c4bcb0");
 
     private ShaderMaterial FlatMaterial() => new() { Shader = Flat };
+
+    private static ShaderMaterial? _plants;
 
     private static ShaderMaterial CutMaterial(Shader shader)
     {
@@ -320,7 +334,7 @@ public partial class County : Node3D
             if (xf.Count == 0) return;
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = xf.Count };
             for (var k = 0; k < xf.Count; k++) { mm.SetInstanceTransform(k, xf[k]); mm.SetInstanceColor(k, cols[k]); }
-            var inst = new MultiMeshInstance3D { Name = $"{name}_{key.Item1}_{key.Item2}", Multimesh = mm, Position = o, MaterialOverride = CutMaterial(Solid), VisibilityRangeEnd = 1600 };
+            var inst = new MultiMeshInstance3D { Name = $"{name}_{key.Item1}_{key.Item2}", Multimesh = mm, Position = o, MaterialOverride = _plants ??= CutMaterial(Solid), VisibilityRangeEnd = 1600 };
             inst.SetMeta(Flash.Look.Cutaway.Meta, true);
             _built!.AddChild(inst);
         }
@@ -551,11 +565,15 @@ public partial class County : Node3D
     }
 
     /// <summary>Buildings, landmarks and the freeways' pillars as boxes, one MultiMesh per chunk; their footprints kept for collision.</summary>
+    /// <summary>The styles that are houses (bigger windows, one or two floors) rather than city blocks.</summary>
+    private static readonly HashSet<string> Houses = new() { "suburb", "houses", "estate_houses", "beach_houses", "cabins", "mansion" };
+
     private void BuildBlocks()
     {
         var items = new Dictionary<(int, int), List<(Transform3D T, Color C)>>();
         var detailItems = new Dictionary<(int, int), List<(Transform3D T, Color C)>>();
-        void Add(Vec2 centre, Vec2 along, double w, double d, double h, double bottom, string colour, bool detail = false)
+        // the instance colour's alpha tells the blockout shader the facade: 1 a city block, 0.9 a house, 0.5 none (a pillar)
+        void Add(Vec2 centre, Vec2 along, double w, double d, double h, double bottom, string colour, bool detail = false, float facade = 1)
         {
             var pos = ToWorld(centre, (float)(bottom + h / 2) - 0.06f);
             var angle = Mathf.Atan2(-(float)along.Z, (float)along.X);
@@ -563,17 +581,19 @@ public partial class County : Node3D
             var key = KeyOf(pos);
             var into = detail ? detailItems : items;
             if (!into.TryGetValue(key, out var list)) into[key] = list = new();
-            list.Add((new Transform3D(basis, pos), C(colour)));
+            list.Add((new Transform3D(basis, pos), C(colour) with { A = facade }));
             if (!_solids.TryGetValue(key, out var solids)) _solids[key] = solids = new();
             solids.Add((Geo.Rect(centre, along, w, d), (float)bottom - 0.1f, (float)(bottom + h)));
         }
-        foreach (var b in Layout!.Buildings) Add(b.Centre, b.Along, b.W, b.D, b.H, b.Base, b.Colour, b.Asset is not null && InDetail(b.Centre));
+        foreach (var b in Layout!.Buildings)
+            Add(b.Centre, b.Along, b.W, b.D, b.H, b.Base, b.Colour, b.Asset is not null && InDetail(b.Centre), Houses.Contains(b.Style) ? 0.9f : 1f);
         foreach (var l in Layout.Landmarks)
             if (Layout.Def.Landmarks.FirstOrDefault(d => d.Id == l.Id)?.Built != false)
                 Add(l.At, l.Along, l.W, l.D, l.H, l.Base, l.Colour);
-        foreach (var (at, top, ground, size) in _pillars) Add(at, new Vec2(1, 0), size, size, top - ground + 0.2, ground - 0.1, "#b8b0a4");
+        foreach (var (at, top, ground, size) in _pillars) Add(at, new Vec2(1, 0), size, size, top - ground + 0.2, ground - 0.1, "#b8b0a4", facade: 0.5f);
         var box = new BoxMesh { Size = Vector3.One };
         var material = CutMaterial(Solid);
+        material.SetShaderParameter("facade", true);
         foreach (var (key, list) in detailItems)
             _detailBlocks[key] = Batch($"DetailBlocks_{key.Item1}_{key.Item2}", key, list, box, material);
         foreach (var (key, list) in items) Batch($"Blocks_{key.Item1}_{key.Item2}", key, list, box, material);
@@ -632,24 +652,31 @@ public partial class County : Node3D
         }
         _collideIn -= delta;
         if (_collideIn > 0) return;
-        _collideIn = 0.4;
-        RefreshCollision(lou.GlobalPosition);
+        _collideIn = 0.1;
+        RefreshCollision(lou.GlobalPosition, all: false);   // one chunk at a time while riding: no spike crossing a chunk line
     }
 
-    /// <summary>The chunks round a point get collision (blocks, terrain, decks), the far ones lose it. Call after a teleport.</summary>
-    public void RefreshCollision(Vector3 at)
+    /// <summary>
+    /// The chunks round a point get collision (blocks, terrain, decks), the far ones lose it. Call
+    /// after a teleport (all at once); riding, the nearest missing chunk each call (Lou's own first,
+    /// and the ones he heads into are a chunk's width ahead of him).
+    /// </summary>
+    public void RefreshCollision(Vector3 at, bool all = true)
     {
         var k = KeyOf(at);
         var want = new HashSet<(int, int)>();
         for (var dx = -1; dx <= 1; dx++) for (var dz = -1; dz <= 1; dz++) want.Add((k.Item1 + dx, k.Item2 + dz));
-        foreach (var key in _colliders.Keys.Where(c => !want.Contains(c)).ToList())
+        foreach (var key in _colliders.Keys.Where(c => !want.Contains(c) && Mathf.Max(Mathf.Abs(c.Item1 - k.Item1), Mathf.Abs(c.Item2 - k.Item2)) > 2).ToList())
         {
             _colliders[key].QueueFree();
             _colliders.Remove(key);
         }
-        foreach (var key in want)
+        var missing = want.Where(key => !_colliders.ContainsKey(key))
+            .OrderBy(key => new Vector2((key.Item1 + 0.5f) * Chunk - at.X, (key.Item2 + 0.5f) * Chunk - at.Z).Length()).ToList();
+        if (!all && missing.Count > 1) missing = missing.Take(1).ToList();
+        using var timer = Flash.App.Perf.Time("collision chunk");
+        foreach (var key in missing)
         {
-            if (_colliders.ContainsKey(key)) continue;
             var faces = new List<Vector3>();
             if (_solids.TryGetValue(key, out var solids))
                 foreach (var (corners, bottom, top) in solids)

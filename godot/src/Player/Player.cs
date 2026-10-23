@@ -30,6 +30,8 @@ public partial class Player : CharacterBody3D
     [Export] public float StepHeight = 0.35f;
 
     public bool Mounted { get; private set; }
+    /// <summary>On the bike and not pedalling (the freewheel ticks).</summary>
+    public bool Coasting { get; private set; }
     /// <summary>The blockout's turbo (T): the bike at a car's speed, to get round the county while it has no cars.</summary>
     public static bool Turbo { get; private set; }
     public static event Action<bool>? TurboChanged;
@@ -106,6 +108,7 @@ public partial class Player : CharacterBody3D
         if (Mounted)
         {
             var throttle = -input.Y;
+            Coasting = throttle <= 0.05f;
             var top = BikeMaxSpeed * (sprint ? BikeBoost : 1f) * (Turbo ? 3f : 1f);
             // strong off the line, easing toward the top speed
             var pull = BikeAccel * (Turbo ? 2.5f : 1f) * (1.4f - 0.8f * Mathf.Clamp(_bikeSpeed / top, 0, 1));

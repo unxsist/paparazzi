@@ -43,7 +43,8 @@ public partial class PlanarReflection : Node
         };
         AddChild(_view);
         // placed every frame from the game camera, so not interpolated between physics ticks
-        _camera = new Camera3D { Name = "MirrorCamera", Environment = _env, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
+        _camera = new Camera3D { Name = "MirrorCamera", Environment = _env, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off,
+            CullMask = 0xFFFFF & ~Flash.World.County.Layer };   // the street, its people and cars; not the county round it
         _view.AddChild(_camera);
         _camera.MakeCurrent();
         RenderingServer.GlobalShaderParameterSet("planar_tex", _view.GetTexture());
@@ -76,7 +77,9 @@ public partial class PlanarReflection : Node
         // Tells the shaders which camera is the game's, so probes and the mirror itself skip the mirror.
         RenderingServer.GlobalShaderParameterSet("main_camera", new Vector4(t.Origin.X, t.Origin.Y, t.Origin.Z, 1));
         var scale = Flash.App.Settings.Current.StreetMirrorScale;
-        var on = TimeOfDay.Wetness > 0.01f && scale > 0;
+        // only over the hand-built street, the one that has the mirror in its asphalt (out in the county it would draw everything twice)
+        var atStreet = Mathf.Abs(t.Origin.X) < 240 && Mathf.Abs(t.Origin.Z) < 90;
+        var on = TimeOfDay.Wetness > 0.01f && scale > 0 && atStreet;
         if (on != _on)
         {
             _on = on;
@@ -87,7 +90,7 @@ public partial class PlanarReflection : Node
         var screen = main.GetVisibleRect().Size;
         var size = (Vector2I)(screen * scale);
         if (_view.Size != size) _view.Size = size;
-        _camera.Near = source.Near; _camera.Far = source.Far; _camera.KeepAspect = Camera3D.KeepAspectEnum.Height;
+        _camera.Near = source.Near; _camera.Far = Mathf.Min(source.Far, 260); _camera.KeepAspect = Camera3D.KeepAspectEnum.Height;
         var forward = -t.Basis.Z;
         var height = t.Origin.Y - PlaneY;
         if (height > 4 && forward.Y < -0.5f) PlaceStylised(source, t, forward, height, screen);

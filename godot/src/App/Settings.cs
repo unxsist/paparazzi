@@ -65,6 +65,8 @@ public sealed class Settings
 
         new("master_volume", "audio", "volume", Kind.Slider, None, 0, 1, 0.05f),
         new("effects_volume", "audio", "volume", Kind.Slider, None, 0, 1, 0.05f),
+        new("music_volume", "audio", "volume", Kind.Slider, None, 0, 1, 0.05f),
+        new("voice_volume", "audio", "volume", Kind.Slider, None, 0, 1, 0.05f),
 
         new("language", "game", "general", Kind.Choice, new[] { ("settings.v.system", 0f), ("English", 1f), ("Nederlands", 2f) }),
         new("look_sensitivity", "game", "controls", Kind.Slider, None, 0.25f, 3f, 0.05f),
@@ -95,7 +97,7 @@ public sealed class Settings
     private static readonly Dictionary<string, float> Base = new()
     {
         ["window_mode"] = 0, ["vsync"] = 1, ["max_fps"] = 0, ["ui_scale"] = 1, ["brightness"] = 1, ["show_fps"] = 0,
-        ["master_volume"] = 0.9f, ["effects_volume"] = 1, ["language"] = 0, ["look_sensitivity"] = 1, ["invert_look"] = 0,
+        ["master_volume"] = 0.9f, ["effects_volume"] = 1, ["music_volume"] = 0.7f, ["voice_volume"] = 1, ["language"] = 0, ["look_sensitivity"] = 1, ["invert_look"] = 0,
     };
 
     private const string Path = "user://settings.cfg";
@@ -139,6 +141,8 @@ public sealed class Settings
     public bool ShowFps => this["show_fps"] > 0.5f;
     public float MasterVolume => this["master_volume"];
     public float EffectsVolume => this["effects_volume"];
+    public float MusicVolume => this["music_volume"];
+    public float VoiceVolume => this["voice_volume"];
     public int Language => (int)this["language"];
     public float LookSensitivity => this["look_sensitivity"];
     public bool InvertLook => this["invert_look"] > 0.5f;
@@ -288,16 +292,22 @@ public sealed class Settings
 
     private void ApplyAudio()
     {
-        var fx = AudioServer.GetBusIndex("Effects");
-        if (fx < 0)
-        {
-            AudioServer.AddBus();
-            fx = AudioServer.BusCount - 1;
-            AudioServer.SetBusName(fx, "Effects");
-            AudioServer.SetBusSend(fx, "Master");
-        }
         SetVolume(0, MasterVolume);
-        SetVolume(fx, EffectsVolume);
+        SetVolume(Bus("Effects"), EffectsVolume);
+        SetVolume(Bus("Music"), MusicVolume);
+        SetVolume(Bus("Voice"), VoiceVolume);
+    }
+
+    /// <summary>The audio bus of that name (made, sending to the master, the first time).</summary>
+    public static int Bus(string name)
+    {
+        var i = AudioServer.GetBusIndex(name);
+        if (i >= 0) return i;
+        AudioServer.AddBus();
+        i = AudioServer.BusCount - 1;
+        AudioServer.SetBusName(i, name);
+        AudioServer.SetBusSend(i, "Master");
+        return i;
     }
 
     private static void SetVolume(int bus, float linear)

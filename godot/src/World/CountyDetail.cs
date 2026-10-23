@@ -34,14 +34,27 @@ public partial class CountyDetail : Node3D
             if (b.Asset is not null && County.InDetail(b.Centre))
                 Put(b.Asset, County.ToWorld(b.Centre, (float)b.Base), b.Front);
         BuildStreets(layout);
+        // every model merged now, on the title screen, not the first time Lou rides past one
+        foreach (var asset in _items.Values.SelectMany(l => l).Select(i => i.Asset).Distinct().ToList()) KitBatch.Parts(asset);
         GD.Print($"county detail: {_items.Values.Sum(l => l.Count)} pieces in {_items.Count} chunks, streets in {Time.GetTicksMsec() - started} ms");
     }
+
+    /// <summary>
+    /// Detail streams in cells of the county's chunk size: one MultiMesh per model per cell. (Bigger
+    /// cells were fewer MultiMeshes but more draws: a cell that wide reaches into every shadow split.)
+    /// </summary>
+    private const float Cell = County.ChunkSize;
+    private static (int, int) CellOf(Vector3 w) => ((int)Mathf.Floor(w.X / Cell), (int)Mathf.Floor(w.Z / Cell));
+    private static IEnumerable<(int, int)> ChunksOf((int, int) cell) { yield return cell; }
+
+    /// <summary>Small street furniture: no shadow (dozens of draws in every shadow pass for a few dark pixels).</summary>
+    private static readonly HashSet<string> Small = new() { "trash_can_metal", "fire_hydrant", "newspaper_box", "parking_meter", "bollard", "mailbox", "street_sign", "bike_rack" };
 
     private void Put(string asset, Vector3 at, Vec2 front)
     {
         var f = front == default ? new Vec2(0, -1) : front;
         var basis = new Basis(Vector3.Up, Mathf.Atan2(-(float)f.X, -(float)f.Z));
-        var key = County.KeyOf(at);
+        var key = CellOf(at);
         if (!_items.TryGetValue(key, out var list)) _items[key] = list = new();
         list.Add(new Item(asset, new Transform3D(basis, at)));
     }
@@ -61,7 +74,7 @@ public partial class CountyDetail : Node3D
             {
                 _loaded[key].QueueFree();
                 _loaded.Remove(key);
-                County.SetDetailShown(key, false);
+                foreach (var chunk in ChunksOf(key)) County.SetDetailShown(chunk, false);
             }
             // the nearest wanted chunk first, one a frame (a chunk is a few dozen MultiMeshes)
             _pending = _items.Keys.Where(k => !_loaded.ContainsKey(k) && Distance(k, at) < Near).OrderBy(k => Distance(k, at)).ToList();
@@ -76,10 +89,10 @@ public partial class CountyDetail : Node3D
 
     private List<(int, int)> _pending = new();
 
-    /// <summary>From a point to the nearest point of a chunk, on the ground.</summary>
+    /// <summary>From a point to the nearest point of a cell, on the ground.</summary>
     private static float Distance((int, int) key, Vector3 at)
     {
-        var s = County.ChunkSize;
+        var s = Cell;
         var x = Mathf.Clamp(at.X, key.Item1 * s, (key.Item1 + 1) * s);
         var z = Mathf.Clamp(at.Z, key.Item2 * s, (key.Item2 + 1) * s);
         return new Vector2(at.X - x, at.Z - z).Length();
@@ -93,8 +106,9 @@ public partial class CountyDetail : Node3D
 
     private void Load((int, int) key)
     {
-        var node = new Node3D { Name = $"Chunk_{key.Item1}_{key.Item2}" };
-        var o = new Vector3(key.Item1 * County.ChunkSize, 0, key.Item2 * County.ChunkSize);
+        using var timer = Flash.App.Perf.Time("detail cell");
+        var node = new Node3D { Name = $"Cell_{key.Item1}_{key.Item2}" };
+        var o = new Vector3(key.Item1 * Cell, 0, key.Item2 * Cell);
         node.Position = o;
         foreach (var group in _items[key].GroupBy(i => i.Asset))
         {
@@ -106,14 +120,15 @@ public partial class CountyDetail : Node3D
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = part.Mesh, InstanceCount = list.Count };
                 for (var i = 0; i < list.Count; i++)
                     mm.SetInstanceTransform(i, new Transform3D(list[i].Xf.Basis, list[i].Xf.Origin - o) * part.Local);
-                var inst = new MultiMeshInstance3D { Name = group.Key, Multimesh = mm, VisibilityRangeEnd = Far + 60 };
+                var inst = new MultiMeshInstance3D { Name = group.Key, Multimesh = mm, Layers = County.Layer };
+                if (Small.Contains(group.Key)) inst.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 inst.SetMeta(Flash.Look.Cutaway.Meta, true);
                 node.AddChild(inst);
             }
         }
         AddChild(node);
         _loaded[key] = node;
-        County.SetDetailShown(key, true);
+        foreach (var chunk in ChunksOf(key)) County.SetDetailShown(chunk, true);
     }
 
     // ---------------------------------------------------------------- streets
@@ -132,7 +147,7 @@ public partial class CountyDetail : Node3D
 
     private void Tri(string material, Vector3 a, Vector3 b, Vector3 c, Vector3 normal, List<Vector3>? collide = null)
     {
-        var st = Tool(County.KeyOf((a + b + c) / 3), material);
+        var st = Tool(CellOf((a + b + c) / 3), material);
         foreach (var v in new[] { a, b, c }) { st.SetNormal(normal); st.SetUV(new Vector2(v.X, v.Z) / 4); st.AddVertex(v); }
         collide?.AddRange(new[] { a, b, c });
     }
@@ -229,7 +244,7 @@ public partial class CountyDetail : Node3D
             AddChild(new MeshInstance3D
             {
                 Name = $"Street_{material}_{key.Item1}_{key.Item2}", Mesh = st.Commit(), MaterialOverride = _materials[material],
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 900,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 900, Layers = County.Layer,
             });
         }
         _tools.Clear();

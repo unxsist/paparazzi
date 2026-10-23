@@ -24,7 +24,8 @@ namespace Flash.App;
 ///   --settings [tab]  open the settings (graphics, display, audio, game);  --pause  open the pause menu
 ///   --settings-selftest  step every setting through its values once (with --quit: a headless check)
 ///   --mission id[:step]  start the story at that mission (and step, from 1);  --atplace role  Lou in front of a place (stage:role: where a star is staged)
-///   --interact N,M    press Space (talk, the next line, wait) at those frames
+///   --interact N,M    press Space (talk, the next line, wait) at those frames;  --jobs  the day's job messages pop up (off in harness runs)
+///   --perf            frame times and spikes a second;  --drawscan  draw calls by part;  --notraffic  no county cars
 /// Harness runs (--shot, --quit, --faces, --fixedres) leave the player's settings file alone (src/App/Settings.cs).
 /// </summary>
 public partial class Main : Node3D
@@ -119,6 +120,7 @@ public partial class Main : Node3D
             }
         GD.Print($"Flash! booted; renderer={RenderingServer.GetCurrentRenderingMethod()} adapter={RenderingServer.GetVideoAdapterName()} preset={Flash.Look.Quality.Name(Settings.Current.PresetIndex)} settings={(Settings.Harness ? "harness defaults" : "user")}");
         AddChild(new Flash.Look.RenderScale { Name = "RenderScale" });
+        if (args.Contains("--perf") || args.Contains("--drawscan")) AddChild(new Perf { Name = "Perf" });   // harness: frame times, spikes, draws by part
 
         _sun = GetNodeOrNull<DirectionalLight3D>("Sun");
         _env = GetNodeOrNull<WorldEnvironment>("WorldEnvironment")?.Environment;
@@ -138,9 +140,17 @@ public partial class Main : Node3D
             RenderingServer.GlobalShaderParameterSet("planar_strength", planarStrength);
         var signals = new Signals { Name = "Signals", Heads = _street.TrafficLights };
         AddChild(signals);
-        var traffic = new Traffic { Name = "Traffic", Street = _street, Signals = signals };
+        // the street's own traffic, or (with the county round it) the county's cars driving through it
+        var traffic = new Traffic { Name = "Traffic", Street = _street, Signals = signals, Cars = !county };
         AddChild(traffic);
-        if (!OS.GetCmdlineUserArgs().Contains("--nocrowd")) AddChild(new Crowd { Name = "Crowd", Street = _street, Signals = signals });
+        if (county && GetNodeOrNull<County>("County") is { } countyNode && !OS.GetCmdlineUserArgs().Contains("--notraffic"))
+            AddChild(new CountyTraffic { Name = "CountyTraffic", County = countyNode, Signals = signals });
+        if (!OS.GetCmdlineUserArgs().Contains("--nocrowd"))
+        {
+            AddChild(new Crowd { Name = "Crowd", Street = _street, Signals = signals });
+            // the people on the county's sidewalks
+            if (county && GetNodeOrNull<County>("County") is { } c) AddChild(new CountyCrowd { Name = "CountyCrowd", County = c });
+        }
 
         _player = new Flash.Player.Player { Name = "Lou", Position = _street.PlayerStart };
         AddChild(_player);
@@ -211,6 +221,7 @@ public partial class Main : Node3D
             _player.Position = at; _rig.Position = at; _player.ResetPhysicsInterpolation();
         }
         if (_walk is { } stick) { _player.ScriptedInput = stick; _player.ScriptedSprint = _sprint; }
+        AddChild(new Flash.Audio.Ambience { Name = "Ambience" });   // the sound of the city
         var hud = new Hud { Name = "Hud", Viewfinder = _viewfinder };
         AddChild(hud);
         var storyUi = new StoryUi { Name = "StoryUi", Viewfinder = _viewfinder };

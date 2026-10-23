@@ -55,6 +55,8 @@ public partial class TimeOfDay : Node
     /// the city lights come on, so the neon nights get their wet-street reflections.
     /// </summary>
     public static float Wetness { get; private set; }
+    /// <summary>How far the evening is on: 0 by day, 1 with every lamp lit (car lights, windows).</summary>
+    public static float LampsOn { get; private set; }
 
     /// <summary>Where the distance haze is full (m from the camera).</summary>
     private const float FogReach = 500;
@@ -143,6 +145,10 @@ public partial class TimeOfDay : Node
         Sun.ShadowEnabled = s.Shadows > 0;
         Sun.DirectionalShadowMaxDistance = s.Shadows switch { 1 => 80, 2 => 110, 3 => 140, _ => 180 };
         Sun.ShadowBlur = s.Shadows switch { 1 => 0f, 2 => 0.8f, _ => 1f };
+        // two splits below Ultra: every caster near Lou is drawn into each split it reaches, and the
+        // county has many; the first split stays tight round the street camera's view
+        Sun.DirectionalShadowMode = s.Shadows >= 4 ? DirectionalLight3D.ShadowMode.Parallel4Splits : DirectionalLight3D.ShadowMode.Parallel2Splits;
+        Sun.DirectionalShadowSplit1 = s.Shadows >= 4 ? 0.15f : 0.3f;
         Env.SsaoEnabled = s.Ssao > 0;
         Env.SsrEnabled = s.Ssr > 0;
         Env.SsrMaxSteps = s.Ssr >= 2 ? 72 : 48;
@@ -199,6 +205,7 @@ public partial class TimeOfDay : Node
         Env.AdjustmentSaturation = k.Saturation; Env.AdjustmentContrast = k.Contrast;
         foreach (var l in Lamps) l.LightEnergy = 4.5f * k.Lamps;
         Wetness = Mathf.SmoothStep(0.3f, 0.9f, k.Lamps);
+        LampsOn = k.Lamps;
         RenderingServer.GlobalShaderParameterSet("wet_level", Wetness);
         if (Probes.Count > 0 && (force || Mathf.Abs(hour - _probeHour) > 0.35f))
         {

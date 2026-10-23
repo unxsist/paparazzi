@@ -24,6 +24,9 @@ public static class Kit
         ["pink"] = new Color("#ff7bc2"), ["leather"] = new Color("#4a3426"), ["khaki"] = new Color("#b9a77a"),
     };
 
+    /// <summary>Meta on an instanced kit model's root: the asset's name.</summary>
+    public const string AssetMeta = "kit_asset";
+
     public static bool Exists(string name) => ResourceLoader.Exists($"res://assets/models/{name}.glb");
 
     /// <summary>The first of the names that exists, or null.</summary>
@@ -56,6 +59,7 @@ public static class Kit
         {
             var inst = scene.Instantiate<Node3D>();
             inst.Name = name;
+            inst.SetMeta(AssetMeta, name);   // StaticBatch: which model this is (a sibling of the same name gets renamed)
             Surfaces.Apply(inst, character);
             // Characters live on visual layer 2 so street decals never land on them.
             if (character) foreach (var g in inst.FindChildren("*", "GeometryInstance3D", true, false).OfType<GeometryInstance3D>()) g.Layers = Decals.CharacterLayer;

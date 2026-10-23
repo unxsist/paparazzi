@@ -25,6 +25,11 @@ public partial class MissionDirector : Node3D
 
     /// <summary>Where the objective is, in the world (the map pin, the edge arrow), or null.</summary>
     public Vector3? Target { get; private set; }
+    /// <summary>The GPS: the way there along the roads, in county metres (the minimap and the map draw it), or null.</summary>
+    public List<Vector2>? Route { get; private set; }
+    private Vector3? _routeTarget;
+    private Vector2 _routeFrom;
+    private double _routeIn;
 
     /// <summary>How close counts as at a contact (Space talks).</summary>
     public const float TalkRange = 3.6f;
@@ -39,6 +44,12 @@ public partial class MissionDirector : Node3D
     private string? _lastStepKey;
     private Action? _interact;
     private bool _harnessPlaced;
+    private List<Job> _open = new();
+    private readonly HashSet<string> _announced = new();
+    private readonly Queue<Job> _toAnnounce = new();
+
+    /// <summary>The day's jobs open now (the HUD lists them, the maps pin the sightings).</summary>
+    public IReadOnlyList<Job> OpenJobs => _open;
 
     private static Game G => Game.Instance;
     private static MissionLibrary Lib => G.Missions;
@@ -105,6 +116,9 @@ public partial class MissionDirector : Node3D
         lou.ResetPhysicsInterpolation();
         if (lou.Rig is { } rig) { rig.GlobalPosition = at; rig.SetYaw(yaw); }
     }
+
+    /// <summary>Where the story's people stand now (the minimap shows them).</summary>
+    public IEnumerable<Vector3> ContactPositions() => _contacts.Values.Where(c => IsInstanceValid(c)).Select(c => c.GlobalPosition);
 
     /// <summary>Lou is at a place's counter (Benny's buys only there).</summary>
     public static bool Here(string role) =>
@@ -189,6 +203,7 @@ public partial class MissionDirector : Node3D
         var step = Book.CurrentStep(Lib);
         var key = $"{Book.Active}:{Book.Step}";
         if (key != _lastStepKey) { _lastStepKey = key; _messageIn = Math.Max(_messageIn, 1.2); }
+        Jobs(step);
         Stage(step);
         Run(step, lou, delta);
         Follow(lou);
@@ -200,12 +215,39 @@ public partial class MissionDirector : Node3D
         var step = Book.CurrentStep(Lib);
         var mission = Book.Current(Lib);
         Target = step is null ? null : TargetOf(step);
+        UpdateRoute(lou);
         var aiming = Viewfinder.Active;
         var overHead = step?.Kind is "talk" ? 3.1f : step?.Kind == "photo" ? 2.9f : 3.6f;
         _marker.Show(Ui.Busy ? null : Target, overHead, aiming);
         Ui.SetTarget(Target);
         Ui.SetObjective(mission is null ? null : Tr(mission.TitleKey), step is null || Ui.Busy ? null : Objective(step),
             Target is { } t ? Flat(t - lou.GlobalPosition).Length() : null);
+        Ui.SetJobs(Ui.Busy ? Array.Empty<(string, string, bool)>() : _open.Select(j => (JobLine(j), Tr("ui.job.until").Replace("{0}", j.End.Clock), j.Kind == "sighting")).ToList());
+    }
+
+    /// <summary>A route to the objective, again when it moves or Lou strays from it.</summary>
+    private void UpdateRoute(Flash.Player.Player lou)
+    {
+        _routeIn -= GetProcessDeltaTime();
+        if (Target is not { } target || County.Instance is not { Graph: { } graph } county) { Route = null; return; }
+        var here3 = county.ToCounty(lou.GlobalPosition);
+        var here = new Vector2((float)here3.X, (float)here3.Z);
+        if (_routeIn > 0 && Route is not null && _routeTarget == target && !OffRoute(here) && (here - _routeFrom).Length() < 60) return;
+        _routeIn = 1.0;
+        _routeTarget = target;
+        _routeFrom = here;
+        var to = county.ToCounty(target);
+        Route = graph.Route(here3, to)?.Select(p => new Vector2((float)p.X, (float)p.Z)).ToList();
+        Route?.Add(new Vector2((float)to.X, (float)to.Z));
+    }
+
+    private bool OffRoute(Vector2 here)
+    {
+        if (Route is null || Route.Count < 2) return true;
+        var best = float.MaxValue;
+        for (var i = 0; i < Route.Count - 1; i++)
+            best = Mathf.Min(best, Geometry2D.GetClosestPointToSegment(here, Route[i], Route[i + 1]).DistanceTo(here));
+        return best > 35;
     }
 
     private Vector3? TargetOf(StepDef step)
@@ -306,10 +348,69 @@ public partial class MissionDirector : Node3D
 
     private void OnPhoto(int id)
     {
-        if (G.Album.Photos.FirstOrDefault(p => p.Id == id) is { } entry) Handle(new Shot(entry.Score));
+        if (G.Album.Photos.FirstOrDefault(p => p.Id == id) is not { } entry) return;
+        Handle(new Shot(entry.Score));
+        // a sighting caught: the star, there, while it lasts
+        if (Flash.Player.Player.Instance is not { } lou || !entry.Score.HasSubject) return;
+        foreach (var job in _open.Where(j => j.Kind == "sighting" && j.Celeb == entry.Score.SubjectId).ToList())
+        {
+            if (job.Place is null || Spot(job.Place) is not { } spot || Flat(spot.At - lou.GlobalPosition).Length() > 90) continue;
+            Book.JobsDone.Add(job.Id);
+            Ui.Banner(Tr("ui.job.scoop"), CelebName(job.Celeb));
+            _open.Remove(job);
+        }
     }
 
-    private void OnSold(Flash.Sim.Photo.PhotoEntry entry, string outlet, int dollars) => Handle(new Sold(outlet, dollars, entry.Score));
+    private void OnSold(Flash.Sim.Photo.PhotoEntry entry, string outlet, int dollars)
+    {
+        Handle(new Sold(outlet, dollars, entry.Score));
+        // a brief answered: its bonus on top
+        foreach (var job in _open.Where(j => j.Answers(outlet, entry.Score, G.Clock.Now)).ToList())
+        {
+            Book.JobsDone.Add(job.Id);
+            G.AddMoney(job.Bonus);
+            Ui.Banner(Tr("ui.job.bonus"), G.Content.Outlets[outlet].Name.Get(G.Locale), $"+${job.Bonus}");
+            _open.Remove(job);
+        }
+    }
+
+    private string CelebName(string id) => G.Content.Celebs.TryGetValue(id, out var c) ? c.Name.Get(G.Locale) : id;
+
+    // ---------------------------------------------------------------- the day's jobs
+
+    /// <summary>The jobs open now; a message for each new one (Benny hears of the sightings, the outlets send their briefs).</summary>
+    private void Jobs(StepDef? step)
+    {
+        var now = G.Clock.Now;
+        _open = JobBoard.Open(G.Jobs, G.Content, G.CountySeed, now, Book.JobsDone);
+        foreach (var job in _open)
+        {
+            if (!_announced.Add(job.Id)) continue;
+            if (now.TotalSeconds - job.Start.TotalSeconds < 50 * 60) _toAnnounce.Enqueue(job);   // a fresh one, not one that began while away
+        }
+        // between the story's own messages, when nothing else is on screen (harness captures only with --jobs)
+        if (Settings.Harness && !OS.GetCmdlineUserArgs().Contains("--jobs")) _toAnnounce.Clear();
+        if (_toAnnounce.Count == 0 || Ui.Busy || !G.HasControl || Viewfinder.Active || step?.Kind is "message" or "choose") return;
+        var next = _toAnnounce.Dequeue();
+        if (!next.Open(now)) return;
+        var from = next.Kind == "sighting" ? Who("benny") : G.Content.Outlets[next.Outlet!].Name.Get(G.Locale);
+        Ui.Say(new[] { (from, JobText(next), (Action<bool>?)null) }, phone: true, () => { });
+    }
+
+    public string JobText(Job job) => Tr(job.TextKey)
+        .Replace("{celeb}", CelebName(job.Celeb)).Replace("{place}", PlaceName(job.Place))
+        .Replace("{outlet}", job.Outlet is not null && G.Content.Outlets.TryGetValue(job.Outlet, out var o) ? o.Name.Get(G.Locale) : "")
+        .Replace("{bonus}", job.Bonus.ToString()).Replace("{until}", job.End.Clock);
+
+    /// <summary>One line for the HUD's list of jobs.</summary>
+    public string JobLine(Job job) => job.Kind == "sighting"
+        ? Tr("ui.job.sighting").Replace("{celeb}", CelebName(job.Celeb)).Replace("{place}", PlaceName(job.Place))
+        : Tr("ui.job.brief").Replace("{outlet}", G.Content.Outlets[job.Outlet!].Name.Get(G.Locale)).Replace("{celeb}", CelebName(job.Celeb))
+            .Replace("{category}", Tr($"ui.category.{job.Category}"));
+
+    /// <summary>Where the open sightings are (the maps pin them).</summary>
+    public IEnumerable<(Vector3 At, Job Job)> SightingSpots() =>
+        _open.Where(j => j.Kind == "sighting" && j.Place is not null).Select(j => (Spot(j.Place!), j)).Where(x => x.Item1 is not null).Select(x => (x.Item1!.Value.At, x.j));
 
     private void Handle(MissionEvent e)
     {
@@ -355,7 +456,7 @@ public partial class MissionDirector : Node3D
         }
     }
 
-    /// <summary>The star a step stages (in its window), everyone else back to their routine.</summary>
+    /// <summary>The star a step stages (in its window), the day's sightings, everyone else back to their routine.</summary>
     private void Stage(StepDef? step)
     {
         var scene = step?.Stage is { } st && step.InWindow(G.Clock.Now) ? st : null;
@@ -363,6 +464,8 @@ public partial class MissionDirector : Node3D
         {
             if (scene is not null && celeb.Def.Id == scene.Celeb && StageSpot(scene.At) is { } spot)
                 celeb.Stage(spot.At, spot.Yaw, scene.Moments, scene.Companion);
+            else if (_open.FirstOrDefault(j => j.Kind == "sighting" && j.Celeb == celeb.Def.Id) is { Place: { } place } job && StageSpot(place) is { } seen)
+                celeb.Stage(seen.At, seen.Yaw, job.Moments!, null);
             else if (celeb.Staged) celeb.Unstage();
         }
     }

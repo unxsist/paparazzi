@@ -15,7 +15,12 @@ public partial class Hud : CanvasLayer
     public Viewfinder Viewfinder { get; set; } = null!;
 
     private PanelContainer _status = null!, _toast = null!;
-    private Label _time = null!, _cash = null!, _toastTitle = null!, _toastBody = null!, _subject = null!;
+    private Label _time = null!, _cash = null!, _day = null!, _toastTitle = null!, _toastBody = null!, _subject = null!, _area = null!;
+    private SkyIcon _sky = null!;
+    private RepBar _respect = null!, _sleaze = null!;
+    private Minimap _minimap = null!;
+    private float _shownCash = -1;
+    private double _areaLeft;
     private HBoxContainer _hints = null!;
     private ViewfinderOverlay _overlay = null!;
     private double _toastUntil;
@@ -27,15 +32,40 @@ public partial class Hud : CanvasLayer
     public override void _Ready()
     {
         Layer = 10;
-        // The phone status chip.
-        _status = new PanelContainer { Position = new Vector2(24, 20) };
-        _status.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Glass, 18, 16));
-        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 18);
-        _time = new Label { LabelSettings = UiStyle.Text(UiStyle.Mono, 22, UiStyle.Cream) };
-        _cash = new Label { LabelSettings = UiStyle.Text(UiStyle.Nunito(900), 22, UiStyle.Gold) };
-        row.AddChild(_time); row.AddChild(_cash);
-        _status.AddChild(row);
+        // The status card: the clock with the sun or the moon, the day, the cash, the two reputations.
+        _status = new PanelContainer { Position = new Vector2(24, 20), CustomMinimumSize = new Vector2(380, 0) };
+        _status.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Glass, 18, 14));
+        var card = new VBoxContainer(); card.AddThemeConstantOverride("separation", 6);
+        var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
+        _sky = new SkyIcon { CustomMinimumSize = new Vector2(28, 28), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        _time = new Label { LabelSettings = UiStyle.Text(UiStyle.Mono, 24, UiStyle.Cream), VerticalAlignment = VerticalAlignment.Center };
+        _day = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 17, new Color(UiStyle.Cream, 0.6f)), VerticalAlignment = VerticalAlignment.Center };
+        _cash = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 30, UiStyle.Gold), HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        row.AddChild(_sky); row.AddChild(_time); row.AddChild(_day); row.AddChild(_cash);
+        card.AddChild(row);
+        var bars = new HBoxContainer(); bars.AddThemeConstantOverride("separation", 16);
+        _respect = new RepBar { Title = Tr("ui.stat.respect").ToUpperInvariant(), Colour = UiStyle.Teal, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 26) };
+        _sleaze = new RepBar { Title = Tr("ui.stat.sleaze").ToUpperInvariant(), Colour = new Color("#ff4f6d"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 26) };
+        bars.AddChild(_respect); bars.AddChild(_sleaze);
+        card.AddChild(bars);
+        _status.AddChild(card);
         AddChild(_status);
+
+        // The minimap, bottom right, and over it the neighbourhood's name when Lou rides into one.
+        _minimap = new Minimap();
+        _minimap.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
+        _minimap.OffsetLeft = -(Minimap.Radius * 2 + 30); _minimap.OffsetRight = -30;
+        _minimap.OffsetTop = -(Minimap.Radius * 2 + 64); _minimap.OffsetBottom = -10;
+        _minimap.Entered += ShowArea;
+        AddChild(_minimap);
+        _area = new Label
+        {
+            LabelSettings = UiStyle.Text(UiStyle.Anton, 52, UiStyle.Cream, 12, new Color(UiStyle.Ink, 0.9f)), HorizontalAlignment = HorizontalAlignment.Right, Visible = false,
+        };
+        _area.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
+        _area.GrowHorizontal = Control.GrowDirection.Begin; _area.GrowVertical = Control.GrowDirection.Begin;
+        _area.OffsetRight = -34; _area.OffsetBottom = -(Minimap.Radius * 2 + 74);
+        AddChild(_area);
 
         _hints = new HBoxContainer();
         _hints.AddThemeConstantOverride("separation", 10);
@@ -84,6 +114,17 @@ public partial class Hud : CanvasLayer
 
     private void OnTurbo(bool on) => Toast(Tr(on ? "ui.turbo.on" : "ui.turbo.off"), Tr("ui.turbo.body"));
 
+    /// <summary>The neighbourhood's name, big, for a few seconds (riding into Eastside: EASTSIDE).</summary>
+    private void ShowArea(string name)
+    {
+        _area.Text = name;
+        _area.Visible = true;
+        _area.Modulate = new Color(1, 1, 1, 0);
+        var tw = CreateTween();
+        tw.TweenProperty(_area, "modulate:a", 1f, 0.35f);
+        _areaLeft = 3.2;
+    }
+
     /// <summary>A note in the corner for a few seconds.</summary>
     public void Toast(string title, string body)
     {
@@ -119,8 +160,18 @@ public partial class Hud : CanvasLayer
     public override void _Process(double delta)
     {
         var g = Game.Instance;
-        _time.Text = $"{Tr("ui.day").Replace("{0}", (g.Clock.Now.Day + 1).ToString())} · {g.Clock.Now.Clock}";
-        _cash.Text = $"${g.Money}";
+        _time.Text = g.Clock.Now.Clock;
+        _day.Text = Tr("ui.day").Replace("{0}", (g.Clock.Now.Day + 1).ToString()).ToUpperInvariant();
+        _sky.Hour = (float)(g.Clock.Now.SecondsOfDay / 3600);
+        // the cash counts up (or down) to what Lou has, green while it rises
+        if (_shownCash < 0) _shownCash = g.Money;
+        var rising = g.Money > _shownCash + 0.5f;
+        _shownCash = Mathf.MoveToward(_shownCash, g.Money, Mathf.Max(40, Mathf.Abs(g.Money - _shownCash) * 3) * (float)delta);
+        _cash.Text = $"${Mathf.RoundToInt(_shownCash)}";
+        _cash.LabelSettings.FontColor = rising ? new Color("#9ef01a") : UiStyle.Gold;
+        _respect.Value = g.Story.Respected; _sleaze.Value = g.Story.Sleaze;
+        _areaLeft -= delta;
+        if (_area.Visible && _areaLeft <= 0) { _area.Visible = false; }
         var aiming = Viewfinder.Active;
         if (aiming != _wasAiming)
         {
@@ -146,6 +197,8 @@ public partial class Hud : CanvasLayer
         var show = Viewfinder.Active && Viewfinder.Raised > 0.85f && !_capturing;
         _overlay.Visible = show; _subject.Visible = show;
         _status.Visible = !_capturing; _hints.Visible = !_capturing;
+        _minimap.Visible = !_capturing && !Viewfinder.Active;
+        if (Viewfinder.Active || _capturing) _area.Visible = false;
         if (_capturing) _toast.Visible = false;
     }
 
@@ -219,5 +272,54 @@ public partial class ViewfinderOverlay : Control
         var ft = Mathf.Clamp(Mathf.Log(Mathf.Max(0.5f, Viewfinder.FocusDistance) / 0.5f) / Mathf.Log(100f), 0, 1);
         var fx = Mathf.Lerp(x0, x1, ft);
         DrawRect(new Rect2(fx - 3, sy0 - 12, 6, 24), locked ? new Color("#9ef01a") : amber);
+    }
+}
+
+/// <summary>The sun or the moon by the clock: a sun that rises and sets, a crescent at night.</summary>
+public partial class SkyIcon : Control
+{
+    private float _hour;
+    public float Hour { get => _hour; set { if (Mathf.Abs(value - _hour) > 0.02f) { _hour = value; QueueRedraw(); } } }
+
+    public override void _Draw()
+    {
+        var c = Size / 2;
+        var day = _hour is > 6.2f and < 19.9f;
+        if (day)
+        {
+            var warm = _hour < 8 || _hour > 17.5f;
+            var sun = warm ? new Color("#ff9d5c") : UiStyle.Gold;
+            for (var i = 0; i < 8; i++)
+            {
+                var d = Vector2.Up.Rotated(i * Mathf.Tau / 8);
+                DrawLine(c + d * 9, c + d * 13, sun, 2.5f, true);
+            }
+            DrawCircle(c, 7, sun);
+        }
+        else
+        {
+            DrawCircle(c, 9, new Color("#e9e4ff"));
+            DrawCircle(c + new Vector2(4.5f, -3), 8, new Color(0.08f, 0.07f, 0.07f, 1));
+        }
+    }
+}
+
+/// <summary>A reputation: its name and ten segments, filled to its value.</summary>
+public partial class RepBar : Control
+{
+    public string Title { get; set; } = "";
+    public Color Colour { get; set; } = UiStyle.Teal;
+    private int _value = -1;
+    public int Value { get => _value; set { if (value != _value) { _value = value; QueueRedraw(); } } }
+
+    public override void _Draw()
+    {
+        DrawString(UiStyle.Anton, new Vector2(0, 17), Title, HorizontalAlignment.Left, -1, 14, new Color(UiStyle.Cream, 0.7f));
+        var x0 = 78f; var w = (Size.X - x0) / 10f;
+        for (var i = 0; i < 10; i++)
+        {
+            var on = i < Mathf.Clamp(_value, 0, 10);
+            DrawRect(new Rect2(x0 + i * w, 7, w - 3, 11), on ? Colour : new Color(1, 1, 1, 0.13f));
+        }
     }
 }

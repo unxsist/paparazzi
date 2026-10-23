@@ -60,6 +60,11 @@ public static class Cutaway
                 if (GodotObject.InstanceFromId((ulong)id) is not GeometryInstance3D gi || gi is not (MeshInstance3D or MultiMeshInstance3D)
                     || !gi.HasMeta(Meta) || !gi.IsVisibleInTree()) continue;
                 var key = gi.GetInstanceId();
+                if (Twins.TryGetValue(key, out var old) && GodotObject.IsInstanceValid(old) && old is MultiMeshInstance3D { Multimesh.InstanceCount: 0 } && gi is MultiMeshInstance3D { Multimesh.InstanceCount: > 0 })
+                {
+                    old.QueueFree();   // its instances were not readable when it was made: again
+                    Twins.Remove(key);
+                }
                 if (!Twins.TryGetValue(key, out var twin) || !GodotObject.IsInstanceValid(twin))
                     Twins[key] = twin = gi is MeshInstance3D mi ? MakeTwin(mi) : MakeTwin((MultiMeshInstance3D)gi);
                 twin.Visible = true;
@@ -109,7 +114,11 @@ public static class Cutaway
                 RingMeshes[id] = ringMesh = copy;
             }
             mm = new MultiMesh { TransformFormat = src.TransformFormat, UseColors = src.UseColors, UseCustomData = src.UseCustomData, Mesh = ringMesh, InstanceCount = src.InstanceCount };
-            mm.Buffer = src.Buffer;
+            // the instances in one go (one by one, each read waits on the renderer: seconds for a big batch)
+            var buffer = src.Buffer;
+            var stride = (src.TransformFormat == MultiMesh.TransformFormatEnum.Transform3D ? 12 : 8) + (src.UseColors ? 4 : 0) + (src.UseCustomData ? 4 : 0);
+            if (buffer.Length == src.InstanceCount * stride) mm.Buffer = buffer;
+            else mm.InstanceCount = 0;   // not readable yet: no rim this time
         }
         var twin = new MultiMeshInstance3D
         {
