@@ -1,0 +1,9 @@
+// The people missions send Lou to (docs/STORY.md, the people): the model they wear (stand-ins from
+// the crowd until their own exist) and the place role they are found at. Names: contact.<id> in
+// content/strings/story.csv. onCall: there only when a step needs them.
+[
+  { "id": "rosa", "model": "crowd_local_f_b", "at": "home" },
+  { "id": "benny", "model": "crowd_vendor_b", "at": "benny" },
+  { "id": "dolores", "model": "crowd_local_f_c", "at": "daily_exposure" },
+  { "id": "vic", "model": "rival_vic", "at": "vic_office", "onCall": true }
+]

@@ -1,0 +1,103 @@
+key,en,nl
+contact.lou,Lou,Lou
+contact.rosa,Mum,Mama
+contact.benny,Benny,Benny
+contact.dolores,Dolores Finch,Dolores Finch
+contact.vic,Vic Castellano,Vic Castellano
+story.rent_day,Rent Day,Huurdag
+story.benny_buys,Benny Buys,Benny koopt
+story.spotted,Spotted!,Gespot!
+story.premiere,Premiere Night,Premièreavond
+story.stolen,Stolen,Gestolen
+story.downtown,Downtown,De binnenstad
+story.habit,Creature of Habit,Gewoontedier
+story.starview,Midnight at Starview,Middernacht bij Starview
+story.front_page,Front Page,Voorpagina
+story.nonnos_bag,Nonno's Bag,Nonno's tas
+story.act1.end,"To be continued: act 2, The Hustler.","Wordt vervolgd: deel 2, De Hustler."
+story.obj.talk,Talk to {who} at {place},Praat met {who} bij {place}
+story.obj.message,Read the message from {who},Lees het bericht van {who}
+story.obj.goto,Go to {place},Ga naar {place}
+story.obj.photo,Photograph {celeb},Fotografeer {celeb}
+story.obj.photo_at,Photograph {celeb} at {place},Fotografeer {celeb} bij {place}
+story.obj.sell,Sell a photo to {outlet},Verkoop een foto aan {outlet}
+story.obj.money,Have ${dollars} on you (${money} so far),Zorg voor ${dollars} (nu ${money})
+story.obj.pay,Pay ${dollars} at {place},Betaal ${dollars} bij {place}
+story.obj.wait,Wait until {from},Wacht tot {from}
+story.obj.choose,Make up your mind,Neem een besluit
+story.obj.rent_day.sunset,Ride to Sunset Boulevard: the stars walk by the Grand,Fiets naar Sunset Boulevard: bij de Grand lopen de sterren
+story.obj.rent_day.star,Photograph a star on Sunset (any star will do),Fotografeer een ster op Sunset (maakt niet uit wie)
+story.obj.benny_buys.sell,Sell Benny a photo: open your photos at his counter,Verkoop Benny een foto: open je foto's bij zijn toonbank
+story.obj.premiere.carpet,Photograph Aria on the carpet: a shot nobody else has,Fotografeer Aria op de loper: een foto die niemand anders heeft
+story.obj.habit.morning,Photograph Aria at the Silver Reservoir in the morning,Fotografeer Aria 's ochtends bij het Silver Reservoir
+story.obj.habit.look,Catch Aria and her bodyguard sharing a look on Via Bella,Betrap Aria en haar bodyguard op een blik op Via Bella
+story.obj.starview.go,Be at Starview Observatory at midnight,Wees om middernacht bij Starview Observatory
+story.obj.starview.kiss,Photograph the kiss,Fotografeer de kus
+story.obj.front_page.sell,Sell the kiss to the Daily Exposure,Verkoop de kus aan de Daily Exposure
+story.obj.front_page.money,Get the rent together: ${dollars} (${money} so far),Verzamel de huur: ${dollars} (nu ${money})
+story.rent_day.1,Lou! There you are. The coffee's on. Don't touch the till.,Lou! Daar ben je. De koffie staat klaar. Blijf van de kassa af.
+story.rent_day.2,"Too late. What's this letter? ""Final notice""?","Te laat. Wat is dit voor brief? ""Laatste aanmaning""?"
+story.rent_day.3,That's grown-up mail. Put it back.,Dat is post voor grote mensen. Leg terug.
+story.rent_day.4,"Three thousand dollars by the end of the month, Ma?","Drieduizend dollar voor het eind van de maand, ma?"
+story.rent_day.5,"The building's been sold. The new owners want three thousand, or the shop goes. I'll figure it out. I always figure it out.","Het pand is verkocht. De nieuwe eigenaars willen drieduizend, anders moet de winkel weg. Ik verzin wel wat. Ik verzin altijd wat."
+story.rent_day.6,"Nonno's camera is still on the shelf. People pay for pictures of stars, right? Sunset is full of them.","Nonno's camera staat nog op de plank. Mensen betalen voor foto's van sterren, toch? Sunset zit er vol mee."
+story.rent_day.7,"Your grandfather photographed brides, not people who don't want to be seen. ... Bring it back in one piece. And be home for dinner.","Je opa fotografeerde bruiden, geen mensen die niet gezien willen worden. ... Breng hem heel terug. En wees thuis voor het eten."
+story.rent_day.8,"Your mother says you're shooting stars now. Bring them to Benny's, next door to her shop, before they go stale. Cash, no questions. B.","Je moeder zegt dat je tegenwoordig sterren schiet. Breng ze naar Benny's, naast haar winkel, voor ze oud worden. Contant, geen vragen. B."
+story.benny_buys.1,"Look at you. Enzo's eyes, your mother's mouth. Let's see what's on that card.","Moet je jou zien. Enzo's ogen, de mond van je moeder. Laat eens zien wat er op dat kaartje staat."
+story.benny_buys.2,You really buy photos?,Koop jij echt foto's?
+story.benny_buys.3,"I buy everything. Show me a face and I'll show you money. Not much money. Some money. Open your photos, I'll make you an offer.","Ik koop alles. Laat me een gezicht zien en ik laat jou geld zien. Niet veel geld. Wat geld. Open je foto's, dan doe ik je een bod."
+story.benny_buys.4,See? A face is money. A face doing something stupid is more money. A face doing something it shouldn't is rent.,"Zie je? Een gezicht is geld. Een gezicht dat iets stoms doet is meer geld. Een gezicht dat iets doet wat niet mag, dat is huur."
+story.benny_buys.5,How much rent?,Hoeveel huur?
+story.benny_buys.6,Find out. Keep your phone on. I hear things.,Zoek het uit. Laat je telefoon aan staan. Ik hoor dingen.
+story.spotted.1,"Dirk Steelman. The Juice Junkie on Sunset, right now, on his own. Go, go, go!","Dirk Steelman. De Juice Junkie op Sunset, nu meteen, in zijn eentje. Gaan, gaan, gaan!"
+story.spotted.2,Got him? Good. Sell it while it's warm. The Daily Exposure loves a knee brace.,Heb je hem? Mooi. Verkoop hem nu hij nog warm is. De Daily Exposure is gek op een kniebrace.
+story.premiere.1,"Tonight: the premiere at the Grand. Aria Vale walks the carpet from seven. Every lens in the city will be there, so get there early and get the one nobody else has.","Vanavond: de première in de Grand. Aria Vale loopt vanaf zeven uur over de loper. Elke lens van de stad is er, dus wees er vroeg en schiet de foto die niemand anders heeft."
+story.premiere.2,"The guy in the hat who shoved you off the barrier? Vic Castellano. The best in town, and he knows it. Stay out of his way.","Die vent met de hoed die je van het hek duwde? Vic Castellano. De beste van de stad, en dat weet hij. Blijf uit zijn buurt."
+story.stolen.1,Kid. Sit down. Vic came by yesterday. He bought your Aria.,Jongen. Ga zitten. Vic kwam gisteren langs. Hij heeft jouw Aria gekocht.
+story.stolen.2,My photo? You sold him my photo?,Mijn foto? Heb jij hem mijn foto verkocht?
+story.stolen.3,He paid three times what I paid you. It ran on page three of the Exposure this morning. Under his name.,Hij betaalde drie keer zoveel als ik jou. Vanochtend stond hij op pagina drie van de Exposure. Onder zijn naam.
+story.stolen.4,Where do I find him?,Waar vind ik hem?
+story.stolen.5,"Castellano Pictures, on Sunset, east of the Grand. Don't do anything I would do.","Castellano Pictures, op Sunset, ten oosten van de Grand. Doe niks wat ik zou doen."
+story.stolen.6,"Well, look who it is. The pest from the barrier.",Kijk eens wie we daar hebben. Het plaaggeestje van het hek.
+story.stolen.7,That was my picture.,Dat was mijn foto.
+story.stolen.8,"Was it? It had my name under it. That's how this works, kid: whoever sells it, shot it.","O ja? Mijn naam stond eronder. Zo werkt dat, jochie: wie hem verkoopt, heeft hem geschoten."
+story.stolen.9,"Now beat it. Marconi, isn't it? I knew a Marconi once. He was better at minding his own business.","En nu wegwezen. Marconi, toch? Ik heb ooit een Marconi gekend. Die bemoeide zich beter met zijn eigen zaken."
+story.stolen.10,"He has turned his back. His camera bag is on the desk, your print on top.","Hij draait zich om. Zijn cameratas staat op het bureau, jouw afdruk erbovenop."
+story.stolen.take,Take your print back.,Neem je afdruk terug.
+story.stolen.swap,Swap his memory card for a blank one.,Verwissel zijn geheugenkaart voor een lege.
+story.stolen.leave,Leave it. Walk out.,Laat maar. Loop weg.
+story.downtown.1,"This is Dolores Finch, the Daily Exposure. Someone has been shooting better than Vic Castellano, and it isn't Vic. Come and see me. Downtown, the Exposure building. Ask for Dolores.","Met Dolores Finch, de Daily Exposure. Iemand schiet beter dan Vic Castellano, en dat is Vic niet. Kom eens langs. In de binnenstad, het Exposure-gebouw. Vraag naar Dolores."
+story.downtown.2,"So you're the kid. Sit. Don't touch anything, it's all evidence.","Dus jij bent dat joch. Zitten. Nergens aankomen, het is allemaal bewijs."
+story.downtown.3,You know Vic stole my...,Weet je dat Vic mijn...
+story.downtown.4,"Everybody knows. Nobody cares. What I care about: Aria Vale is seeing her bodyguard, and her label pays a fortune to keep it out of my paper.","Iedereen weet het. Niemand kan het iets schelen. Wat mij wel iets kan schelen: Aria Vale heeft iets met haar bodyguard, en haar platenlabel betaalt een fortuin om dat uit mijn krant te houden."
+story.downtown.5,"Prove it. Learn her week: mornings at the reservoir, afternoons on Via Bella. Get me the picture and the front page pays two and a half thousand.","Bewijs het. Leer haar week kennen: 's ochtends bij het reservoir, 's middags op Via Bella. Bezorg me de foto en de voorpagina levert tweeënhalfduizend op."
+story.downtown.6,That's the rent.,Dat is de huur.
+story.downtown.7,Then don't miss.,Mis dan niet.
+story.habit.1,"The way she looks at him. That's the story, but it isn't proof. She sneaks out at midnight: Starview Observatory, up the hill road. Be there.","Zoals zij naar hem kijkt. Dat is het verhaal, maar het is geen bewijs. Om middernacht glipt ze weg: Starview Observatory, de heuvelweg op. Zorg dat je er bent."
+story.starview.1,"Bring it to me. Tonight, before her people wake up.","Breng hem naar mij. Vannacht nog, voor haar mensen wakker worden."
+story.front_page.1,"Front page. Your picture, your name. Small print, but your name.","Voorpagina. Jouw foto, jouw naam. Kleine letters, maar jouw naam."
+story.front_page.2,And the rest of the money?,En de rest van het geld?
+story.front_page.3,"Two thousand five hundred, as promised. Don't spend it on anything fun.","Tweeduizend vijfhonderd, zoals beloofd. Geef het niet uit aan iets leuks."
+story.front_page.4,Three thousand dollars. In cash. In my till. Lou?,Drieduizend dollar. Contant. In mijn kassa. Lou?
+story.front_page.5,You said you'd figure it out. I figured it out.,Jij zei dat je wel wat zou verzinnen. Ik heb wat verzonnen.
+story.front_page.6,"""Pop princess's midnight secret."" ... That poor girl. Did she know you were there?","""Het middernachtgeheim van de popprinses."" ... Dat arme kind. Wist ze dat je er was?"
+story.front_page.7,"That's kind of the point, Ma.","Daar gaat het nou juist om, ma."
+story.front_page.8,"Hm. Her people called the police. Your name is on a piece of paper now, so you stay away from her. Eat your eggs.","Hm. Haar mensen hebben de politie gebeld. Jouw naam staat nu op een papiertje, dus jij blijft bij haar uit de buurt. Eet je eieren."
+story.front_page.9,And? How does it feel?,En? Hoe voelt het?
+story.front_page.job,"It's the job, Ma.","Het is mijn werk, ma."
+story.front_page.careful,Next time I'll be more careful.,Volgende keer ben ik voorzichtiger.
+story.nonnos_bag.1,Come by the shop when you can. I've got something that belongs to you.,Kom even langs de winkel als je kunt. Ik heb iets dat van jou is.
+story.nonnos_bag.2,"This was Enzo's bag. He left it with me in '86 and never came back for it. I think he'd want you to have it, now you're a professional.","Dit was Enzo's tas. Hij liet hem in '86 bij mij achter en kwam hem nooit meer halen. Ik denk dat hij wil dat jij hem krijgt, nu je een professional bent."
+story.nonnos_bag.3,"There's a roll of film in here. Never developed. ""P.L. 9/86"".","Hier zit een filmrolletje in. Nooit ontwikkeld. ""P.L. 9/86""."
+story.nonnos_bag.4,"Huh. Would you look at that. No idea. Now go and buy something with an engine, you look ridiculous on that bike.","Hé. Kijk nou. Geen idee. Ga nu maar iets met een motor kopen, je ziet er belachelijk uit op die fiets."
+ui.objective.window,{0} to {1},{0} tot {1}
+ui.objective.opens,from {0},vanaf {0}
+ui.prompt.talk,Talk to {0},Praat met {0}
+ui.prompt.wait,Wait until {0},Wacht tot {0}
+ui.prompt.continue,Continue,Verder
+ui.mission.new,NEW MISSION,NIEUWE MISSIE
+ui.mission.done,MISSION COMPLETE,MISSIE VOLTOOID
+ui.mission.act,END OF ACT {0},EINDE VAN DEEL {0}
+ui.message.title,MESSAGE,BERICHT
+ui.choose.title,What do you do?,Wat doe je?
+ui.outlet.counter,Over the counter,Over de toonbank

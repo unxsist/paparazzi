@@ -1,5 +1,6 @@
 // Who buys photos. taste: multiplier per moment category. flashFactor: multiplier when the flash was used.
 // freshnessWeight: how steeply value decays with age (2 = twice as steep). priceLevel: overall level.
+// at: a place role when it buys only there, over the counter (Benny's); the others buy by phone, anywhere.
 [
   { "id": "daily_exposure", "name": { "en": "The Daily Exposure", "nl": "The Daily Exposure" },
     "blurb": { "en": "The tabloid. Pays well for anything embarrassing, pays yesterday's news nothing.", "nl": "De roddelkrant. Betaalt goed voor alles wat gênant is, en niets voor het nieuws van gisteren." },
@@ -12,5 +13,8 @@
     "taste": { "scandal": 0.8, "glamour": 0.8, "news": 0.6, "everyday": 0.9 }, "flashFactor": 1.0, "freshnessWeight": 2.0, "priceLevel": 0.6 },
   { "id": "bay_chronicle", "name": { "en": "The Bay Chronicle", "nl": "The Bay Chronicle" },
     "blurb": { "en": "The serious paper. Only wants proof of something that matters. Slow, and it pays like it.", "nl": "De serieuze krant. Wil alleen bewijs van iets dat ertoe doet. Traag, en betaalt daarnaar." },
-    "taste": { "scandal": 0.4, "glamour": 0.2, "news": 1.8, "everyday": 0.3 }, "flashFactor": 1.0, "freshnessWeight": 0.4, "priceLevel": 1.5 }
+    "taste": { "scandal": 0.4, "glamour": 0.2, "news": 1.8, "everyday": 0.3 }, "flashFactor": 1.0, "freshnessWeight": 0.4, "priceLevel": 1.5 },
+  { "id": "bennys", "name": { "en": "Benny's Pawn & Photo", "nl": "Benny's Pawn & Photo" },
+    "blurb": { "en": "Cash over the counter, no questions. Pays like he knows you have nowhere else to go.", "nl": "Contant over de toonbank, geen vragen. Betaalt alsof hij weet dat je nergens anders heen kunt." },
+    "taste": { "scandal": 1.0, "glamour": 1.0, "news": 1.0, "everyday": 1.1 }, "flashFactor": 1.0, "freshnessWeight": 0.5, "priceLevel": 0.55, "at": "benny" }
 ]

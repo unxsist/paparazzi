@@ -1,0 +1,124 @@
+// Act 1: The Kid (docs/STORY.md, docs/MISSIONS.md 1.1 to 1.10). The story runs in this order.
+// Steps: talk (who), message (lines), goto (at), photo (celeb, moments, companion, minQuality,
+// minExclusive), sell (outlet, dollars), money (dollars), pay (dollars, at), wait (from), choose
+// (choices). minExclusive 0.62: nobody else shot that moment (a few phones aside). from/until: a
+// window in the day ("23:00" to "01:30" runs past midnight). stage: a star put at a place doing
+// these moments while the step is on. pays: a fee when the step is done.
+// Places are the county's place roles (content/world/county.jsonc). Words: content/strings/story.csv.
+[
+  {
+    "id": "rent_day",
+    "steps": [
+      { "kind": "talk", "who": "rosa", "lines": [
+        ["rosa", "story.rent_day.1"], ["lou", "story.rent_day.2"], ["rosa", "story.rent_day.3"], ["lou", "story.rent_day.4"],
+        ["rosa", "story.rent_day.5"], ["lou", "story.rent_day.6"], ["rosa", "story.rent_day.7"] ] },
+      { "kind": "goto", "at": "the_grand", "radius": 45, "objective": "story.obj.rent_day.sunset" },
+      { "kind": "photo", "celeb": "any", "minQuality": 0.15, "objective": "story.obj.rent_day.star" },
+      { "kind": "message", "lines": [["benny", "story.rent_day.8"]] }
+    ],
+    "reward": { "flags": ["has_camera"] }
+  },
+  {
+    "id": "benny_buys",
+    "steps": [
+      { "kind": "talk", "who": "benny", "lines": [
+        ["benny", "story.benny_buys.1"], ["lou", "story.benny_buys.2"], ["benny", "story.benny_buys.3"] ] },
+      { "kind": "sell", "outlet": "bennys", "dollars": 1, "objective": "story.obj.benny_buys.sell" },
+      { "kind": "talk", "who": "benny", "lines": [
+        ["benny", "story.benny_buys.4"], ["lou", "story.benny_buys.5"], ["benny", "story.benny_buys.6"] ] }
+    ]
+  },
+  {
+    "id": "spotted",
+    "steps": [
+      { "kind": "message", "lines": [["benny", "story.spotted.1"]] },
+      { "kind": "photo", "celeb": "dirk_steelman", "at": "juice_bar", "minQuality": 0.2,
+        "stage": { "celeb": "dirk_steelman", "at": "juice_bar", "moments": ["coffee", "phone", "stumble"] } },
+      { "kind": "message", "lines": [["benny", "story.spotted.2"]] }
+    ],
+    "reward": { "flags": ["met_dirk"] }
+  },
+  {
+    "id": "premiere",
+    "steps": [
+      { "kind": "message", "lines": [["benny", "story.premiere.1"]] },
+      { "kind": "goto", "at": "the_grand", "radius": 45, "from": "18:30", "until": "22:00" },
+      { "kind": "photo", "celeb": "aria_vale", "moments": ["arrival", "pose"], "at": "the_grand", "minQuality": 0.25, "minExclusive": 0.62,
+        "from": "18:30", "until": "22:00", "objective": "story.obj.premiere.carpet",
+        "stage": { "celeb": "aria_vale", "at": "the_grand", "moments": ["arrival", "pose", "phone"] } },
+      { "kind": "message", "lines": [["benny", "story.premiere.2"]] }
+    ],
+    "reward": { "flags": ["met_vic"] }
+  },
+  {
+    "id": "stolen",
+    "steps": [
+      { "kind": "talk", "who": "benny", "lines": [
+        ["benny", "story.stolen.1"], ["lou", "story.stolen.2"], ["benny", "story.stolen.3"], ["lou", "story.stolen.4"], ["benny", "story.stolen.5"] ] },
+      { "kind": "talk", "who": "vic", "lines": [
+        ["vic", "story.stolen.6"], ["lou", "story.stolen.7"], ["vic", "story.stolen.8"], ["vic", "story.stolen.9"] ] },
+      { "kind": "choose", "lines": [["lou", "story.stolen.10"]], "choices": [
+        { "key": "story.stolen.take", "flags": ["stolen_took_back"], "respected": 1 },
+        { "key": "story.stolen.swap", "flags": ["stolen_swapped"], "sleaze": 2 },
+        { "key": "story.stolen.leave", "flags": ["stolen_let_go"], "respected": 2 } ] }
+    ]
+  },
+  {
+    "id": "downtown",
+    "steps": [
+      { "kind": "message", "lines": [["dolores", "story.downtown.1"]] },
+      { "kind": "talk", "who": "dolores", "lines": [
+        ["dolores", "story.downtown.2"], ["lou", "story.downtown.3"], ["dolores", "story.downtown.4"],
+        ["dolores", "story.downtown.5"], ["lou", "story.downtown.6"], ["dolores", "story.downtown.7"] ] }
+    ],
+    "reward": { "flags": ["brief_aria"] }
+  },
+  {
+    "id": "habit",
+    "steps": [
+      { "kind": "photo", "celeb": "aria_vale", "at": "reservoir_lookout", "minQuality": 0.2, "from": "07:00", "until": "10:00",
+        "objective": "story.obj.habit.morning",
+        "stage": { "celeb": "aria_vale", "at": "reservoir_lookout", "moments": ["phone", "selfie"] } },
+      { "kind": "photo", "celeb": "aria_vale", "moments": ["glance"], "companion": "bodyguard", "at": "via_bella", "minQuality": 0.2,
+        "from": "13:00", "until": "16:00", "objective": "story.obj.habit.look",
+        "stage": { "celeb": "aria_vale", "at": "via_bella", "moments": ["shopping", "glance", "coffee"], "companion": "bodyguard" } },
+      { "kind": "message", "lines": [["dolores", "story.habit.1"]] }
+    ]
+  },
+  {
+    "id": "starview",
+    "steps": [
+      { "kind": "goto", "at": "starview", "radius": 40, "from": "23:00", "until": "01:30", "objective": "story.obj.starview.go" },
+      { "kind": "photo", "celeb": "aria_vale", "moments": ["kiss"], "companion": "bodyguard", "at": "starview", "minQuality": 0.15,
+        "from": "23:00", "until": "02:00", "objective": "story.obj.starview.kiss",
+        "stage": { "celeb": "aria_vale", "at": "starview", "moments": ["glance", "kiss"], "companion": "bodyguard" } },
+      { "kind": "message", "lines": [["dolores", "story.starview.1"]] }
+    ],
+    "reward": { "sleaze": 1 }
+  },
+  {
+    "id": "front_page",
+    "steps": [
+      { "kind": "sell", "outlet": "daily_exposure", "celeb": "aria_vale", "moments": ["kiss"], "objective": "story.obj.front_page.sell" },
+      { "kind": "talk", "who": "dolores", "pays": 2500, "lines": [
+        ["dolores", "story.front_page.1"], ["lou", "story.front_page.2"], ["dolores", "story.front_page.3"] ] },
+      { "kind": "money", "dollars": 3000, "objective": "story.obj.front_page.money" },
+      { "kind": "pay", "at": "home", "dollars": 3000, "radius": 20 },
+      { "kind": "talk", "who": "rosa", "lines": [
+        ["rosa", "story.front_page.4"], ["lou", "story.front_page.5"], ["rosa", "story.front_page.6"], ["lou", "story.front_page.7"], ["rosa", "story.front_page.8"] ] },
+      { "kind": "choose", "lines": [["rosa", "story.front_page.9"]], "choices": [
+        { "key": "story.front_page.job", "flags": ["aria_its_the_job"], "sleaze": 1 },
+        { "key": "story.front_page.careful", "flags": ["aria_careful"], "respected": 1 } ] }
+    ],
+    "reward": { "flags": ["rent_paid", "restraining_order_aria"] }
+  },
+  {
+    "id": "nonnos_bag",
+    "steps": [
+      { "kind": "message", "lines": [["benny", "story.nonnos_bag.1"]] },
+      { "kind": "talk", "who": "benny", "lines": [
+        ["benny", "story.nonnos_bag.2"], ["lou", "story.nonnos_bag.3"], ["benny", "story.nonnos_bag.4"] ] }
+    ],
+    "reward": { "flags": ["roll_pl_9_86", "act1_done"] }
+  }
+]
