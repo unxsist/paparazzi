@@ -306,6 +306,10 @@ public sealed class Settings
 
     private void ApplyAudio()
     {
+        // a limiter on the master: many sounds at once (a cheering crowd, engines, the music) must
+        // not sum past full scale and clip (clipping crackles)
+        if (AudioServer.GetBusEffectCount(0) == 0)
+            AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1.0f, PreGainDb = 0f, Release = 0.1f });
         SetVolume(0, MasterVolume);
         SetVolume(Bus("Effects"), EffectsVolume);
         SetVolume(Bus("Music"), MusicVolume);

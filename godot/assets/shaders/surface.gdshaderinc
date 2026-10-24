@@ -13,6 +13,56 @@
 #include "res://assets/shaders/face_paint.gdshaderinc"
 #endif
 
+#ifdef MESHYFACE
+// A Meshy character's baked face (blender/meshy_face.py found it): a control map on the texture
+// says where each texel is inside an eye or the mouth (R, G across and up in -1.5..1.5, B inside a
+// feature, A which: 0.25 left eye, 0.5 right eye, 1 mouth). Npc/Face.cs drives the same fd_
+// uniforms as the painted faces: lids come down over the eyes to blink, a mouth opens to talk.
+uniform sampler2D mf_map : filter_linear, repeat_disable, hint_default_black;
+uniform float mf_eyes = 0.0;
+uniform vec3 mf_lid : source_color = vec3(0.85, 0.65, 0.55);
+uniform vec3 mf_lash : source_color = vec3(0.07, 0.05, 0.05);
+uniform vec3 mf_inner : source_color = vec3(0.36, 0.09, 0.1);
+uniform vec4 fd_eyes = vec4(0.0);   // blink left, right, gaze x, y
+uniform vec4 fd_mouth = vec4(0.0);  // open, smile, round, asym
+
+// the lid over an eye (q: where in the eye, -1..1 across and up), and how much of it covers (for the normal map)
+vec3 mf_lidded(vec3 base, vec2 q, float blink, out float cover) {
+	cover = 0.0;
+	if (blink < 0.02) {
+		return base;
+	}
+	// the upper lid's edge comes down from the top of the eye to where it meets the lower lid, a
+	// little low; closing, it curves down like a smile (the cartoon closed eye)
+	float edge = mix(1.05, -0.32, blink) - 0.3 * blink * (1.0 - q.x * q.x);
+	// closing, the lid grows past the painted eye's outline and top lashes
+	float grow = mix(1.0, 1.28, smoothstep(0.6, 1.0, blink));
+	float inside = smoothstep(1.08 * grow, 0.94 * grow, length(q * vec2(1.0, 0.9)));
+	float upper = step(edge, q.y);
+	float lower = smoothstep(0.82, 1.0, blink) * (1.0 - upper);
+	cover = (upper + lower) * inside;
+	vec3 col = mix(base, mf_lid * (0.95 + 0.05 * q.y), cover);
+	float lash = smoothstep(0.16, 0.03, abs(q.y - edge)) * inside * smoothstep(0.05, 0.3, blink) * smoothstep(1.0, 0.75, abs(q.x));
+	return mix(col, mf_lash, lash);
+}
+
+vec3 mf_open_mouth(vec3 base, vec2 q, float open, float round_) {
+	if (open < 0.05) {
+		return base;
+	}
+	float h = 0.35 + 1.5 * open;          // half its height, in the drawn mouth's half-heights
+	vec2 e = vec2(q.x / mix(0.9, 0.6, round_), (q.y + 0.15) / h);
+	float r = length(e);
+	if (r > 1.0) {
+		return base;
+	}
+	vec3 col = mf_inner;
+	col = mix(col, vec3(0.93, 0.91, 0.87), step(0.62, e.y) * smoothstep(0.25, 0.4, open));   // the top teeth
+	col = mix(col, vec3(0.78, 0.33, 0.35), smoothstep(-0.35, -0.75, e.y));                   // the tongue
+	return mix(base, col, smoothstep(1.0, 0.86, r));
+}
+#endif
+
 uniform vec4 albedo : source_color = vec4(1.0);
 // Merged kit meshes (src/World/KitBatch.cs): surfaces of one kind share a material and carry their
 // own colour in CUSTOM0 (linear), so a building is a handful of draws instead of seventy.
@@ -120,6 +170,18 @@ void fragment() {
 	if (use_albedo_texture) {
 		base *= texture(albedo_texture, UV).rgb;
 	}
+#ifdef MESHYFACE
+	vec4 mf = texture(mf_map, UV);
+	float mf_cover = 0.0;
+	if (mf.b > 0.98) {
+		vec2 q = mf.rg * 3.0 - 1.5;
+		if (mf.a > 0.8) {
+			base = mf_open_mouth(base, q, fd_mouth.x, fd_mouth.z);
+		} else if (mf_eyes > 0.5) {
+			base = mf_lidded(base, q, mf.a > 0.37 ? fd_eyes.y : fd_eyes.x, mf_cover);
+		}
+	}
+#endif
 	float detail_lum = 1.0;
 	if (use_detail_albedo) {
 		vec3 dcol = texture(detail_albedo, p.zy).rgb * w.x + texture(detail_albedo, p.xz).rgb * w.y + texture(detail_albedo, p.xy).rgb * w.z;
@@ -203,6 +265,9 @@ void fragment() {
 	}
 	if (use_normal_texture) {
 		NORMAL_MAP = texture(normal_texture, UV).rgb;
+#ifdef MESHYFACE
+		NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), mf_cover);   // the eye's bulge does not show through a closed lid
+#endif
 		NORMAL_MAP_DEPTH = normal_texture_strength;
 	}
 	if (emission_mode == 1) {

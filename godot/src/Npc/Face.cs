@@ -7,7 +7,9 @@ namespace Flash.Npc;
 /// A character's face: blinking, glancing about, looking at someone, talking, and expressions set by
 /// what the character is doing. Painted faces (the cast's style, blender/flashchars2/facepaint.py)
 /// animate the drawing in face_paint.gdshaderinc through the fd_ uniforms of the character's own
-/// copy of its skin materials; modelled faces drive ARKit-style shape keys (docs/art/ASSET_SPEC.md).
+/// copy of its skin materials; the Meshy models' baked faces take the same uniforms (lids drawn
+/// over their eyes, a mouth opening over their lips: surface.gdshaderinc MESHYFACE); modelled
+/// faces drive ARKit-style shape keys (docs/art/ASSET_SPEC.md).
 /// Does nothing on models with neither.
 /// </summary>
 public sealed class Face
@@ -66,11 +68,12 @@ public sealed class Face
         foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
         {
             if (mi.Mesh is null) continue;
-            if (Surfaces.FacePaint(mi) is not null)
+            if (Surfaces.FacePaint(mi) is not null || Surfaces.MeshyFace(mi) is not null)
             {
-                // this character's own copy of each painted skin material, so it blinks on its own
+                // this character's own copy of each painted skin material (or a Meshy model's face), so it blinks on its own
                 for (var i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
-                    if (mi.GetSurfaceOverrideMaterial(i) is ShaderMaterial m && m.Shader?.ResourcePath.EndsWith("surface_face.gdshader") == true)
+                    if (mi.GetSurfaceOverrideMaterial(i) is ShaderMaterial m && m.Shader?.ResourcePath is { } sp
+                        && (sp.EndsWith("surface_face.gdshader") || sp.EndsWith("surface_meshyface.gdshader")))
                     {
                         var own = (ShaderMaterial)m.Duplicate();
                         mi.SetSurfaceOverrideMaterial(i, own);

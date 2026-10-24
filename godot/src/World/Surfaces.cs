@@ -13,6 +13,7 @@ public static class Surfaces
     private static readonly Shader FarShader = GD.Load<Shader>("res://assets/shaders/surface_far.gdshader");
     private static readonly Shader GlassShader = GD.Load<Shader>("res://assets/shaders/glass.gdshader");
     private static readonly Shader FaceShader = GD.Load<Shader>("res://assets/shaders/surface_face.gdshader");
+    private static readonly Shader MeshyFaceShader = GD.Load<Shader>("res://assets/shaders/surface_meshyface.gdshader");
     private static readonly Dictionary<string, ShaderMaterial> Cache = new();
     // harness: --nofx sss (A/B captures)
     private static readonly string[] NoFx = OS.GetCmdlineUserArgs() is var a && Array.IndexOf(a, "--nofx") is var i && i >= 0
@@ -169,13 +170,16 @@ public static class Surfaces
             if (mi.Mesh is null || mi.HasMeta(Flash.Look.Cutaway.Meta + "_twin")) continue;
             if (!character && !far) mi.SetMeta(Flash.Look.Cutaway.Meta, true);   // the see-through hole may cut it
             var paint = character ? FacePaint(mi) : null;
+            var meshyFace = character ? MeshyFace(mi) : null;
             for (var i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
             {
                 // The mesh's own (imported) material first, so applying twice still reads the Blender colours.
                 var src = mi.Mesh.SurfaceGetMaterial(i) ?? mi.GetSurfaceOverrideMaterial(i);
                 var name = src?.ResourceName is { Length: > 0 } rn ? rn : "stucco_default";
                 var hasMasks = mi.Mesh is ArrayMesh am && (am.SurfaceGetFormat(i) & Mesh.ArrayFormat.FormatColor) != 0;
-                var mat = paint is not null && IsFaceSkin(name) ? FaceMaterial(src, name, hasMasks, mi.Mesh, paint) : For(src, name, character, hasMasks, far);
+                var mat = paint is not null && IsFaceSkin(name) ? FaceMaterial(src, name, hasMasks, mi.Mesh, paint)
+                    : meshyFace is not null ? MeshyFaceMaterial(src, name, hasMasks, mi.Mesh, meshyFace)
+                    : For(src, name, character, hasMasks, far);
                 mi.SetSurfaceOverrideMaterial(i, mat);
             }
         }
@@ -188,6 +192,28 @@ public static class Surfaces
     public static Godot.Collections.Dictionary? FacePaint(MeshInstance3D mi) =>
         mi.HasMeta("extras") && mi.GetMeta("extras").AsGodotDictionary() is { } ex && ex.ContainsKey("face_paint")
             ? ex["face_paint"].AsGodotDictionary() : null;
+
+    /// <summary>A Meshy character's face on its texture (blender/meshy_face.py: the glTF extras "meshy_face"), or null.</summary>
+    public static Godot.Collections.Dictionary? MeshyFace(MeshInstance3D mi) =>
+        mi.HasMeta("extras") && mi.GetMeta("extras").AsGodotDictionary() is { } ex && ex.ContainsKey("meshy_face")
+            ? ex["meshy_face"].AsGodotDictionary() : null;
+
+    /// <summary>The model's material with its face made to blink and talk: one per model; Face.cs copies it per character.</summary>
+    private static Material MeshyFaceMaterial(Material? src, string name, bool hasMasks, Mesh mesh, Godot.Collections.Dictionary face)
+    {
+        var key = $"{name}|meshyface|{mesh.GetInstanceId()}";
+        if (Cache.TryGetValue(key, out var cached)) return cached;
+        if (For(src, name, true, hasMasks) is not ShaderMaterial shared) return For(src, name, true, hasMasks);
+        var m = (ShaderMaterial)shared.Duplicate();
+        m.Shader = MeshyFaceShader;
+        float[] F(string k) => face.TryGetValue(k, out var v) ? v.AsGodotArray().Select(x => (float)x).ToArray() : Array.Empty<float>();
+        if (face.TryGetValue("map", out var path) && ResourceLoader.Exists(path.AsString())) m.SetShaderParameter("mf_map", GD.Load<Texture2D>(path.AsString()));
+        m.SetShaderParameter("mf_eyes", face.TryGetValue("eyes", out var e) ? (float)e : 0f);
+        foreach (var (k, uniform) in new[] { ("lid", "mf_lid"), ("lash", "mf_lash"), ("inner", "mf_inner") })
+            if (F(k) is { Length: >= 3 } c) m.SetShaderParameter(uniform, new Color(c[0], c[1], c[2]));
+        Cache[key] = m;
+        return m;
+    }
 
     /// <summary>The skin the face is drawn on (not the nails).</summary>
     public static bool IsFaceSkin(string name) => name.StartsWith("skin_") && !name.StartsWith("skin_nail");

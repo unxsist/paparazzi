@@ -225,10 +225,27 @@ def gait(P, st, body, u, kind="walk"):
             P.limb("Hand", side, rx=0.0)
             P.hand_shape(side, "grip")
             continue
-        P.limb("UpperArm", side, rx=amp * swing + (6.0 if run else 2.0), out=out, tw=4.0 * sw)
+        if run:
+            # running: upper arms close to the body swinging fore and aft, elbows at about a right
+            # angle, the forearms in line with the body and the loose fists coming in a little in
+            # front (posed by direction: the elbow bend stacked on the A-pose rest threw the
+            # forearms out sideways)
+            sx = -1.0 if side == "l" else 1.0
+            P.limb("Shoulder", side, rx=3.0 * swing, out=1.0 * abs(swing))
+            a = math.radians(amp * swing * 0.9 + 4.0)
+            upper = Matrix.Rotation(a, 3, "X") @ Vector((sx * 0.2, 0.0, -1.0)).normalized()
+            fold = math.radians(84.0 if kind == "run" else 76.0) + math.radians(8.0) * (0.5 + 0.5 * swing)
+            fore = Matrix.Rotation(a + fold, 3, "X") @ Vector((-sx * 0.16, 0.0, -1.0)).normalized()
+            s_ = "Left" if side == "l" else "Right"
+            P.aim(s_ + "UpperArm", upper)
+            P.aim(s_ + "LowerArm", fore)
+            P.limb("Hand", side, rx=4.0 + 6.0 * math.sin(TAU * p - 0.9))
+            P.hand_shape(side, "fist", 0.55)
+            continue
+        P.limb("UpperArm", side, rx=amp * swing + 2.0, out=out, tw=4.0 * sw)
         P.limb("LowerArm", side, rx=bend)
         P.limb("Hand", side, rx=6.0 + 8.0 * math.sin(TAU * p - 0.9), out=(6.0 if kind == "strut" else 0.0))
-        P.hand_shape(side, "fist" if run else ("open" if kind == "strut" else "relaxed"), 0.6 if run else 1.0)
+        P.hand_shape(side, "open" if kind == "strut" else "relaxed", 1.0)
         P.limb("Shoulder", side, rx=3.0 * swing, out=1.5 * abs(swing))
 
 

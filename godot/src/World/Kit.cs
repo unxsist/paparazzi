@@ -39,7 +39,40 @@ public static class Kit
     /// <summary>Meta on an instanced kit model's root: the asset's name.</summary>
     public const string AssetMeta = "kit_asset";
 
-    public static bool Exists(string name) => ResourceLoader.Exists($"res://assets/models/{name}.glb");
+    public static bool Exists(string name) => ResourceLoader.Exists($"res://assets/models/{name}.glb") || Variant(name) is not null;
+
+    /// <summary>
+    /// A crowd variant: a name with no model of its own but a texture in assets/models/variants (the
+    /// same Meshy person in other clothes, blender/meshy_variants.py), drawn on the model of the same
+    /// name ending in _a. Its base model and texture path, or null.
+    /// </summary>
+    public static (string Base, string Albedo)? Variant(string name)
+    {
+        var tex = $"res://assets/models/variants/{name}.jpg";
+        if (name.Length < 3 || name[^2] != '_' || !ResourceLoader.Exists(tex) || ResourceLoader.Exists($"res://assets/models/{name}.glb")) return null;
+        var baseName = name[..^1] + "a";
+        return ResourceLoader.Exists($"res://assets/models/{baseName}.glb") ? (baseName, tex) : null;
+    }
+
+    private static readonly Dictionary<(Material, string), Material> Retextured = new();
+
+    /// <summary>The model's materials with another colour map (each material once per variant, shared).</summary>
+    private static void Retexture(Node3D inst, string variant, string albedo)
+    {
+        var tex = GD.Load<Texture2D>(albedo);
+        foreach (var mi in inst.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            for (var i = 0; i < mi.GetSurfaceOverrideMaterialCount(); i++)
+            {
+                if (mi.GetSurfaceOverrideMaterial(i) is not ShaderMaterial m) continue;
+                if (!Retextured.TryGetValue((m, variant), out var own))
+                {
+                    var copy = (ShaderMaterial)m.Duplicate();
+                    copy.SetShaderParameter("albedo_texture", tex);
+                    Retextured[(m, variant)] = own = copy;
+                }
+                mi.SetSurfaceOverrideMaterial(i, own);
+            }
+    }
 
     /// <summary>The first of the names that exists, or null.</summary>
     public static string? First(params string[] names) => names.FirstOrDefault(Exists);
@@ -62,6 +95,14 @@ public static class Kit
     /// <summary>The asset, or a stand-in box of <paramref name="size"/> (x, y, z metres) sitting on the ground.</summary>
     public static Node3D Instance(string name, Vector3 size, string palette = "cream", bool character = false)
     {
+        if (Variant(name) is { } variant)
+        {
+            var drawn = Instance(variant.Base, size, palette, character);
+            drawn.Name = name;
+            drawn.SetMeta(AssetMeta, name);
+            Retexture(drawn, name, variant.Albedo);
+            return drawn;
+        }
         if (!Cache.TryGetValue(name, out var scene))
         {
             scene = Exists(name) ? GD.Load<PackedScene>($"res://assets/models/{name}.glb") : null;

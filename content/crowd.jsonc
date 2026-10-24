@@ -15,7 +15,7 @@
     "weight": 1, "speed": 3.4, "height": 1.74, "body": "mint" },
   { "id": "dogwalker", "models": ["crowd_dogwalker_a", "crowd_dogwalker_b", "crowd_dogwalker_c"], "behaviour": "dogwalk", "reaction": "ignore",
     "weight": 1, "speed": 0.9, "height": 1.68, "body": "mustard" },
-  { "id": "cop", "models": ["crowd_cop_a", "crowd_cop_b", "crowd_cop_c"], "behaviour": "cop", "reaction": "ignore",
+  { "id": "cop", "models": ["crowd_cop_a"], "behaviour": "cop", "reaction": "ignore",
     "weight": 0.5, "speed": 1.0, "height": 1.82, "body": "suit_black", "hat": "suit_black" },
   { "id": "vendor", "models": ["crowd_vendor_a", "crowd_vendor_b", "crowd_vendor_c"], "behaviour": "vendor", "reaction": "ignore",
     "weight": 0, "speed": 0.8, "height": 1.72, "body": "white", "hat": "red", "post": "hotdog" },

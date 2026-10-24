@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-10-24 (3)
+
+Phase 1 of the plan: faces that blink and talk again, turning wheels, the crowd and the BMX as
+Meshy models.
+- The Meshy faces blink and talk. Meshy paints the eyes and the mouth into the colour map, so the
+  game now draws over them: lids come down over the eyes (half way for a smug look, closed with a
+  lash line for a kiss) and a mouth opens over the lips while someone talks or cheers, teeth and
+  tongue in it. The conversion finds the eyes and the mouth on each character's texture (the head
+  is rendered from the front in its colours and in its texture coordinates; the pupils are the dark
+  blobs with eye white beside them, the mouth the lips, a grin or a drawn line) and writes a small
+  control map beside the model; the faces are scattered over many pieces of the texture, the map
+  says for every texel where in an eye or the mouth it is. Characters behind sunglasses (Aria, Dirk,
+  the bodyguard, the cop, the hustler, the tourist dad) only talk.
+- The SUV's wheels turn now (its arch flares had been cut out with them); the taco truck's and the
+  tour bus's stay in their bodies (their tyres are moulded into the bodywork).
+- The crowd is Meshy too: eleven people (the tourist dad and the tourist, two fans, the locals, the
+  jogger, the dog walker, the cop, the vendor, the hustler), each in the look of Lou, rigged and
+  animated like the cast with their own manner, at about 9,300 triangles. Each kind comes in three
+  outfits: the same person with the shirt and the trousers recoloured from the county's palette,
+  their shading and patterns kept (blender/meshy_variants.py; the game draws a variant on its base
+  model with the other texture, Kit.Variant).
+- Fixed in play: Lou ran with his arms out, an old photo came back at Benny's after the first mission, and there
+  was a crackle under the music.
+  - The run and the jog had always thrown the forearms out sideways (the elbow bend was stacked on
+    the arms' A-pose rest); Lou's big cartoon hands made it plain. The arms are now posed by
+    direction: upper arms close to the body swinging fore and aft, elbows at about a right angle,
+    the forearms in line with the body, for everyone who runs.
+  - The album picked its photo only the first time it opened, so it stayed on the first photo,
+    already sold. It opens on the newest photo not sold yet now, scrolled to it in the film strip,
+    and the arrows (the d-pad) step through the photos.
+  - The hiss and crackle were the synthesised ambience: the people's murmur was filtered noise
+    (played loud now the sidewalks are busy), the crickets switched a tone on and off thirty times
+    a second, the traffic hum was brown noise. The beds are recorded loops now (ElevenLabs: a
+    sidewalk crowd, distant traffic, wind, crickets, surf, a car engine), crossfaded into seamless
+    Ogg loops; a limiter on the master keeps many sounds at once from clipping.
+- The BMX is a Meshy model, with the anchors Lou's ride is fitted to (the seat, the grips, the
+  pedals, the crank's axle) found on it, its wheels and its crank (pedals on it) turning; Lou's
+  ride animation is made again for it, and the wheels turn by their real size.
+
 ## 2026-10-24 (2)
 
 A quality pass on the characters: Lou, every important character and the vehicles are Meshy models now.

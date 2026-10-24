@@ -64,6 +64,7 @@ public partial class Player : CharacterBody3D
     private float _steer;              // smoothed bike steering, -1..1
     private string _playing = "";
     private Node3D? _crank;
+    private float _wheelRadius = 0.25f;
     private Basis _crankRest = Basis.Identity;
     private float _stepOffset;         // eases the model up after a step instead of popping
     private Vector3 _lastHoriz;
@@ -91,6 +92,8 @@ public partial class Player : CharacterBody3D
         _body.AddChild(_bike);
         AddToGroup(Traffic.WalkersGroup);
         _crank = _bike.FindChild("crank", true, false) as Node3D;
+        // the wheels turn by their own size (the Meshy BMX's are a little bigger than the old one's)
+        if (_bike.FindChild("wheel_front", true, false) is MeshInstance3D wf && wf.Mesh is not null) _wheelRadius = Mathf.Max(0.1f, wf.Mesh.GetAabb().Size.Y / 2);
         if (_crank is not null) _crankRest = _crank.Basis;
     }
 
@@ -286,7 +289,7 @@ public partial class Player : CharacterBody3D
     private void SpinWheels(float metres)
     {
         if (_bike is null) return;
-        var radians = metres / 0.25f;
+        var radians = metres / _wheelRadius;
         foreach (var n in new[] { "wheel_front", "wheel_rear" })
             if (_bike.FindChild(n, true, false) is Node3D w) w.RotateObjectLocal(Vector3.Right, -radians);
     }

@@ -11,9 +11,12 @@ the shared humanoid skeleton (flashchars2/skeleton.py) with the whole procedural
   3. our armature is built on those joints and Meshy's weights move over to its bones by name;
   4. clips.build_all writes the animations for this body (planted feet, props in the hands, the
      bike's grips and pedals), with the role's personality;
-  5. the textures shrink and it is exported to godot/assets/models/<name>.glb.
+  5. the textures shrink, the eyes and the mouth are found on them (meshy_face.py: the game draws
+     blinks and talking over them) and it is exported to godot/assets/models/<name>.glb.
 
   blender --background --python blender/meshy_import.py -- <name> <rigged.glb> [--role <cast name>] [--tex 1024] [--out <dir>]
+        [--no-blink]   (eyes behind sunglasses the face finder does not see as such)
+        [--variants crowd_x_b=coral/khaki,crowd_x_c=navy/-]   (the same model in other clothes: meshy_variants.py)
 """
 import copy
 import math
@@ -35,6 +38,8 @@ from flashchars2 import hands as HN  # noqa: E402
 from flashchars2 import head as HD  # noqa: E402
 from flashchars2 import skeleton as SK  # noqa: E402
 from flashchars2 import util as U  # noqa: E402
+import meshy_face  # noqa: E402
+import meshy_variants  # noqa: E402
 
 # Meshy's bones -> ours (several of Meshy's head bones fold into Head)
 MAP = {"Hips": "Hips", "Spine02": "Spine", "Spine01": "Chest", "Spine": "UpperChest", "neck": "Neck",
@@ -54,7 +59,13 @@ def log(msg):
 def parse():
     a = sys.argv[sys.argv.index("--") + 1:]
     opt = lambda f, d=None: a[a.index(f) + 1] if f in a else d  # noqa: E731
-    return dict(name=a[0], glb=a[1], role=opt("--role", a[0]), tex=int(opt("--tex", "1024")),
+    # --variants crowd_x_b=coral/khaki,crowd_x_c=navy/-   (top/bottom palette colours, - keeps one)
+    variants = {}
+    for item in filter(None, (opt("--variants", "") or "").split(",")):
+        vname, cols = item.split("=")
+        top, bottom = (c if c != "-" else None for c in cols.split("/"))
+        variants[vname] = (top, bottom)
+    return dict(name=a[0], glb=a[1], role=opt("--role", a[0]), tex=int(opt("--tex", "1024")), blink="--no-blink" not in a, variants=variants,
                 out=opt("--out", os.path.join(ROOT, "godot", "assets", "models")))
 
 
@@ -190,12 +201,30 @@ def measure(J, P, W, names):
     # the face's front, then down to where the front falls back to the neck: the chin
     face = [y for y in (fy(z) for z in np.linspace(z0 + 0.35 * span, z0 + 0.55 * span, 12)) if y is not None]
     face_y = float(np.median(face)) if face else float(Hd[:, 1].max())
+    # the chin: the last height where the face's front is still forward before it falls back to the
+    # neck and stays there (glasses, a nose or a moustache make short gaps above it)
     chin = z0
-    for z in np.arange(z0 + 0.35 * span, z0 - 0.25 * span, -0.004):
+    below = 0
+    last_front = None
+    for z in np.arange(z0 + 0.35 * span, z0 - 0.3 * span, -0.004):
         y = fy(z)
-        if y is not None and y < face_y - 0.10 * span:
-            chin = float(z) + 0.006
-            break
+        if y is None:
+            continue
+        if y >= face_y - 0.22 * span:
+            last_front = float(z)
+            below = 0
+        else:
+            below += 1
+            if below >= 7 and last_front is not None:
+                break
+    if last_front is not None:
+        chin = last_front - 0.004
+    # Meshy's head joint sits a few centimetres above the chin; a "chin" above it was a pair of
+    # sunglasses or a nose sticking out
+    if chin > z0 - 0.015:
+        chin = z0 - 0.04
+    if os.environ.get("MESHY_DEBUG"):
+        print("  chin %.3f, head joint %.3f, top %.3f" % (chin, z0, z1), flush=True)
     hh = z1 - chin
     z_eye = chin + 0.45 * hh
     z_mouth = chin + 0.17 * hh
@@ -355,6 +384,18 @@ def shrink_textures(obj, name, size):
             node.image = fresh
 
 
+def ensure_lossless_import(png):
+    """The face's control map holds coordinates, not colours: Godot must import it uncompressed,
+    without mipmaps (its defaults would make it a compressed 3D texture)."""
+    imp = png + ".import"
+    if os.path.exists(imp):
+        return
+    with open(imp, "w") as f:
+        f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=0\n'
+                'compress/high_quality=false\nmipmaps/generate=false\ndetect_3d/compress_to=0\nprocess/fix_alpha_border=false\n'
+                'process/premult_alpha=false\n')
+
+
 def main():
     o = parse()
     name = o["name"]
@@ -377,9 +418,17 @@ def main():
     arm, obj = skinned(built, me, W, names, name)
     arm.name = name
     shrink_textures(obj, name, o["tex"])
+    face = meshy_face.features(obj, m, name, os.path.join(ROOT, "build", "tmp", "meshy_face"), blink=o["blink"])
+    meshy_face.save_map(face.pop("map"), os.path.join(o["out"], name + "_face.png"))
+    face["map"] = "res://assets/models/%s_face.png" % name
+    ensure_lossless_import(os.path.join(o["out"], name + "_face.png"))
+    obj["meshy_face"] = face
+    log("  face: %s" % ("eyes and mouth" if face.get("eyes") else "mouth only (no eyes to blink)"))
+    if o["variants"]:
+        meshy_variants.make(obj, o["variants"], face["skin"], o["out"])
     clips.build_all(built, log=log)
     path = os.path.join(o["out"], name + ".glb")
-    U.export_glb(arm, path, animations=True, morph=False, extras=False, images="JPEG", quality=90)
+    U.export_glb(arm, path, animations=True, morph=False, extras=True, images="JPEG", quality=90)
     log("meshy %s: %s (%d tris, %d KB)" % (name, path, sum(len(p.vertices) - 2 for p in obj.data.polygons), os.path.getsize(path) // 1024))
 
 

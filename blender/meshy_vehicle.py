@@ -170,7 +170,9 @@ def wheels(obj, name):
             return []
         axles.sort(key=lambda a: -a[0])                     # front (+Y) first
         for i, (cy, r) in enumerate(axles):
-            disc = (P[:, 0] * sx > 0) & ((P[:, 1] - cy) ** 2 + (P[:, 2] - r) ** 2 < (r * 0.98) ** 2)
+            # the tyre's outer face, from its lower half (a wheel-arch flare reaches over the top half
+            # in a side view, and sticks out further)
+            disc = (P[:, 0] * sx > 0) & ((P[:, 1] - cy) ** 2 + (P[:, 2] - r) ** 2 < (r * 0.98) ** 2) & (P[:, 2] < 0.75 * r)
             outer = float(np.abs(P[disc, 0]).max()) if disc.any() else W / 2
             inner = outer - max(0.16, 0.62 * r)
             label = ("f" if i == 0 else "r") + side + ("2" if i == 2 else "")
@@ -186,8 +188,8 @@ def wheels(obj, name):
         for f in bm.faces:
             if f.index in taken:
                 continue
-            c = f.calc_center_median()
-            if (c.y - cy) ** 2 + (c.z - cz) ** 2 < (r * 1.03) ** 2 and c.x * sx > inner:
+            # wholly inside the wheel (a face reaching out to the body would swing round with it)
+            if all((v.co.y - cy) ** 2 + (v.co.z - cz) ** 2 < (r * 1.05) ** 2 and inner < v.co.x * sx < outer + 0.02 for v in f.verts):
                 sel.append(f)
         if len(sel) < 10:
             log("  wheels: wheel_%s came out empty, the wheels stay in the body" % label)

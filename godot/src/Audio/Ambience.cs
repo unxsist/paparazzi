@@ -4,10 +4,12 @@ using Godot;
 namespace Flash.Audio;
 
 /// <summary>
-/// The sound of the city, synthesised until real recordings exist: wind past Lou's ears as he
-/// picks up speed and the freewheel ticking when he coasts; the engines of the nearest cars (their
-/// pitch with their speed, placed where they are); the hum of the traffic around; people talking
-/// when he is among them; birds by day, crickets at night.
+/// The sound of the city: wind past Lou's ears as he picks up speed and the freewheel ticking when
+/// he coasts; the engines of the nearest cars (their pitch with their speed, placed where they are);
+/// the hum of the traffic around; people talking when he is among them; birds by day, crickets at
+/// night, the surf by the sea. The beds are recorded loops (ElevenLabs: amb_*.ogg);
+/// the synthesised ones are only the fallback (their filtered noise read as hiss and crackle under
+/// the music). Birds, gulls and the freewheel are short synthesised tones.
 /// </summary>
 public partial class Ambience : Node3D
 {
@@ -23,23 +25,36 @@ public partial class Ambience : Node3D
     private static AudioStreamWav? _windWav, _humWav, _murmurWav, _cricketWav, _engineWav, _tickWav, _wavesWav;
     private static AudioStreamWav[]? _birdWavs, _gullWavs;
 
+    /// <summary>A recorded bed (assets/sfx/amb_<name>.ogg), looping, or null.</summary>
+    private static AudioStream? Recorded(string name)
+    {
+        var path = $"res://assets/sfx/amb_{name}.ogg";
+        if (!ResourceLoader.Exists(path)) return null;
+        var stream = GD.Load<AudioStreamOggVorbis>(path);
+        stream.Loop = true;
+        return stream;
+    }
+
     public override void _Ready()
     {
-        _windWav ??= Loop(3.0, Wind);
-        _humWav ??= Loop(4.0, Hum);
-        _murmurWav ??= Loop(5.0, Murmur);
-        _cricketWav ??= Loop(2.0, Crickets);
-        _engineWav ??= Loop(1.0, Engine);
+        var wind = Recorded("wind"); var traffic = Recorded("traffic"); var crowd = Recorded("crowd");
+        var crickets = Recorded("crickets"); var waves = Recorded("waves"); var engine = Recorded("engine");
+        if (wind is null) _windWav ??= Loop(3.0, Wind);
+        if (traffic is null) _humWav ??= Loop(4.0, Hum);
+        if (crowd is null) _murmurWav ??= Loop(5.0, Murmur);
+        if (crickets is null) _cricketWav ??= Loop(2.0, Crickets);
+        if (engine is null) _engineWav ??= Loop(1.0, Engine);
         _tickWav ??= Shot(0.02, (t, r) => (r.NextDouble() * 2 - 1) * Math.Exp(-t * 900) * 0.7 + Math.Sin(t * 2 * Math.PI * 3200) * Math.Exp(-t * 600) * 0.4);
         _birdWavs ??= Enumerable.Range(0, 4).Select(Bird).ToArray();
-        _wavesWav ??= Loop(9.0, Waves);
+        if (waves is null) _wavesWav ??= Loop(9.0, Waves);
         _gullWavs ??= Enumerable.Range(0, 3).Select(Gull).ToArray();
         AudioStreamPlayer Bed(string name, AudioStream stream) { var p = new AudioStreamPlayer { Name = name, Stream = stream, VolumeDb = -80, Bus = "Effects", Autoplay = true }; AddChild(p); return p; }
-        _wind = Bed("Wind", _windWav);
-        _hum = Bed("Hum", _humWav);
-        _murmur = Bed("Murmur", _murmurWav);
-        _crickets = Bed("Crickets", _cricketWav);
-        _waves = Bed("Waves", _wavesWav);
+        _wind = Bed("Wind", wind ?? _windWav!);
+        _hum = Bed("Hum", traffic ?? _humWav!);
+        _murmur = Bed("Murmur", crowd ?? _murmurWav!);
+        _crickets = Bed("Crickets", crickets ?? _cricketWav!);
+        _waves = Bed("Waves", waves ?? _wavesWav!);
+        _recorded = wind is not null;
         _gull = new AudioStreamPlayer { Name = "Gull", Bus = "Effects", VolumeDb = -18 };
         AddChild(_gull);
         _birds = new AudioStreamPlayer { Name = "Birds", Bus = "Effects", VolumeDb = -14 };
@@ -48,11 +63,12 @@ public partial class Ambience : Node3D
         AddChild(_tick);
         for (var i = 0; i < _engines.Length; i++)
         {
-            _engines[i] = new AudioStreamPlayer3D { Name = $"Engine{i}", Stream = _engineWav, Bus = "Effects", UnitSize = 7, MaxDistance = 90, VolumeDb = -80, Autoplay = true, AttenuationFilterCutoffHz = 3500 };
+            _engines[i] = new AudioStreamPlayer3D { Name = $"Engine{i}", Stream = engine ?? _engineWav, Bus = "Effects", UnitSize = 7, MaxDistance = 90, VolumeDb = -80, Autoplay = true, AttenuationFilterCutoffHz = 3500 };
             AddChild(_engines[i]);
         }
     }
 
+    private bool _recorded;
     private double _askIn;
     private List<(Vector3 At, float Speed)> _cars = new();
     private int _people;
@@ -72,8 +88,8 @@ public partial class Ambience : Node3D
         var speed = lou.GroundSpeed;
         var night = Flash.Look.TimeOfDay.LampsOn;
         // the wind rises with the speed, and so does its pitch
-        Fade(_wind, speed < 2 ? -60 : Mathf.Lerp(-30, -9, Mathf.Clamp((speed - 2) / 30, 0, 1)), dt);
-        _wind.PitchScale = Mathf.Lerp(0.8f, 1.5f, Mathf.Clamp(speed / 35, 0, 1));
+        Fade(_wind, speed < 2 ? -60 : Mathf.Lerp(-32, _recorded ? -12 : -9, Mathf.Clamp((speed - 2) / 30, 0, 1)), dt);
+        _wind.PitchScale = _recorded ? Mathf.Lerp(0.9f, 1.2f, Mathf.Clamp(speed / 35, 0, 1)) : Mathf.Lerp(0.8f, 1.5f, Mathf.Clamp(speed / 35, 0, 1));
         // the freewheel, ticking with the wheel when he coasts on the bike
         if (lou.Mounted && speed > 1.5f && lou.Coasting)
         {
@@ -99,16 +115,16 @@ public partial class Ambience : Node3D
             if (i < cars.Count)
             {
                 e.GlobalPosition = cars[i].Item1 + Vector3.Up * 0.6f;
-                e.PitchScale = Mathf.Lerp(0.6f, 1.6f, Mathf.Clamp(cars[i].Item2 / 26, 0, 1));
-                e.VolumeDb = Mathf.MoveToward(e.VolumeDb, Mathf.Lerp(-16, -6, Mathf.Clamp(cars[i].Item2 / 20, 0, 1)), 40 * dt);
+                e.PitchScale = Mathf.Lerp(0.7f, 1.5f, Mathf.Clamp(cars[i].Item2 / 26, 0, 1));
+                e.VolumeDb = Mathf.MoveToward(e.VolumeDb, Mathf.Lerp(-20, -10, Mathf.Clamp(cars[i].Item2 / 20, 0, 1)), 40 * dt);
             }
             else e.VolumeDb = Mathf.MoveToward(e.VolumeDb, -80, 60 * dt);
         }
         var busy = CountyTraffic.Instance?.Count ?? 0;
-        Fade(_hum, Mathf.Lerp(-34, -16, Mathf.Clamp(busy / 40f, 0, 1)), dt);
+        Fade(_hum, Mathf.Lerp(-34, _recorded ? -18 : -16, Mathf.Clamp(busy / 40f, 0, 1)), dt);
         // people talking near him
         var people = _people;
-        Fade(_murmur, people == 0 ? -60 : Mathf.Lerp(-30, -13, Mathf.Clamp(people / 14f, 0, 1)), dt);
+        Fade(_murmur, people == 0 ? -60 : Mathf.Lerp(-32, _recorded ? -17 : -13, Mathf.Clamp(people / 14f, 0, 1)), dt);
         // the sea: waves on the shore when the water is near, gulls over it by day
         _seaIn -= delta;
         if (_seaIn <= 0 && County.Instance?.Layout is { } layout)

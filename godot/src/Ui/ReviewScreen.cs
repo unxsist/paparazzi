@@ -34,9 +34,9 @@ public partial class ReviewScreen : CanvasLayer
         // under the mission screen's tabs, over its Close
         var margin = new MarginContainer();
         margin.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        foreach (var (m, px) in new[] { ("margin_left", 36), ("margin_right", 36), ("margin_top", 148), ("margin_bottom", 100) }) margin.AddThemeConstantOverride(m, px);
+        foreach (var (m, px) in new[] { ("margin_left", 36), ("margin_right", 36), ("margin_top", 146), ("margin_bottom", 92) }) margin.AddThemeConstantOverride(m, px);
         _root.AddChild(margin);
-        var column = new VBoxContainer(); column.AddThemeConstantOverride("separation", 18);
+        var column = new VBoxContainer(); column.AddThemeConstantOverride("separation", 12);
         margin.AddChild(column);
 
         var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 28);
@@ -44,21 +44,21 @@ public partial class ReviewScreen : CanvasLayer
 
         // ---- the front page ----
         var page = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 3 };
-        var paper = UiStyle.Box(UiStyle.Paper, 6, 28);
+        var paper = UiStyle.Box(UiStyle.Paper, 6, 22);
         paper.ShadowSize = 18; paper.ShadowColor = new Color(0, 0, 0, 0.45f); paper.ShadowOffset = new Vector2(4, 8);
         page.AddThemeStyleboxOverride("panel", paper);
         body.AddChild(page);
         var pcol = new VBoxContainer(); pcol.AddThemeConstantOverride("separation", 6);
         page.AddChild(pcol);
-        _masthead = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 64, UiStyle.Tabloid), HorizontalAlignment = HorizontalAlignment.Center };
+        _masthead = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 46, UiStyle.Tabloid), HorizontalAlignment = HorizontalAlignment.Center };
         pcol.AddChild(_masthead);
         pcol.AddChild(Rule(3));
         _dateline = new Label { LabelSettings = UiStyle.Text(UiStyle.Mono, 14, UiStyle.Ink), HorizontalAlignment = HorizontalAlignment.Center };
         pcol.AddChild(_dateline);
         pcol.AddChild(Rule(1));
-        _headline = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 42, UiStyle.Ink), AutowrapMode = TextServer.AutowrapMode.WordSmart, HorizontalAlignment = HorizontalAlignment.Center };
+        _headline = new Label { LabelSettings = UiStyle.Text(UiStyle.Anton, 32, UiStyle.Ink), AutowrapMode = TextServer.AutowrapMode.WordSmart, HorizontalAlignment = HorizontalAlignment.Center };
         pcol.AddChild(_headline);
-        var photoBox = new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 260) };
+        var photoBox = new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 180) };
         pcol.AddChild(photoBox);
         _photo = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
         _photo.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -84,11 +84,16 @@ public partial class ReviewScreen : CanvasLayer
         _scoreCard = scoreCard;
         _offersTitle = new Label { Text = Tr("review.offers").ToUpperInvariant(), LabelSettings = UiStyle.Text(UiStyle.Anton, 28, UiStyle.Gold) };
         side.AddChild(_offersTitle);
-        _offers = new VBoxContainer(); _offers.AddThemeConstantOverride("separation", 10);
-        side.AddChild(_offers);
+        _offers = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; _offers.AddThemeConstantOverride("separation", 10);
+        // the offers scroll when there are many (the column must leave the film strip on the screen)
+        var offersScroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+        offersScroll.AddChild(_offers);
+        side.AddChild(offersScroll);
 
         // ---- film strip ----
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 132), HorizontalScrollMode = ScrollContainer.ScrollMode.Auto, VerticalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        // (the film strip must stay on the screen: the new photos are picked there)
+        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 112), HorizontalScrollMode = ScrollContainer.ScrollMode.Auto, VerticalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        scroll.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         column.AddChild(scroll);
         _strip = new HBoxContainer(); _strip.AddThemeConstantOverride("separation", 14);
         scroll.AddChild(_strip);
@@ -112,8 +117,29 @@ public partial class ReviewScreen : CanvasLayer
         _root.Visible = open;
         if (!open) return;
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        if (_selected < 0 && Game.Instance.Album.Photos.Count > 0) _selected = Game.Instance.Album.Photos[^1].Id;
+        // the newest photo not sold yet (the one just taken), else the newest: picking it only the
+        // first time left the album on the first photo, already sold, with the new one hard to find
+        var photos = Game.Instance.Album.Photos;
+        if (photos.Count > 0)
+            _selected = (photos.LastOrDefault(p => !p.Sold && p.Score.HasSubject) ?? photos.LastOrDefault(p => !p.Sold) ?? photos[^1]).Id;
         Rebuild();
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        // the arrows (the pad's d-pad and stick) step along the film strip
+        if (!_root.Visible) return;
+        var step = e.IsActionPressed("ui_left") ? -1 : e.IsActionPressed("ui_right") ? 1 : 0;
+        if (step == 0) return;
+        var photos = Game.Instance.Album.Photos;
+        var i = photos.ToList().FindIndex(p => p.Id == _selected);
+        if (photos.Count == 0) return;
+        i = Math.Clamp(i + step, 0, photos.Count - 1);
+        if (photos[i].Id == _selected) return;
+        _selected = photos[i].Id;
+        Flash.Audio.Sounds.Play("click", -14, 1.2f);
+        Rebuild();
+        GetViewport().SetInputAsHandled();
     }
 
     private void Rebuild()
@@ -125,11 +151,12 @@ public partial class ReviewScreen : CanvasLayer
             var id = p.Id;
             var frame = new PanelContainer();
             frame.AddThemeStyleboxOverride("panel", UiStyle.Box(id == _selected ? UiStyle.Gold : UiStyle.Cream, 3, 6));
-            var btn = new TextureButton { TextureNormal = g.Pictures[id], IgnoreTextureSize = true, StretchMode = TextureButton.StretchModeEnum.KeepAspectCovered, CustomMinimumSize = new Vector2(176, 99) };
+            var btn = new TextureButton { TextureNormal = g.Pictures[id], IgnoreTextureSize = true, StretchMode = TextureButton.StretchModeEnum.KeepAspectCovered, CustomMinimumSize = new Vector2(160, 90) };
             btn.Pressed += () => { _selected = id; Rebuild(); };
             frame.AddChild(btn);
             if (p.Sold) frame.Modulate = new Color(1, 1, 1, 0.55f);
             _strip.AddChild(frame);
+            if (id == _selected) Callable.From(() => { if (IsInstanceValid(frame)) (_strip.GetParent() as ScrollContainer)?.EnsureControlVisible(frame); }).CallDeferred();
         }
         foreach (var c in _bars.GetChildren()) c.QueueFree();
         foreach (var c in _offers.GetChildren()) c.QueueFree();
