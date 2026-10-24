@@ -9,6 +9,8 @@ the shared humanoid skeleton (flashchars2/skeleton.py) with the whole procedural
      Meshy's (made symmetric), toes and heels are measured on the feet, eyes, ears and mouth on the
      head, the hand frame follows the forearm;
   3. our armature is built on those joints and Meshy's weights move over to its bones by name;
+     the fingers, which Meshy's rig does not have, are found on the mesh and get our finger bones
+     and weights (meshy_hands.py);
   4. clips.build_all writes the animations for this body (planted feet, props in the hands, the
      bike's grips and pedals), with the role's personality;
   5. the textures shrink, the eyes and the mouth are found on them (meshy_face.py: the game draws
@@ -40,6 +42,7 @@ from flashchars2 import skeleton as SK  # noqa: E402
 from flashchars2 import util as U  # noqa: E402
 import meshy_face  # noqa: E402
 import meshy_variants  # noqa: E402
+import meshy_hands  # noqa: E402
 
 # Meshy's bones -> ours (several of Meshy's head bones fold into Head)
 MAP = {"Hips": "Hips", "Spine02": "Spine", "Spine01": "Chest", "Spine": "UpperChest", "neck": "Neck",
@@ -66,6 +69,7 @@ def parse():
         top, bottom = (c if c != "-" else None for c in cols.split("/"))
         variants[vname] = (top, bottom)
     return dict(name=a[0], glb=a[1], role=opt("--role", a[0]), tex=int(opt("--tex", "1024")), blink="--no-blink" not in a, variants=variants,
+                hands_only="--hands-only" in a,
                 out=opt("--out", os.path.join(ROOT, "godot", "assets", "models")))
 
 
@@ -318,7 +322,19 @@ def fit(spec, J, m):
 # ---------------------------------------------------------------------------
 # 3. our armature, Meshy's weights
 # ---------------------------------------------------------------------------
-def skinned(built, me, W, names, name):
+def apply_hand(h, F):
+    """The rig's hand (flashchars2.hands.Hand) moved onto the found one: frame, length, finger joints."""
+    h.R = F.R.copy()
+    h.W = F.wrist.copy()
+    h.Lh = F.length
+    for b, (a, t) in F.bones.items():
+        h.joints[b] = (a.copy(), t.copy())
+    h.joints["mcp_Middle"] = F.mcp_middle.copy()
+    h.palm = F.palm.copy()
+    h.palm_normal = F.R[:, 0].copy()
+
+
+def skinned(built, me, W, names, name, found=None):
     arm = CH.make_armature(built)
     obj = bpy.data.objects.new(name + "_mesh", me)
     U.link(obj)
@@ -331,7 +347,24 @@ def skinned(built, me, W, names, name):
         if b is None:
             continue
         ours_w[b] = ours_w.get(b, 0) + W[:, i]
+    # the fingers take their share out of the hand's
+    for F in (found or {}).values():
+        hand = ("Left" if F.side == "l" else "Right") + "Hand"
+        taken = sum(F.weights.values())
+        ours_w[hand] = np.maximum(ours_w.get(hand, 0) - taken, 0)
+        for b, col in F.weights.items():
+            ours_w[b] = col
+    # four influences at most, the strongest, normalised
+    bones_ = list(ours_w)
+    M = np.stack([np.asarray(ours_w[b], np.float32) for b in bones_], 1)
+    if M.shape[1] > 4:
+        cut = np.sort(M, 1)[:, -4][:, None]
+        M = np.where(M >= cut, M, 0)
+    M = M / np.maximum(M.sum(1, keepdims=True), 1e-6)
+    ours_w = {b: M[:, i] for i, b in enumerate(bones_)}
     for b, col in ours_w.items():
+        if not np.any(col > 1e-4):
+            continue
         g = obj.vertex_groups.new(name=b)
         groups[b] = g
         idx = np.nonzero(col > 1e-4)[0]
@@ -412,10 +445,20 @@ def main():
     log("  H %.3f m (top %.3f), head %.3f, shoulders %.3f, hands %.3f, feet %.3f" %
         (m["H"], m["top"], m["hh"], J["LeftArm"][2], m["hand_len_r"], m["toe_r"][1] - m["heel_r"][1]))
     built = fit(spec, J, m)
+    # the fingers (Meshy's rig has none): found on the mesh, our finger bones placed on them
+    found = {}
+    for side, S_ in (("l", "Left"), ("r", "Right")):
+        F = meshy_hands.detect(me, P, W, names, J[S_ + "Hand"], J[S_ + "ForeArm"], side,
+                               debug=os.path.join(ROOT, "build", "tmp", "meshy_hands", "%s_%s.png" % (name, side)))
+        found[side] = F
+        log("  %s hand: %s fingers%s, length %.3f" % (S_.lower(), "fused" if F.fused else "4", "" if F.thumb_found else ", thumb drawn in", F.length))
+        apply_hand(built.hands[side], F)
+    if o["hands_only"]:
+        return
     bpy.data.objects.remove(mesh)
     bpy.data.objects.remove(marm)
     bpy.context.view_layer.update()
-    arm, obj = skinned(built, me, W, names, name)
+    arm, obj = skinned(built, me, W, names, name, found)
     arm.name = name
     shrink_textures(obj, name, o["tex"])
     face = meshy_face.features(obj, m, name, os.path.join(ROOT, "build", "tmp", "meshy_face"), blink=o["blink"])

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-10-24 (4)
+
+The Meshy rigs stop at the wrist, so every hand stayed open and flat: no
+fist when running, no grip on the camera, the phone or the selfie stick, no pointing. The
+conversion now finds the fingers on each character's mesh (blender/meshy_hands.py, with scipy): the
+hand seen flat in its palm's plane, the thumb as what rises past the fingers' edge on the thumb's
+side, the four fingers where the silhouette parts into strips (or in equal bands where they are
+drawn together), the knuckles a little behind the gaps. Our finger bones go along them and each
+finger's vertices get weights down its three bones, blended at the knuckle and shared with the next
+finger near the gap; the animations curl them about the hand's own axes. All twenty Meshy
+characters have working fingers.
+
 ## 2026-10-24 (3)
 
 Phase 1 of the plan: faces that blink and talk again, turning wheels, the crowd and the BMX as
