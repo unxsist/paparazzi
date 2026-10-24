@@ -26,13 +26,14 @@ public partial class CelebCar : Node3D
 
     public override void _Ready()
     {
-        _model = Kit.Instance(Model, new Vector3(2, 1.5f, Model == "car_limo" ? 7.6f : 4.8f), "suit_black");
+        var size = Kit.Vehicles.GetValueOrDefault(Model, new Vector3(2, 1.5f, 4.8f));
+        _model = Kit.Instance(Model, size, "suit_black");
         AddChild(_model);
-        _length = Model == "car_limo" ? 7.6f : 4.8f;
+        _length = size.Z;
         _body = new AnimatableBody3D { CollisionLayer = 1, CollisionMask = 0, SyncToPhysics = false };
         _body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(2, 1.5f, _length) }, Position = new Vector3(0, 0.75f, 0) });
         AddChild(_body);
-        foreach (var w in new[] { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr" })
+        foreach (var w in new[] { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "wheel_rl2", "wheel_rr2" })
             if (_model.FindChild(w, true, false) is Node3D wn) _wheels.Add(wn);
         Hide(true);
     }

@@ -1,5 +1,33 @@
 # Changelog
 
+## 2026-10-24 (2)
+
+A quality pass on the characters: Lou, every important character and the vehicles are Meshy models now.
+- Lou is a Meshy model now. Meshy rigs it (its auto-rig: 24 bones and skin weights), and a new
+  step (blender/meshy_import.py) puts it on the game's skeleton: the model turns to face forward,
+  its arms come down from the T-pose into the rig's rest, the body layout is fitted to its joints
+  (feet, hands, eyes, ears and mouth measured on the mesh), Meshy's weights move to our bones, and
+  the procedural animation set is made for this body: all 25 clips, feet planted, the camera and
+  the phone in his hands, the bike's grips and pedals. His camera stays on its strap (it is part
+  of the model).
+- Aria Vale, Dirk Steelman, Kiki Belmont, Vic Castellano and the bodyguard are new Meshy models,
+  and Mum, Benny and Dolores have models of their own at last (they wore crowd bodies). Each began
+  as a reference image in the look of Lou (Meshy's image to image, Lou as the style
+  reference), then a 3D model and the rig; each keeps its personality in the animations (Aria's
+  catwalk, Dirk's swagger, the bodyguard's weight). The faces are painted into the models' colour
+  maps, so they no longer blink or talk.
+- The vehicles are Meshy models too: sedan, SUV, convertible, taxi, limousine, delivery van, taco
+  truck, city bus, tour bus and the parked scooter, in the county's colours. A second step
+  (blender/meshy_vehicle.py) turns and sizes them and cuts the wheels out so they spin and steer
+  (found where each side touches the ground, the tyre's radius from the curve of its lower edge);
+  the SUV, the taco truck and the tour bus keep theirs in the body. The cartoon vehicles are
+  chunkier and a little shorter than the old ones; traffic, parking and colliders use their real
+  sizes from one table (Kit.Vehicles).
+- The surface shader takes the models' normal maps and, on the vehicles, their roughness and metal
+  maps (paint shines, tyres do not); the title's polaroids and the mission screen's portraits frame
+  each head by its size.
+- The background crowd and the BMX stay procedural for now (the BMX fits Lou's ride animation).
+
 ## 2026-10-24 (1)
 
 A new direction for the in-game UI and the mission overviews (docs/art/concept/12_game_ui.png):

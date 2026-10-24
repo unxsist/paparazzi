@@ -514,7 +514,7 @@ def bisect(obj, co, no, geom_filter=None):
 # ---------------------------------------------------------------------------
 # export / glb
 # ---------------------------------------------------------------------------
-def export_glb(root, path, animations=True, morph=True, extras=False):
+def export_glb(root, path, animations=True, morph=True, extras=False, images="AUTO", quality=90):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     objs = hierarchy(root)
     select_only(objs, active=root)
@@ -546,6 +546,9 @@ def export_glb(root, path, animations=True, morph=True, extras=False):
         export_all_vertex_colors=False,
         export_rest_position_armature=True,
         export_hierarchy_full_collections=False,
+        export_image_format=images,          # the Meshy models: JPEG (their textures were 16 MB as PNG)
+        export_jpeg_quality=quality,
+        export_image_quality=quality,
     )
     if animations:
         kwargs.update(

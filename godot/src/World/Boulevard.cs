@@ -452,7 +452,7 @@ public partial class Boulevard : Node3D
             var model = models[(int)(_rng.Randi() % (uint)models.Length)];
             // North parking faces -X (the north half drives west), south faces +X.
             var yaw = side < 0 ? Mathf.Pi / 2 : -Mathf.Pi / 2;
-            Prop(model, new Vector3(x, 0, side * ParkingZ), yaw, new Vector3(1.9f, 1.5f, 4.6f), model == "car_taxi" ? "mustard" : "sky", new Vector3(1.9f, 1.5f, 4.6f));
+            Prop(model, new Vector3(x, 0, side * ParkingZ), yaw, Kit.Vehicles[model], model == "car_taxi" ? "mustard" : "sky", Kit.Vehicles[model]);
         }
     }
 

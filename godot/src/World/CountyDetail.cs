@@ -207,17 +207,14 @@ public partial class CountyDetail : Node3D
         "cafe_set" => new Vector2(1.5f, 1.5f),
         "planter_flowers" => new Vector2(1.4f, 0.6f),
         "bike_rack" => new Vector2(2.0f, 0.6f),
-        "scooter_parked" => new Vector2(0.6f, 1.6f),
+        "scooter_parked" or "car_sedan" or "car_taxi" or "car_convertible" or "car_suv" or "van_delivery" or "truck_tacos"
+            => new Vector2(Kit.Vehicles[asset].X, Kit.Vehicles[asset].Z),
         "curb_bins" => new Vector2(2.0f, 0.7f),
         "newsstand_kiosk" => new Vector2(2.4f, 1.6f),
         "flower_stand" => new Vector2(2.2f, 1.2f),
         "hotdog_cart" => new Vector2(1.8f, 1.0f),
         "fruit_cart" => new Vector2(2.6f, 1.4f),
         "velvet_rope_pair" => new Vector2(1.5f, 0.3f),
-        "car_sedan" or "car_taxi" or "car_convertible" => new Vector2(1.9f, 4.6f),
-        "car_suv" => new Vector2(2.0f, 4.9f),
-        "van_delivery" => new Vector2(2.1f, 5.6f),
-        "truck_tacos" => new Vector2(2.3f, 6.9f),
         _ => new Vector2(0.6f, 0.6f),
     };
 

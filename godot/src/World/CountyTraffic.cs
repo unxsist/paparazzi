@@ -24,11 +24,11 @@ public partial class CountyTraffic : Node3D
 
     private static readonly (string Model, Vector3 Size, float Weight)[] Models =
     {
-        ("car_sedan", new(1.9f, 1.45f, 4.6f), 4), ("car_taxi", new(1.9f, 1.55f, 4.8f), 2.2f), ("car_suv", new(2.0f, 1.8f, 4.9f), 3),
-        ("car_convertible", new(1.9f, 1.3f, 4.7f), 1.4f), ("van_delivery", new(2.1f, 2.5f, 5.6f), 1.2f), ("car_limo", new(2.0f, 1.5f, 7.6f), 0.3f),
-        ("bus_tour", new(2.6f, 3.6f, 11f), 0.25f),
+        ("car_sedan", Kit.Vehicles["car_sedan"], 4), ("car_taxi", Kit.Vehicles["car_taxi"], 2.2f), ("car_suv", Kit.Vehicles["car_suv"], 3),
+        ("car_convertible", Kit.Vehicles["car_convertible"], 1.4f), ("van_delivery", Kit.Vehicles["van_delivery"], 1.2f), ("car_limo", Kit.Vehicles["car_limo"], 0.3f),
+        ("bus_tour", Kit.Vehicles["bus_tour"], 0.25f),
         // the city's own: a route bus (the avenues and the boulevard) and a taco truck
-        ("bus_city", new(2.6f, 3.3f, 12.3f), 0.45f), ("truck_tacos", new(2.3f, 3.3f, 6.9f), 0.35f),
+        ("bus_city", Kit.Vehicles["bus_city"], 0.45f), ("truck_tacos", Kit.Vehicles["truck_tacos"], 0.35f),
     };
 
     private sealed class Car

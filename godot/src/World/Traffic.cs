@@ -32,10 +32,10 @@ public partial class Traffic : Node3D
 
     private static readonly (string Model, Vector3 Size, string Colour, float Weight, bool Outer)[] Models =
     {
-        ("car_taxi", new(1.9f, 1.55f, 4.8f), "mustard", 3, false), ("car_sedan", new(1.9f, 1.45f, 4.6f), "sky", 3, false),
-        ("car_suv", new(2.0f, 1.8f, 4.9f), "dark_metal", 2, false), ("car_convertible", new(1.9f, 1.3f, 4.7f), "mint", 1.5f, false),
-        ("car_limo", new(2.0f, 1.5f, 7.6f), "suit_black", 0.5f, false), ("van_delivery", new(2.1f, 2.5f, 5.6f), "white", 1, true),
-        ("bus_tour", new(2.6f, 3.6f, 11f), "red", 0.6f, true),
+        ("car_taxi", Kit.Vehicles["car_taxi"], "mustard", 3, false), ("car_sedan", Kit.Vehicles["car_sedan"], "sky", 3, false),
+        ("car_suv", Kit.Vehicles["car_suv"], "dark_metal", 2, false), ("car_convertible", Kit.Vehicles["car_convertible"], "mint", 1.5f, false),
+        ("car_limo", Kit.Vehicles["car_limo"], "suit_black", 0.5f, false), ("van_delivery", Kit.Vehicles["van_delivery"], "white", 1, true),
+        ("bus_tour", Kit.Vehicles["bus_tour"], "red", 0.6f, true),
     };
 
     private readonly List<Car> _cars = new();
@@ -71,7 +71,7 @@ public partial class Traffic : Node3D
             Cruise = _rng.RandfRange(8.5f, 12f) - lane * 0.8f - (pick.Outer ? 2 : 0),
         };
         car.Speed = car.Cruise;
-        foreach (var w in new[] { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr" })
+        foreach (var w in new[] { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "wheel_rl2", "wheel_rr2" })
             if (node.FindChild(w, true, false) is Node3D wn) car.Wheels.Add(wn);
         _cars.Add(car);
         Place(car);

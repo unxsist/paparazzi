@@ -59,7 +59,7 @@ public static class HudKit
     /// <summary>The model a person's portrait is made from.</summary>
     public static string? ModelOf(string? who) => who switch
     {
-        "lou" => "lou", "rosa" => "crowd_local_f_b", "benny" => "crowd_vendor_b", "dolores" => "crowd_local_f_c", "vic" => "rival_vic",
+        "lou" => "lou", "rosa" => "contact_rosa", "benny" => "contact_benny", "dolores" => "contact_dolores", "vic" => "rival_vic",
         "aria_vale" => "celeb_aria", "dirk_steelman" => "celeb_dirk", "kiki_belmont" => "celeb_kiki", _ => null,
     };
 

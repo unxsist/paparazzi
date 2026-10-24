@@ -51,12 +51,18 @@ public partial class PortraitStudio : SubViewport
         var sk = model.FindChildren("*", "Skeleton3D", true, false).OfType<Skeleton3D>().FirstOrDefault();
         var bone = sk?.FindBone("Head") ?? -1;
         if (sk is not null && bone >= 0) head = sk.GlobalTransform * sk.GetBoneGlobalRest(bone).Origin;
+        // the head from the neck (the Head bone) to the crown (the top of the model): the Meshy
+        // characters' heads are bigger than the old ones, so the framing follows its size
+        var top = head.Y + 0.3f;
+        foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            if (mi.Mesh is not null) top = Mathf.Max(top, (mi.GlobalTransform * mi.GetAabb()).End.Y);
+        var hh = Mathf.Clamp(top - head.Y, 0.22f, 0.6f);
         // frame the face a little high, the shoulders at the bottom edge
-        var aim = head + new Vector3(0, 0.05f, 0);
+        var aim = head + new Vector3(0, hh * 0.38f, 0);
         var camera = new Camera3D { Fov = 24, Near = 0.05f, Far = 20, Current = true };
         AddChild(camera);
-        camera.Position = aim + new Vector3(0, 0.05f, 1.3f);
-        camera.LookAt(aim - new Vector3(0, 0.08f, 0), Vector3.Up);
+        camera.Position = aim + new Vector3(0, hh * 0.1f, hh * 4.6f);
+        camera.LookAt(aim - new Vector3(0, hh * 0.12f, 0), Vector3.Up);
 
         AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-28, 32, 0), LightEnergy = 1.6f, LightColor = new Color(1f, 0.82f, 0.62f), ShadowEnabled = true });
         AddChild(new OmniLight3D { Position = aim + new Vector3(-1.4f, 0.2f, 1.2f), LightEnergy = 0.7f, OmniRange = 6, LightColor = new Color(0.8f, 0.86f, 1f) });

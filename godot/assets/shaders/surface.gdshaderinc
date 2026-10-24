@@ -22,6 +22,13 @@ uniform float metallic : hint_range(0.0, 1.0) = 0.0;
 uniform float specular : hint_range(0.0, 1.0) = 0.5;
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_albedo_texture = false;
+// a tangent-space normal map in the model's own UVs (the Meshy characters and vehicles)
+uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool use_normal_texture = false;
+uniform float normal_texture_strength = 1.0;
+// and its occlusion-roughness-metal map (glTF packing: G roughness, B metal): the vehicles' paint shines, their tyres do not
+uniform sampler2D orm_texture : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool use_orm_texture = false;
 uniform sampler2D detail_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D detail_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_detail_albedo = false;
@@ -157,13 +164,20 @@ void fragment() {
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.2;
 	// Wet goes glossy, not mirror-perfect: a little roughness lets lamps and neon smear into highlights.
-	ROUGHNESS = mix(clamp(roughness + grime * 0.12 - wear * 0.1, 0.03, 1.0), 0.09, smoothstep(0.0, 0.6, wet));
+	float rough = roughness;
+	float metal = metallic;
+	if (use_orm_texture) {
+		vec3 orm = texture(orm_texture, UV).rgb;
+		rough = orm.g;
+		metal = orm.b;
+	}
+	ROUGHNESS = mix(clamp(rough + grime * 0.12 - wear * 0.1, 0.03, 1.0), 0.09, smoothstep(0.0, 0.6, wet));
 	// Seen from high above, real water reflects only a few percent; puddle cores get an art-directed
 	// mirror so the street's reflections read from the game camera, as in the concept. With the
 	// street mirror on, that comes from the mirror and the probes only add a little.
 	bool mirrored = planar > 0.0 && planar_on > 0.0 && main_view && !mirror_pass && n.y > 0.8;
 	float core = smoothstep(0.55, 0.95, wet);
-	METALLIC = mix(metallic, mirrored ? 0.12 : 0.35, core);
+	METALLIC = mix(metal, mirrored ? 0.12 : 0.35, core);
 	ALBEDO = mix(ALBEDO, vec3(0.32, 0.31, 0.3) * dot(ALBEDO, vec3(0.333)) * 2.0, core * 0.6);
 	SPECULAR = mix(specular, 0.8, wet);
 #ifdef FACE
@@ -186,6 +200,10 @@ void fragment() {
 		tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
 		wn = normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+	}
+	if (use_normal_texture) {
+		NORMAL_MAP = texture(normal_texture, UV).rgb;
+		NORMAL_MAP_DEPTH = normal_texture_strength;
 	}
 	if (emission_mode == 1) {
 		EMISSION = v_albedo * emission_energy * mix(0.4, 9.0, neon_level) * lit;

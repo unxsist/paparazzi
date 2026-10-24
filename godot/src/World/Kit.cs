@@ -24,6 +24,18 @@ public static class Kit
         ["pink"] = new Color("#ff7bc2"), ["leather"] = new Color("#4a3426"), ["khaki"] = new Color("#b9a77a"),
     };
 
+    /// <summary>
+    /// The vehicles' sizes: width, height, length in metres (the Meshy models, measured from
+    /// blender/meshy_vehicle.py's exports). Traffic spacing, colliders and parking all read these.
+    /// </summary>
+    public static readonly Dictionary<string, Vector3> Vehicles = new()
+    {
+        ["car_sedan"] = new(1.86f, 1.76f, 4.24f), ["car_taxi"] = new(2.16f, 1.98f, 3.95f), ["car_suv"] = new(1.97f, 2.29f, 4.0f),
+        ["car_convertible"] = new(1.97f, 1.63f, 4.08f), ["car_limo"] = new(2.26f, 1.74f, 6.7f), ["van_delivery"] = new(2.05f, 2.94f, 4.83f),
+        ["truck_tacos"] = new(3.0f, 3.98f, 5.06f), ["bus_city"] = new(3.4f, 3.91f, 10.87f), ["bus_tour"] = new(3.08f, 4.12f, 7.87f),
+        ["scooter_parked"] = new(0.81f, 1.28f, 1.74f),
+    };
+
     /// <summary>Meta on an instanced kit model's root: the asset's name.</summary>
     public const string AssetMeta = "kit_asset";
 

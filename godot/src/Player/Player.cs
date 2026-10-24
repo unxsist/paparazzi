@@ -257,6 +257,8 @@ public partial class Player : CharacterBody3D
         // (clear of the swinging arm), the lens tipped down to the pavement
         var lens = new Basis(Vector3.Right, Mathf.DegToRad(-72)) * (skelToModel.Basis * aimBasis).Orthonormalized();
         var want = new Transform3D(lens, new Vector3(-0.07f, 0.74f, -0.14f));
+        // (a Meshy model has its camera on its strap already, part of the mesh: no second one at the hip)
+        if (Baked(Model)) { _handCamera.Visible = false; return; }
         var hip = new BoneAttachment3D { Name = "CameraAtHip", BoneName = "Hips" };
         skeleton.AddChild(hip);
         _hipCamera = Kit.Instance("camera_dslr", Vector3.One, character: true);
@@ -264,6 +266,10 @@ public partial class Player : CharacterBody3D
         _hipCamera.Transform = skeleton.GetBoneGlobalRest(hips).AffineInverse() * skelToModel.AffineInverse() * want;
         _handCamera.Visible = false;
     }
+
+    /// <summary>A Meshy model (blender/meshy_import.py): its props are part of its one baked mesh.</summary>
+    private static bool Baked(Node model) => model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()
+        .Any(mi => mi.Mesh is { } m && m.GetSurfaceCount() > 0 && m.SurfaceGetMaterial(0)?.ResourceName.StartsWith("meshy_") == true);
 
     public void SetMounted(bool mounted)
     {

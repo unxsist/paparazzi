@@ -148,6 +148,11 @@ High-end PC first at full look; quality presets and Steam Deck later.
 
 ## Production
 
-All assets are procedural Blender Python, built from many smaller parts (`blender/`). Conventions
-and the asset list are in `docs/art/ASSET_SPEC.md`. Every visual change is judged as a capture
-from the gameplay camera next to the concept.
+The world (buildings, props, the crowd, the BMX) is procedural Blender Python, built from many
+smaller parts (`blender/`). The story's characters and the vehicles are Meshy models (since 2026-10-24): each began as a reference image in the look of Lou (Meshy's image-to-image with renders of Lou as the style reference), a 3D model from it
+and the humanoid auto-rig; `blender/meshy_import.py` puts a character on the shared skeleton with
+the procedural animation set fitted to its body, `blender/meshy_vehicle.py` turns, sizes and cuts
+the wheels out of a vehicle. Faces are baked into their
+textures: they do not blink or talk. Conventions and the asset list are in
+`docs/art/ASSET_SPEC.md`. Every visual change is judged as a capture from the gameplay camera next
+to the concept.

@@ -27,7 +27,7 @@ public static class Surfaces
         float? Roughness = null, float? Metallic = null, float Specular = 0.5f, float Sss = 0, float Clearcoat = 0, float Rim = 0,
         bool DoubleSided = false, float AoAlbedo = 0.35f,
         float Wet = 0, float Porosity = 0.5f, float Puddles = 0, float ClearcoatRoughness = 0.08f, float Planar = 0,
-        Color? GrimeTint = null, bool TintByAlpha = false);
+        Color? GrimeTint = null, bool TintByAlpha = false, float NormalMap = 1f);
 
     // Character skin tints from the vertex colours (blender/flashchars2/character.py skin_tints): a cool
     // five o'clock shadow and a warm blush; the same colours as the Blender previews.
@@ -65,6 +65,10 @@ public static class Surfaces
         ["soil"] = new(Wear: 0, Grime: 0.2f, Roughness: 0.95f),
         // grime 1/0.55: the shader scales B by 0.55 when there is no detail texture, so B is the tint amount
         ["skin"] = new(Wear: 0, Grime: 1.8f, Sss: 0.22f, Rim: 0.08f, AoAlbedo: 0.45f, GrimeTint: Stubble, TintByAlpha: true),
+        // the Meshy models (blender/meshy_import.py): one baked colour map and a normal map for the whole body
+        ["meshy"] = new(Wear: 0, Grime: 0, Roughness: 0.72f, Specular: 0.4f, Sss: 0.12f, Rim: 0.07f, AoAlbedo: 0f, NormalMap: 0.8f),
+        // the Meshy vehicles: their own roughness and metal maps, a light clearcoat on the paint
+        ["meshyvehicle"] = new(Wear: 0, Grime: 0.05f, Specular: 0.5f, Clearcoat: 0.35f, ClearcoatRoughness: 0.08f, AoAlbedo: 0f, NormalMap: 0.8f),
         // sunglasses lenses: glossy and dark; near-mirror smooth so a low sun shows as a small glint, not a lens-wide glow
         ["lens"] = new(Wear: 0, Grime: 0, Roughness: 0.04f, Specular: 0.1f, AoAlbedo: 0f),
         ["hair"] = new(Wear: 0.15f, Grime: 0, Rim: 0.08f),
@@ -112,6 +116,8 @@ public static class Surfaces
         var colour = std?.AlbedoColor ?? new Color(0.8f, 0.8f, 0.8f);
         m.SetShaderParameter("albedo", colour);
         if (std?.AlbedoTexture is { } at) { m.SetShaderParameter("albedo_texture", at); m.SetShaderParameter("use_albedo_texture", true); }
+        if (std?.RoughnessTexture is { } rt && surface.StartsWith("meshy")) { m.SetShaderParameter("orm_texture", rt); m.SetShaderParameter("use_orm_texture", true); }
+        if (std?.NormalTexture is { } nt && std.NormalEnabled) { m.SetShaderParameter("normal_texture", nt); m.SetShaderParameter("use_normal_texture", true); m.SetShaderParameter("normal_texture_strength", recipe.NormalMap); }
         m.SetShaderParameter("roughness", recipe.Roughness ?? std?.Roughness ?? 0.7f);
         m.SetShaderParameter("metallic", recipe.Metallic ?? std?.Metallic ?? 0f);
         m.SetShaderParameter("specular", recipe.Specular);
