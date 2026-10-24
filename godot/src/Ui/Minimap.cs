@@ -9,26 +9,27 @@ namespace Flash.Ui;
 /// <summary>
 /// The minimap in the corner: the county round Lou, turned with the camera (what is ahead is up),
 /// zooming out as he speeds up; the GPS route to the objective along the roads, the objective's pin
-/// (on the rim when it is further), the people the story sends him to, the stars nearby, north on the
-/// rim; under it the neighbourhood he is in and, riding, his speed.
+/// (on the rim when it is further), badges for the stars nearby (gold, a camera), the day's
+/// sightings (dark, a camera) and the people the story sends him to (teal), north on the rim; over
+/// its foot, on a pill, the neighbourhood he is in (it pops when he rides into another).
 /// </summary>
 public partial class Minimap : Control
 {
     public const float Radius = 122;
+    /// <summary>The disc and the name's pill over its foot.</summary>
+    public const float Height = Radius * 2 + 24;
     private Control _mask = null!, _map = null!, _rim = null!;
-    private Label _place = null!, _speed = null!;
+    private PanelContainer _pill = null!;
+    private Label _place = null!;
     private float _scale = 1.1f;   // pixels per metre
     private float _turn;
     private double _placeIn;
     private string _hood = "";
 
-    /// <summary>The neighbourhood Lou entered (for the HUD's big title), or empty.</summary>
-    public event Action<string>? Entered;
-
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        CustomMinimumSize = new Vector2(Radius * 2, Radius * 2 + 54);
+        CustomMinimumSize = new Vector2(Radius * 2, Height);
         // a soft shadow under the disc
         var shadow = new Control { Size = new Vector2(Radius * 2, Radius * 2), MouseFilter = MouseFilterEnum.Ignore };
         shadow.Draw += () => { for (var i = 0; i < 8; i++) shadow.DrawCircle(new Vector2(Radius + 3, Radius + 8), Radius + 10 - i * 1.5f, new Color(0, 0, 0, 0.045f)); };
@@ -43,18 +44,34 @@ public partial class Minimap : Control
         _rim = new Control { Size = _mask.Size, MouseFilter = MouseFilterEnum.Ignore };
         _rim.Draw += DrawRim;
         AddChild(_rim);
-        _place = new Label
-        {
-            Position = new Vector2(0, Radius * 2 + 6), Size = new Vector2(Radius * 2, 24), HorizontalAlignment = HorizontalAlignment.Center,
-            LabelSettings = UiStyle.Text(UiStyle.Anton, 20, UiStyle.Cream, 6, new Color(UiStyle.Ink, 0.85f)),
-        };
-        AddChild(_place);
-        _speed = new Label
-        {
-            Position = new Vector2(-6, Radius * 2 - 40), Size = new Vector2(90, 40), HorizontalAlignment = HorizontalAlignment.Right,
-            LabelSettings = UiStyle.Text(UiStyle.Anton, 30, UiStyle.Gold, 7, new Color(UiStyle.Ink, 0.9f)),
-        };
-        AddChild(_speed);
+        // the neighbourhood's name: a red pin and the name in caps on a dark pill over the disc's foot
+        _pill = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _pill.AddThemeStyleboxOverride("panel", HudKit.Pill(radius: 14, padX: 12, padY: 6, edge: 0.75f));
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("separation", 8);
+        row.AddChild(new Icon { Glyph = "pin", Colour = new Color("#f0403f"), Inner = HudKit.Panel, CustomMinimumSize = new Vector2(20, 24), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        _place = new Label { LabelSettings = UiStyle.Text(UiStyle.Nunito(900), 18, UiStyle.Cream), VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
+        row.AddChild(_place);
+        _pill.AddChild(row);
+        _pill.Resized += Place;
+        AddChild(_pill);
+    }
+
+    /// <summary>The pill centred under the disc, half over its rim.</summary>
+    private void Place()
+    {
+        _pill.Size = _pill.GetCombinedMinimumSize();
+        _pill.Position = new Vector2(Radius - _pill.Size.X / 2, Radius * 2 - _pill.Size.Y * 0.55f);
+        _pill.PivotOffset = _pill.Size / 2;
+    }
+
+    /// <summary>A new neighbourhood: the pill pops and glows gold for a moment.</summary>
+    private void Pop()
+    {
+        _pill.Scale = new Vector2(1.18f, 1.18f);
+        _pill.Modulate = new Color(1.5f, 1.3f, 0.9f, 1);
+        var tw = CreateTween();
+        tw.TweenProperty(_pill, "scale", Vector2.One, 0.45f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tw.Parallel().TweenProperty(_pill, "modulate", Colors.White, 0.9f);
     }
 
     private static Vector2 V(Vec2 p) => new((float)p.X, (float)p.Z);
@@ -72,8 +89,6 @@ public partial class Minimap : Control
         _turn = Mathf.LerpAngle(_turn, want, 1 - Mathf.Exp(-10 * dt));
         var speed = lou.GroundSpeed;
         _scale = Mathf.Lerp(_scale, Mathf.Lerp(1.15f, 0.42f, Mathf.Clamp((speed - 4) / 26, 0, 1)), 1 - Mathf.Exp(-2.5f * dt));
-        _speed.Visible = lou.Mounted && speed > 1;
-        _speed.Text = $"{speed * 3.6f:0}";
         var here = V(county.ToCounty(lou.GlobalPosition));
         // the neighbourhood
         _placeIn -= delta;
@@ -88,7 +103,9 @@ public partial class Minimap : Control
                 var first = _hood.Length == 0;
                 _hood = name;
                 _place.Text = name;
-                if (!first && name.Length > 0) Entered?.Invoke(name);
+                _pill.Visible = name.Length > 0;
+                Callable.From(Place).CallDeferred();
+                if (!first && name.Length > 0) Pop();
             }
         }
         _map.QueueRedraw();
@@ -134,13 +151,6 @@ public partial class Minimap : Control
             _map.DrawCircle(p, 3.5f, UiStyle.Ink);
             _map.DrawCircle(p, 2, UiStyle.Cream);
         }
-        // Lou: an arrow, pointing where he faces
-        var c = new Vector2(Radius, Radius);
-        var f3 = lou.Facing;
-        var f = new Vector2(f3.X, f3.Z).Normalized().Rotated(_turn);
-        var s = new Vector2(-f.Y, f.X);
-        _map.DrawColoredPolygon(new[] { c + f * 12, c - f * 8 + s * 8, c - f * 4, c - f * 8 - s * 8 }, UiStyle.Ink);
-        _map.DrawColoredPolygon(new[] { c + f * 9, c - f * 6 + s * 6, c - f * 3, c - f * 6 - s * 6 }, UiStyle.Gold);
     }
 
     private void DrawRim()
@@ -149,60 +159,72 @@ public partial class Minimap : Control
         var lou = Flash.Player.Player.Instance;
         if (county?.Layout is null || lou is null) return;
         var c = new Vector2(Radius, Radius);
-        // the glass: a light sweep over the top, the rim, ticks every eighth of the compass
-        _rim.DrawArc(c, Radius - 14, Mathf.Pi * 1.1f, Mathf.Pi * 1.9f, 48, new Color(1, 1, 1, 0.10f), 16, true);
-        _rim.DrawArc(c, Radius - 1, 0, Mathf.Tau, 96, UiStyle.Ink, 6, true);
-        _rim.DrawArc(c, Radius - 4, 0, Mathf.Tau, 96, new Color(UiStyle.Gold, 0.9f), 2, true);
-        for (var i = 0; i < 8; i++)
-        {
-            var d = new Vector2(0, -1).Rotated(_turn + i * Mathf.Pi / 4);
-            _rim.DrawLine(c + d * (Radius - 5), c + d * (Radius - (i % 2 == 0 ? 13 : 9)), new Color(UiStyle.Cream, 0.85f), 2, true);
-        }
+        // the rim: dark outside, a gold ring within
+        _rim.DrawArc(c, Radius - 3, 0, Mathf.Tau, 96, UiStyle.Ink, 7, true);
+        _rim.DrawArc(c, Radius - 7.5f, 0, Mathf.Tau, 96, UiStyle.Gold, 3, true);
+        _rim.DrawArc(c, Radius - 9.5f, 0, Mathf.Tau, 96, new Color(UiStyle.Ink, 0.35f), 1.5f, true);
         var here = V(county.ToCounty(lou.GlobalPosition));
         // north
-        var north = c + new Vector2(0, -1).Rotated(_turn) * (Radius - 2);
-        _rim.DrawCircle(north, 11, UiStyle.Ink);
-        _rim.DrawString(UiStyle.Anton, north + new Vector2(-5, 7), "N", HorizontalAlignment.Left, -1, 17, UiStyle.Cream);
-        // the stars about (gold) and the people the story sends Lou to (teal); further ones on the rim
+        var north = c + new Vector2(0, -1).Rotated(_turn) * (Radius - 4);
+        _rim.DrawCircle(north, 14, UiStyle.Ink);
+        _rim.DrawArc(north, 13, 0, Mathf.Tau, 24, new Color(UiStyle.Gold, 0.6f), 1.5f, true);
+        var nw = UiStyle.Nunito(900).GetStringSize("N", HorizontalAlignment.Left, -1, 16).X;
+        _rim.DrawString(UiStyle.Nunito(900), north + new Vector2(-nw / 2, 6), "N", HorizontalAlignment.Left, -1, 16, UiStyle.Cream);
+        // the stars about (a gold badge with a camera), the people the story sends Lou to (teal); further ones on the rim
         foreach (var celeb in Celeb.All)
         {
             if (celeb.InCar || !celeb.Visible) continue;
             var at = V(county.ToCounty(celeb.GlobalPosition));
             if ((at - here).Length() > 450) continue;
-            Icon(Clamp(ToMap(at, here), c, out var onRim), UiStyle.Gold, true, onRim);
+            Badge(Clamp(ToMap(at, here), c, out var onRim), UiStyle.Gold, "camera_fill", UiStyle.Ink, onRim);
         }
         if (Flash.Story.MissionDirector.Instance is { } story)
-            foreach (var contact in story.ContactPositions())
+            foreach (var (who, contact) in story.Contacts())
             {
                 var at = V(county.ToCounty(contact));
                 if ((at - here).Length() > 600) continue;
-                Icon(Clamp(ToMap(at, here), c, out var onRim), UiStyle.Teal, false, onRim);
+                Badge(Clamp(ToMap(at, here), c, out var onRim), UiStyle.Ink, who == "rosa" ? "shirt" : "person", new Color("#3fd6c4"), onRim);
             }
-        // the day's sightings, wherever they are: a star on the rim
+        // the day's sightings, wherever they are: a dark badge with a camera on the rim (the one tracked rings)
         if (Flash.Story.MissionDirector.Instance is { } director)
-            foreach (var (at3, _) in director.SightingSpots())
+            foreach (var (at3, job) in director.SightingSpots())
             {
                 var p = Clamp(ToMap(V(county.ToCounty(at3)), here), c, out var onRim);
-                var pulse = 1 + 0.18f * Mathf.Sin((float)Time.GetTicksMsec() / 180f);
-                _rim.DrawCircle(p, 10 * pulse, new Color(UiStyle.Gold, 0.35f));
-                Icon(p, UiStyle.Gold, true, onRim);
+                if (director.Tracked == job.Id)
+                {
+                    var pulse = 1 + 0.18f * Mathf.Sin((float)Time.GetTicksMsec() / 180f);
+                    _rim.DrawCircle(p, 17 * pulse, new Color(UiStyle.Gold, 0.35f));
+                }
+                Badge(p, UiStyle.Ink, "camera_fill", UiStyle.Cream, onRim, UiStyle.Gold);
             }
         // the objective
         if (Flash.Story.MissionDirector.Instance?.Target is { } target)
         {
             var p = Clamp(ToMap(V(county.ToCounty(target)), here), c, out var onRim);
-            _rim.DrawCircle(p + new Vector2(0, -10), 11, UiStyle.Ink);
-            _rim.DrawColoredPolygon(new[] { p, p + new Vector2(-8, -14), p + new Vector2(8, -14) }, UiStyle.Ink);
-            _rim.DrawCircle(p + new Vector2(0, -10), 8.5f, new Color("#ff4f6d"));
-            _rim.DrawCircle(p + new Vector2(0, -10), 3.2f, UiStyle.Cream);
+            Icons.Draw(_rim, "pin", new Rect2(p + new Vector2(-14, -30), new Vector2(28, 32)), UiStyle.Ink, UiStyle.Ink);
+            Icons.Draw(_rim, "pin", new Rect2(p + new Vector2(-11, -27), new Vector2(22, 26)), new Color("#f0403f"), UiStyle.Cream);
             if (onRim)
             {
+                // how far, on a little dark tag on the inside of the pin
                 var metres = (V(county.ToCounty(target)) - here).Length();
                 var text = metres >= 1000 ? $"{metres / 1000:0.0} km" : $"{metres:0} m";
-                _rim.DrawStringOutline(UiStyle.Mono, p + new Vector2(-30, 14), text, HorizontalAlignment.Center, 60, 13, 5, UiStyle.Ink);
-                _rim.DrawString(UiStyle.Mono, p + new Vector2(-30, 14), text, HorizontalAlignment.Center, 60, 13, UiStyle.Cream);
+                var font = UiStyle.Nunito(900);
+                var tw = font.GetStringSize(text, HorizontalAlignment.Left, -1, 13).X;
+                var at = p + (c - p).Normalized() * 30 - new Vector2(tw / 2 + 7, 10);
+                var tag = new StyleBoxFlat { BgColor = HudKit.Panel, AntiAliasing = true, BorderColor = new Color(UiStyle.Gold, 0.5f) };
+                tag.SetCornerRadiusAll(8); tag.SetBorderWidthAll(1);
+                _rim.DrawStyleBox(tag, new Rect2(at, new Vector2(tw + 14, 20)));
+                _rim.DrawString(font, at + new Vector2(7, 15), text, HorizontalAlignment.Left, -1, 13, UiStyle.Cream);
             }
         }
+        // Lou, over everything: a gold kite pointing where he faces, lit on one side
+        var f3 = lou.Facing;
+        var f = new Vector2(f3.X, f3.Z).Normalized().Rotated(_turn);
+        var s = new Vector2(-f.Y, f.X);
+        Vector2 K(float ahead, float side) => c + f * ahead + s * side;
+        _rim.DrawColoredPolygon(new[] { K(17, 0), K(-1, 12.5f), K(-11, 0), K(-1, -12.5f) }, UiStyle.Ink);
+        _rim.DrawColoredPolygon(new[] { K(13.5f, 0), K(0, 9.5f), K(-8, 0) }, new Color("#ffd75e"));
+        _rim.DrawColoredPolygon(new[] { K(13.5f, 0), K(-8, 0), K(0, -9.5f) }, new Color("#e9a521"));
     }
 
     private static Vector2 Clamp(Vector2 p, Vector2 c, out bool onRim)
@@ -212,15 +234,13 @@ public partial class Minimap : Control
         return onRim ? c + d.Normalized() * (Radius - 10) : p;
     }
 
-    private void Icon(Vector2 p, Color colour, bool star, bool onRim)
+    /// <summary>A rounded square badge with a glyph (a gold edge for the dark ones).</summary>
+    private void Badge(Vector2 p, Color bg, string glyph, Color fg, bool onRim, Color? edge = null)
     {
-        _rim.DrawCircle(p, onRim ? 8 : 7, UiStyle.Ink);
-        if (star)
-        {
-            var pts = new Vector2[10];
-            for (var i = 0; i < 10; i++) pts[i] = p + new Vector2(0, -(i % 2 == 0 ? 6.5f : 2.8f)).Rotated(i * Mathf.Pi / 5);
-            _rim.DrawColoredPolygon(pts, colour);
-        }
-        else _rim.DrawCircle(p, 4.5f, colour);
+        var half = onRim ? 12f : 13f;
+        var box = new StyleBoxFlat { BgColor = bg, AntiAliasing = true, BorderColor = edge ?? UiStyle.Ink, ShadowColor = new Color(0, 0, 0, 0.35f), ShadowSize = 3, ShadowOffset = new Vector2(0, 1.5f) };
+        box.SetCornerRadiusAll(6); box.SetBorderWidthAll(edge is null ? 2 : 2);
+        _rim.DrawStyleBox(box, new Rect2(p - new Vector2(half, half), new Vector2(half * 2, half * 2)));
+        Icons.Draw(_rim, glyph, new Rect2(p - new Vector2(half - 5, half - 5), new Vector2(half * 2 - 10, half * 2 - 10)), fg, bg);
     }
 }

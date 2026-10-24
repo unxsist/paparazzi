@@ -4,9 +4,9 @@ using Godot;
 namespace Flash.Ui;
 
 /// <summary>
-/// The story on screen (driven by Story.MissionDirector): the mission tracker under the status
-/// card (the mission, the objective, how far, a tip) and the day's jobs; what Space does here, as a
-/// keycap; messages on Lou's phone; the words of a filmed conversation as subtitles; choices as
+/// The story on screen (driven by Story.MissionDirector): a short note at the top when the objective
+/// changes (the details are on the mission screen, M); what Space does here, as a hint pill;
+/// messages on Lou's phone; the words of a filmed conversation as subtitles; choices as
 /// cards that say which way they push his reputation; a title card when a mission starts, a stamp
 /// when it is done; an arrow at the screen's edge toward an objective out of view. Hidden behind
 /// the viewfinder (photos never show it).
@@ -27,10 +27,12 @@ public partial class StoryUi : CanvasLayer
     public sealed record Option(string Text, string? Tag = null, Color? TagColour = null);
 
     private Control _root = null!;
-    private PanelContainer _tracker = null!, _jobs = null!, _prompt = null!, _box = null!, _choice = null!;
-    private Label _trackTitle = null!, _trackAct = null!, _trackText = null!, _trackDistance = null!, _trackTip = null!, _promptText = null!;
+    private PanelContainer _note = null!, _box = null!, _choice = null!;
+    private HintPill _prompt = null!;
+    private Label _noteTitle = null!, _noteText = null!;
+    private Tween? _noteTween;
     private Label _boxSpeaker = null!, _boxLine = null!, _choiceSpeaker = null!, _choiceLine = null!;
-    private VBoxContainer _jobList = null!, _options = null!;
+    private VBoxContainer _options = null!;
     private PhoneUi _phoneUi = null!;
     private EdgeArrow _arrow = null!;
     private Control _card = null!;
@@ -38,7 +40,7 @@ public partial class StoryUi : CanvasLayer
     private ColorRect _cardRule = null!, _cardBand = null!;
     private Stamp _stamp = null!;
     private Label _stampMoney = null!;
-    private string _jobsKey = "", _objectiveKey = "";
+    private string _objectiveKey = "";
 
     private List<SayLine> _lines = new();
     private bool _talking, _cinematic, _phone;
@@ -65,47 +67,28 @@ public partial class StoryUi : CanvasLayer
         _root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
 
-        // the mission tracker and the day's jobs, under the status card
-        var left = new VBoxContainer { Position = new Vector2(24, 150), MouseFilter = Control.MouseFilterEnum.Ignore };
-        left.AddThemeConstantOverride("separation", 10);
-        _root.AddChild(left);
-        _tracker = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(410, 0) };
-        _tracker.AddThemeStyleboxOverride("panel", HudKit.Card(UiStyle.Tabloid));
-        var tc = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; tc.AddThemeConstantOverride("separation", 3);
-        var head = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        _trackTitle = HudKit.Text("", UiStyle.Anton, 19, UiStyle.Gold);
-        _trackTitle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        _trackAct = HudKit.Text("", UiStyle.Mono, 12, new Color(UiStyle.Cream, 0.5f));
-        _trackAct.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        head.AddChild(_trackTitle); head.AddChild(_trackAct);
-        tc.AddChild(head);
-        _trackText = new Label { LabelSettings = UiStyle.Text(UiStyle.Nunito(800), 20, UiStyle.Cream), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(380, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
-        tc.AddChild(_trackText);
-        _trackDistance = HudKit.Text("", UiStyle.Mono, 15, new Color("#ff8a9b"));
-        tc.AddChild(_trackDistance);
-        _trackTip = new Label { LabelSettings = UiStyle.Text(UiStyle.Nunito(700), 15, new Color("#ffd98a")), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(380, 0), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
-        tc.AddChild(_trackTip);
-        _tracker.AddChild(tc);
-        left.AddChild(_tracker);
-        _jobs = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(410, 0) };
-        _jobs.AddThemeStyleboxOverride("panel", HudKit.Card(UiStyle.Teal, bg: HudKit.NightSoft, padY: 10));
-        _jobList = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; _jobList.AddThemeConstantOverride("separation", 4);
-        _jobList.AddChild(HudKit.Text(Tr("ui.jobs.title"), UiStyle.Anton, 14, new Color(UiStyle.Teal, 0.9f)));
-        _jobs.AddChild(_jobList);
-        left.AddChild(_jobs);
+        // the objective, for a few seconds when it changes: the mission's name over it, a red pin beside it
+        _note = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _note.AddThemeStyleboxOverride("panel", HudKit.Pill(radius: 18, padX: 16, padY: 10));
+        var nr = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; nr.AddThemeConstantOverride("separation", 14);
+        nr.AddChild(new Icon { Glyph = "pin", Colour = new Color("#f0403f"), Inner = HudKit.Panel, CustomMinimumSize = new Vector2(26, 32), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+        var nc = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; nc.AddThemeConstantOverride("separation", -2);
+        _noteTitle = HudKit.Text("", UiStyle.Anton, 17, UiStyle.Gold);
+        _noteText = HudKit.Text("", UiStyle.Nunito(800), 21, UiStyle.Cream);
+        nc.AddChild(_noteTitle); nc.AddChild(_noteText);
+        nr.AddChild(nc);
+        _note.AddChild(nr);
+        _note.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        _note.GrowHorizontal = Control.GrowDirection.Both;
+        _note.OffsetTop = 28;
+        _root.AddChild(_note);
 
-        // what Space does here
-        _prompt = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
-        _prompt.AddThemeStyleboxOverride("panel", HudKit.Card(UiStyle.Gold, top: true, radius: 14, padX: 16, padY: 9));
-        var pr = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; pr.AddThemeConstantOverride("separation", 12);
-        pr.AddChild(HudKit.Keys("Space", "A", 16));
-        _promptText = HudKit.Text("", UiStyle.Nunito(800), 21, UiStyle.Cream);
-        _promptText.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        pr.AddChild(_promptText);
-        _prompt.AddChild(pr);
+        // what Space does here, a hint pill at the foot of the screen in the middle
+        _prompt = HudKit.Hint("Space", "A", "");
+        _prompt.Visible = false;
         _prompt.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
         _prompt.GrowHorizontal = Control.GrowDirection.Both; _prompt.GrowVertical = Control.GrowDirection.Begin;
-        _prompt.OffsetBottom = -140;
+        _prompt.OffsetBottom = -Hud.Margin; _prompt.OffsetTop = -Hud.Margin;
         _root.AddChild(_prompt);
 
         // a conversation that is not filmed (no county round it): a dark box at the foot of the screen
@@ -175,54 +158,33 @@ public partial class StoryUi : CanvasLayer
         return panel;
     }
 
-    // ---------------------------------------------------------------- the tracker
+    // ---------------------------------------------------------------- the objective
 
-    /// <summary>The objective (null: none) with the mission's title, its act and number, how far it is (metres, or null) and a tip (or null).</summary>
+    /// <summary>
+    /// The objective (null: none) with the mission's title (and its act, how far, a tip: the mission
+    /// screen shows those). A new objective shows for a few seconds at the top, with a soft tick.
+    /// </summary>
     public void SetObjective(string? title, string? text, float? metres, string? tip = null, string? act = null)
     {
-        _tracker.Visible = text is not null;
-        _trackTip.Visible = tip is not null && text is not null;
-        if (tip is not null) _trackTip.Text = $"{Tr("ui.tip")}  ·  {tip}";
         if (text is null) return;
-        _trackTitle.Text = (title ?? "").ToUpperInvariant();
-        _trackAct.Text = act ?? "";
-        if (text != _objectiveKey)
-        {
-            // a new objective: it flashes in, with a soft tick
-            var first = _objectiveKey.Length == 0;
-            _objectiveKey = text;
-            _trackText.Text = text;
-            if (!first)
-            {
-                Flash.Audio.Sounds.Play("click", -14, 1.4f);
-                _tracker.Modulate = new Color(1.6f, 1.4f, 1.2f, 1);
-                CreateTween().TweenProperty(_tracker, "modulate", Colors.White, 0.6f).SetTrans(Tween.TransitionType.Sine);
-            }
-        }
-        _trackDistance.Visible = metres is not null;
-        if (metres is { } m) _trackDistance.Text = $"➜  {(m >= 1000 ? $"{m / 1000:0.0} km" : $"{m:0} m")}";
-    }
-
-    /// <summary>The day's open jobs: a line each with until when (sightings marked with a star).</summary>
-    public void SetJobs(IReadOnlyList<(string Line, string Until, bool Sighting)> jobs)
-    {
-        var key = string.Join("|", jobs.Select(j => j.Line + j.Until));
-        if (key == _jobsKey) return;
-        _jobsKey = key;
-        while (_jobList.GetChildCount() > 1) { var c = _jobList.GetChild(1); _jobList.RemoveChild(c); c.QueueFree(); }
-        foreach (var (line, until, sighting) in jobs)
-        {
-            var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("separation", 8);
-            row.AddChild(HudKit.Text(sighting ? "★" : "✎", UiStyle.Nunito(900), 16, sighting ? UiStyle.Gold : UiStyle.Teal));
-            var l = HudKit.Text(line, UiStyle.Nunito(800), 16, UiStyle.Cream);
-            l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            row.AddChild(l);
-            var u = HudKit.Text(until, UiStyle.Mono, 12, new Color(UiStyle.Cream, 0.55f));
-            u.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-            row.AddChild(u);
-            _jobList.AddChild(row);
-        }
-        _jobs.Visible = jobs.Count > 0;
+        // the same words with other numbers in them ("$1200 so far") are not a new objective
+        var key = System.Text.RegularExpressions.Regex.Replace(text, "[0-9]", "");
+        if (key == _objectiveKey) return;
+        _objectiveKey = key;
+        _noteTitle.Text = (title ?? "").ToUpperInvariant();
+        _noteTitle.Visible = !string.IsNullOrEmpty(title);
+        _noteText.Text = text;
+        Flash.Audio.Sounds.Play("click", -14, 1.4f);
+        _note.Visible = true;
+        _note.Modulate = new Color(1, 1, 1, 0);
+        _note.Scale = Vector2.One;
+        _noteTween?.Kill();
+        _noteTween = CreateTween();
+        _noteTween.TweenInterval(0.4f);   // after the line that set it has gone
+        _noteTween.TweenProperty(_note, "modulate:a", 1f, 0.3f);
+        _noteTween.TweenInterval(4.2f);
+        _noteTween.TweenProperty(_note, "modulate:a", 0f, 0.6f);
+        _noteTween.TweenCallback(Callable.From(() => _note.Visible = false));
     }
 
     /// <summary>What Space does here (null: nothing).</summary>
@@ -235,7 +197,7 @@ public partial class StoryUi : CanvasLayer
             CreateTween().TweenProperty(_prompt, "modulate:a", 1f, 0.2f);
         }
         _prompt.Visible = show;
-        if (text is not null) _promptText.Text = text;
+        if (text is not null) _prompt.Caption = text;
     }
 
     /// <summary>Where the objective is: the arrow at the edge points there when it is out of view.</summary>
@@ -509,12 +471,16 @@ public partial class EdgeArrow : Control
         if (behind) p = centre - (p - centre) * 10;
         var margin = 60f;
         if (!behind && p.X > margin && p.X < size.X - margin && p.Y > margin && p.Y < size.Y - margin) return;   // in view: the marker shows it
-        var dir = (p - centre).Normalized();
-        // where the ray from the centre leaves the screen (inset)
-        var half = centre - new Vector2(margin, margin);
+        // where the ray from the centre leaves the screen, inside the HUD: under the status card and
+        // the minimap, over the hints
+        var area = new Rect2(margin, 170, size.X - margin * 2, size.Y - 170 - 110);
+        var mid = area.GetCenter();
+        var dir = (p - mid).Normalized();
+        var half = area.Size / 2;
         var k = Mathf.Min(Mathf.Abs(dir.X) > 1e-4f ? half.X / Mathf.Abs(dir.X) : 1e9f, Mathf.Abs(dir.Y) > 1e-4f ? half.Y / Mathf.Abs(dir.Y) : 1e9f);
         var pulse = 1 + 0.12f * Mathf.Sin((float)Time.GetTicksMsec() / 160f);
-        var at = centre + dir * k;
+        var at = mid + dir * k;
+        if (at.X > size.X - Minimap.Radius * 2 - 70 && at.Y < 28 + Minimap.Height + 30) at.Y = 28 + Minimap.Height + 30;
         var side = new Vector2(-dir.Y, dir.X);
         DrawCircle(at, 24 * pulse, new Color(UiStyle.Tabloid, 0.25f));
         DrawColoredPolygon(new[] { at + dir * 22, at - dir * 10 + side * 17, at - dir * 4, at - dir * 10 - side * 17 }, UiStyle.Ink);

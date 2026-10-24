@@ -104,7 +104,7 @@ style, still the rules for head shapes):
 
 ## UI
 
-Diegetic mix: Lou's phone holds the feed, messages and map; the viewfinder shows the camera's own
+Diegetic mix: Lou's phone holds the feed and messages; the viewfinder shows the camera's own
 dials and readouts; selling lays the photo out as a tabloid front page.
 
 The menus follow the pictures `concept/10_title.png` and `concept/11_settings.png`, with the logo `concept/09_logo.png` (godot/assets/ui/logo.png, the lockup with Lou;
@@ -120,6 +120,22 @@ a camera in the corner, icon tabs, compact banded rows with gold arrows, switche
 gold outline on the focused row, outlined RESET TO DEFAULTS and BACK; the street on the right shows
 each change as it is made. The pause card is the same panel, smaller. Everything works with
 keyboard, mouse and pad.
+
+In play the HUD follows the picture `concept/12_game_ui.png` (2026-10-24): the screen stays the
+county's. Top left a dark warm card with the sun or moon, the time, a gold DAY pill and the money
+(a stack of green notes, the amount in gold), its edge stepping in under the shorter row. Top
+right the minimap in a dark rim with a gold ring, N on a dark disc, gold badges with a camera for
+the stars, teal ones for the story's people, a red pin for the objective, Lou a gold kite; the
+neighbourhood's name on a pill with a red pin over its foot (it pops on a new one). Bottom left
+TAB Camera and B Bike, bottom right M Map: dark pills with a thin gold edge, cream keycaps (the
+pad's buttons once a pad is used). No mission details: a new objective shows for a few seconds at
+the top, what Space does shows as a pill at the foot. M opens the mission screen: tabs along the
+top (Missions, Map, Photos, Collectibles; Q and E) with the open one on a torn scrap of cream
+paper; a dark spiral notebook on the left with the day on a gold tag, MAIN MISSION in gold over a
+torn paper card (a taped polaroid of whose mission it is, a red pushpin, the title in Anton, the
+objective, a red pin and the distance, a thin red progress line, what it is about), SIDE JOBS in
+teal with rows (a radio that sends the GPS there, the star's face, the job, a gold pin and the
+distance); the county dimmed on the right, ESC Close bottom right. Never blur the world behind it.
 
 ## Photos
 

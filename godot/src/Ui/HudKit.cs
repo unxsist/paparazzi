@@ -30,6 +30,25 @@ public static class HudKit
         return s;
     }
 
+    /// <summary>The HUD's dark warm glass (the status card, the hint pills, the minimap's name).</summary>
+    public static readonly Color Panel = new(0.085f, 0.068f, 0.056f, 0.86f);
+
+    /// <summary>A pill: dark warm glass, a thin gold edge, rounded (the control hints, the place name, Close).</summary>
+    public static StyleBoxFlat Pill(int radius = 16, int padX = 9, int padY = 7, float edge = 0.55f)
+    {
+        var s = new StyleBoxFlat
+        {
+            BgColor = Panel, AntiAliasing = true, BorderColor = new Color(UiStyle.Gold, edge),
+            ContentMarginLeft = padX, ContentMarginRight = padX + 7, ContentMarginTop = padY, ContentMarginBottom = padY,
+            ShadowColor = new Color(0, 0, 0, 0.3f), ShadowSize = 10, ShadowOffset = new Vector2(0, 4),
+        };
+        s.SetCornerRadiusAll(radius); s.SetBorderWidthAll(2);
+        return s;
+    }
+
+    /// <summary>A control hint: the key as a keycap (its gamepad button when a pad was used last), an icon perhaps, what it does.</summary>
+    public static HintPill Hint(string key, string? pad, string text, string? icon = null) => new() { Key = key, Pad = pad, Caption = text, Glyph = icon };
+
     /// <summary>The colour a person's name is in (subtitles, the phone, the choices).</summary>
     public static Color Of(string? who) => who switch
     {
@@ -59,6 +78,75 @@ public static class HudKit
         new() { Text = text, LabelSettings = UiStyle.Text(font, size, colour), HorizontalAlignment = align, MouseFilter = Control.MouseFilterEnum.Ignore };
 }
 
+/// <summary>Which glyphs the hints show: the keyboard's, or the gamepad's once a pad is used (and back on a key or a click).</summary>
+public static class Glyphs
+{
+    public static bool Pad { get; private set; }
+    public static event Action? Changed;
+
+    public static void Feed(InputEvent e)
+    {
+        var pad = e switch
+        {
+            InputEventJoypadButton => true,
+            InputEventJoypadMotion m when Mathf.Abs(m.AxisValue) > 0.4f => true,
+            InputEventKey or InputEventMouseButton => false,
+            _ => Pad,
+        };
+        if (pad == Pad) return;
+        Pad = pad;
+        Changed?.Invoke();
+    }
+}
+
+/// <summary>A hint pill: dark glass with a gold edge, the keycap (or the pad's button), an icon, the words.</summary>
+public partial class HintPill : PanelContainer
+{
+    public string Key { get; set; } = "";
+    public string? Pad { get; set; }
+    public string? Glyph { get; set; }
+    private string _caption = "";
+    public string Caption { get => _caption; set { _caption = value; if (_label is not null) _label.Text = value; } }
+    public int FontSize { get; set; } = 19;
+    /// <summary>Clicked (it takes the mouse then: the mission screen's Close).</summary>
+    public event Action? Clicked;
+    private Label? _label;
+    private HBoxContainer _row = null!;
+    private Control? _cap;
+
+    public override void _Ready()
+    {
+        MouseFilter = Clicked is null ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
+        if (Clicked is not null) MouseDefaultCursorShape = CursorShape.PointingHand;
+        AddThemeStyleboxOverride("panel", HudKit.Pill(radius: 15, padX: 9, padY: 8));
+        _row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _row.AddThemeConstantOverride("separation", 11);
+        AddChild(_row);
+        if (Glyph is not null) _row.AddChild(new Icon { Glyph = Glyph, Colour = UiStyle.Cream, CustomMinimumSize = new Vector2(FontSize + 8, FontSize + 8), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        _label = new Label { Text = _caption, VerticalAlignment = VerticalAlignment.Center, LabelSettings = UiStyle.Text(UiStyle.Nunito(800), FontSize, UiStyle.Cream), MouseFilter = MouseFilterEnum.Ignore };
+        _row.AddChild(_label);
+        Cap();
+        Glyphs.Changed += Cap;
+    }
+
+    public override void _ExitTree() => Glyphs.Changed -= Cap;
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { Clicked?.Invoke(); AcceptEvent(); }
+    }
+
+    private void Cap()
+    {
+        _cap?.QueueFree();
+        _cap = Glyphs.Pad && Pad is not null
+            ? new PadButton { Text = Pad, FontSize = FontSize - 3, SizeFlagsVertical = SizeFlags.ShrinkCenter }
+            : new Keycap { Text = Key, FontSize = FontSize - 3, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _row.AddChild(_cap);
+        _row.MoveChild(_cap, 0);
+    }
+}
+
 /// <summary>A keyboard key, drawn as a keycap: cream, rounded, a darker edge under it.</summary>
 public partial class Keycap : Control
 {
@@ -68,23 +156,26 @@ public partial class Keycap : Control
 
     public override void _Ready() { MouseFilter = MouseFilterEnum.Ignore; Resize(); }
 
+    private static Font Type => UiStyle.Nunito(900);
+
     private void Resize()
     {
-        var w = UiStyle.Mono.GetStringSize(_text, HorizontalAlignment.Left, -1, FontSize).X;
-        CustomMinimumSize = new Vector2(Mathf.Max(FontSize * 1.9f, w + FontSize * 1.2f), FontSize * 1.85f);
+        var w = Type.GetStringSize(_text, HorizontalAlignment.Left, -1, FontSize).X;
+        CustomMinimumSize = new Vector2(Mathf.Max(FontSize * 2.05f, w + FontSize * 1.25f), FontSize * 2.05f);
     }
 
     public override void _Draw()
     {
         var r = new Rect2(Vector2.Zero, Size);
-        var edge = new StyleBoxFlat { BgColor = new Color("#b9a27c"), AntiAliasing = true };
-        edge.SetCornerRadiusAll(7);
+        var radius = (int)Mathf.Clamp(FontSize * 0.42f, 4, 9);
+        var edge = new StyleBoxFlat { BgColor = new Color("#c4ab82"), AntiAliasing = true };
+        edge.SetCornerRadiusAll(radius);
         DrawStyleBox(edge, r);
-        var face = new StyleBoxFlat { BgColor = new Color("#fff4de"), AntiAliasing = true };
-        face.SetCornerRadiusAll(7);
+        var face = new StyleBoxFlat { BgColor = new Color("#fbf1dc"), AntiAliasing = true };
+        face.SetCornerRadiusAll(radius);
         DrawStyleBox(face, new Rect2(r.Position, r.Size - new Vector2(0, 3)));
-        var w = UiStyle.Mono.GetStringSize(_text, HorizontalAlignment.Left, -1, FontSize).X;
-        DrawString(UiStyle.Mono, new Vector2((Size.X - w) / 2, Size.Y / 2 + FontSize * 0.28f), _text, HorizontalAlignment.Left, -1, FontSize, UiStyle.Ink);
+        var w = Type.GetStringSize(_text, HorizontalAlignment.Left, -1, FontSize).X;
+        DrawString(Type, new Vector2((Size.X - w) / 2, (Size.Y - 3) / 2 + FontSize * 0.36f), _text, HorizontalAlignment.Left, -1, FontSize, UiStyle.Ink);
     }
 }
 

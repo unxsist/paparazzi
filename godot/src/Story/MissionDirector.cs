@@ -23,8 +23,12 @@ public partial class MissionDirector : Node3D
     public StoryUi Ui { get; set; } = null!;
     public Flash.Cameras.Viewfinder Viewfinder { get; set; } = null!;
 
-    /// <summary>Where the objective is, in the world (the map pin, the edge arrow), or null.</summary>
+    /// <summary>Where the objective is, in the world (the map pin), or null.</summary>
     public Vector3? Target { get; private set; }
+    /// <summary>Where the GPS leads (the route, the marker, the edge arrow): the job picked on the mission screen, else the objective.</summary>
+    public Vector3? Guide { get; private set; }
+    /// <summary>The side job picked on the mission screen (its id), or null for the story's objective.</summary>
+    public string? Tracked { get; set; }
     /// <summary>The GPS: the way there along the roads, in county metres (the minimap and the map draw it), or null.</summary>
     public List<Vector2>? Route { get; private set; }
     private Vector3? _routeTarget;
@@ -144,6 +148,9 @@ public partial class MissionDirector : Node3D
     /// <summary>Where the story's people stand now (the minimap shows them).</summary>
     public IEnumerable<Vector3> ContactPositions() => _contacts.Values.Where(c => IsInstanceValid(c)).Select(c => c.GlobalPosition);
 
+    /// <summary>The story's people about, by who they are (the minimap's badges).</summary>
+    public IEnumerable<(string Who, Vector3 At)> Contacts() => _contacts.Where(c => IsInstanceValid(c.Value)).Select(c => (c.Key, c.Value.GlobalPosition));
+
     /// <summary>Lou is at a place's counter (Benny's buys only there).</summary>
     public static bool Here(string role) =>
         Instance?.Spot(role) is { } s && Flash.Player.Player.Instance is { } lou && Flat(lou.GlobalPosition - s.At).Length() < CounterRange;
@@ -205,6 +212,9 @@ public partial class MissionDirector : Node3D
         return landmark?.Name.Get(G.Locale) ?? Tr($"place.{role}");
     }
 
+    /// <summary>A place's name by its role (a landmark's, else the string table's).</summary>
+    public string PlaceNameOf(string? role) => PlaceName(role);
+
     public string Who(string id) => Tr(id == "lou" ? "contact.lou" : $"contact.{id}");
 
     // ---------------------------------------------------------------- the loop
@@ -230,6 +240,7 @@ public partial class MissionDirector : Node3D
         var key = $"{Book.Active}:{Book.Step}";
         if (key != _lastStepKey) { _lastStepKey = key; _messageIn = Math.Max(_messageIn, 1.2); }
         Jobs(step);
+        Visit(county, lou);
         Stage(step);
         MissionCuts(step, lou);
         if (Cinema.Instance?.Rolling == true) { Ui.SetPrompt(null); _marker.Show(null); return; }
@@ -240,10 +251,9 @@ public partial class MissionDirector : Node3D
         if (Flash.Audio.Music.Instance is { } music) music.Tense = Tense(step, lou);
     }
 
-    // the tracker's words, made on the tick (five times a second), not every frame: translating and
+    // the objective's words, made on the tick (five times a second), not every frame: translating and
     // formatting them sixty times a second was a stream of garbage
     private string? _title, _objective, _tip, _act;
-    private List<(string, string, bool)> _jobLines = new();
     private bool _textBusy;
 
     /// <summary>The marker, the objective's distance and the prompt, every frame; its words when <paramref name="words"/> (the tick, or the HUD just freed).</summary>
@@ -252,11 +262,14 @@ public partial class MissionDirector : Node3D
         var step = Book.CurrentStep(Lib);
         var mission = Book.Current(Lib);
         Target = step is null ? null : TargetOf(step);
+        var job = Tracked is null ? null : _open.FirstOrDefault(j => j.Id == Tracked);
+        if (Tracked is not null && job is null) Tracked = null;   // done, or gone
+        Guide = job is not null ? JobSpot(job) ?? Target : Target;
         UpdateRoute(lou);
         var aiming = Viewfinder.Active;
-        var overHead = step?.Kind is "talk" ? 3.1f : step?.Kind == "photo" ? 2.9f : 3.6f;
-        _marker.Show(Ui.Busy ? null : Target, overHead, aiming);
-        Ui.SetTarget(Target);
+        var overHead = job is not null ? 2.9f : step?.Kind is "talk" ? 3.1f : step?.Kind == "photo" ? 2.9f : 3.6f;
+        _marker.Show(Ui.Busy ? null : Guide, overHead, aiming);
+        Ui.SetTarget(Guide);
         if (words || _textBusy != Ui.Busy)
         {
             _textBusy = Ui.Busy;
@@ -264,17 +277,43 @@ public partial class MissionDirector : Node3D
             _objective = step is null || Ui.Busy ? null : Objective(step);
             _tip = step?.Tip is { } tip ? Tr(tip) : null;
             _act = mission is null ? null : $"{Tr($"story.act.{mission.Act}")}  ·  {Lib.Missions.Where(m => m.Act == mission.Act).ToList().FindIndex(m => m.Id == mission.Id) + 1}/{Lib.Missions.Count(m => m.Act == mission.Act)}";
-            _jobLines = Ui.Busy ? new() : _open.Select(j => (JobLine(j), Tr("ui.job.until").Replace("{0}", j.End.Clock), j.Kind == "sighting")).ToList();
-            Ui.SetJobs(_jobLines);
         }
         Ui.SetObjective(_title, _objective, Target is { } t ? Flat(t - lou.GlobalPosition).Length() : null, _tip, _act);
+    }
+
+    /// <summary>The landmark Lou stands by, ticked off for the collectibles ("seen:" flags in the book).</summary>
+    private void Visit(County county, Flash.Player.Player lou)
+    {
+        if (county.Layout is not { } layout) return;
+        var here = county.ToCounty(lou.GlobalPosition);
+        foreach (var l in layout.Landmarks)
+        {
+            var reach = Math.Max(30, Math.Max(l.W, l.D) * 0.5 + 18);
+            if (Vec2.Distance(here, l.At) < reach) Book.Flags.Add($"seen:{l.Id}");
+        }
+    }
+
+    /// <summary>Where a job is: a sighting's place, or the star a brief wants (wherever they are now).</summary>
+    public Vector3? JobSpot(Job job) => job.Kind == "sighting" && job.Place is not null
+        ? Spot(job.Place)?.At
+        : Celeb.All.FirstOrDefault(c => c.Def.Id == job.Celeb)?.GlobalPosition;
+
+    /// <summary>The story so far for the mission screen: the mission's title, the objective's words, the tip, the act.</summary>
+    public (string? Title, string? Objective, string? Tip, string? Act) Words => (_title, _objective ?? (Book.CurrentStep(Lib) is { } st ? Objective(st) : null), _tip, _act);
+
+    /// <summary>Whose face the mission card shows: the step's person, star or sender, else the mission's first one.</summary>
+    public static string Face(MissionDef mission, StepDef? step)
+    {
+        static string? Of(StepDef s) => s.Who ?? (s.Celeb is { } c && c != "any" ? c : null) ?? (s.Kind is "message" or "choose" ? s.Lines.FirstOrDefault()?[0] : null);
+        if (step is not null && Of(step) is { } who && who != "lou") return who;
+        return mission.Steps.Select(Of).FirstOrDefault(w => w is not null && w != "lou") ?? "lou";
     }
 
     /// <summary>A route to the objective, again when it moves or Lou strays from it.</summary>
     private void UpdateRoute(Flash.Player.Player lou)
     {
         _routeIn -= GetProcessDeltaTime();
-        if (Target is not { } target || County.Instance is not { Graph: { } graph } county) { Route = null; return; }
+        if (Guide is not { } target || County.Instance is not { Graph: { } graph } county) { Route = null; return; }
         var here3 = county.ToCounty(lou.GlobalPosition);
         var here = new Vector2((float)here3.X, (float)here3.Z);
         if (_routeIn > 0 && Route is not null && _routeTarget == target && !OffRoute(here) && (here - _routeFrom).Length() < 60) return;
@@ -360,7 +399,7 @@ public partial class MissionDirector : Node3D
                 break;
         }
         // far from it, at a bus stop: Space takes the bus there
-        if (prompt is null && Target is { } far && Flat(far - lou.GlobalPosition).Length() > BusFrom && !Viewfinder.Active && NearBusStop(lou.GlobalPosition) is { })
+        if (prompt is null && Guide is { } far && Flat(far - lou.GlobalPosition).Length() > BusFrom && !Viewfinder.Active && NearBusStop(lou.GlobalPosition) is { })
         {
             var minutes = Mathf.Max(3, Mathf.RoundToInt(Flat(far - lou.GlobalPosition).Length() / 6f / 60f) + 2);
             prompt = Tr("ui.prompt.bus").Replace("{0}", minutes.ToString());

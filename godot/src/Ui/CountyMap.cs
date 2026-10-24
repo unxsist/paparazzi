@@ -6,9 +6,9 @@ using Godot;
 namespace Flash.Ui;
 
 /// <summary>
-/// The county map (M, or Back on a pad): the whole county drawn from its layout, the landmarks
-/// named, Lou's position and heading. Scroll to zoom, drag to look around, click to go there (the
-/// blockout's quick way round a county this size: he lands on the nearest road). Pauses the game.
+/// The county map, the mission screen's Map tab (GameMenu): the whole county drawn from its layout,
+/// the landmarks named, Lou's position and heading. Scroll to zoom, drag to look around, click to go
+/// there (the blockout's quick way round a county this size: he lands on the nearest road).
 /// </summary>
 public partial class CountyMap : CanvasLayer
 {
@@ -22,6 +22,8 @@ public partial class CountyMap : CanvasLayer
     private Vector2 _dragFrom;
 
     public bool IsOpen => Visible;
+    /// <summary>A click took Lou somewhere (the mission screen closes).</summary>
+    public event Action? Teleported;
 
     /// <summary>The input actions the map and the blockout's turbo use (added here: they are new to the project's map).</summary>
     public static void EnsureActions()
@@ -50,23 +52,23 @@ public partial class CountyMap : CanvasLayer
         _lou.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _lou.Draw += DrawLou;
         AddChild(_lou);
-        var title = new Label { Text = Tr("ui.map.title"), Position = new Vector2(36, 24), LabelSettings = UiStyle.Text(UiStyle.Anton, 40, UiStyle.Cream, 10, UiStyle.Ink) };
+        var title = new Label { Text = Tr("ui.map.title"), Position = new Vector2(Hud.Margin, 26), LabelSettings = UiStyle.Text(UiStyle.Anton, 40, UiStyle.Cream, 10, UiStyle.Ink) };
         AddChild(title);
-        _help = new Label
-        {
-            Text = Tr("ui.map.help"), LabelSettings = UiStyle.Text(UiStyle.Nunito(700), 17, UiStyle.Cream, 6, UiStyle.Ink),
-            AnchorTop = 1, AnchorBottom = 1, OffsetLeft = 36, OffsetTop = -52,
-        };
-        AddChild(_help);
+        // how it works, on a dark pill bottom left (Close is bottom right)
+        var helpPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        helpPill.AddThemeStyleboxOverride("panel", HudKit.Pill(radius: 15, padX: 14, padY: 9));
+        _help = new Label { Text = Tr("ui.map.help"), LabelSettings = UiStyle.Text(UiStyle.Nunito(700), 17, UiStyle.Cream), MouseFilter = Control.MouseFilterEnum.Ignore };
+        helpPill.AddChild(_help);
+        helpPill.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
+        helpPill.GrowVertical = Control.GrowDirection.Begin;
+        helpPill.OffsetLeft = Hud.Margin; helpPill.OffsetBottom = -Hud.Margin; helpPill.OffsetTop = -Hud.Margin;
+        AddChild(helpPill);
         if (County.Instance is { } c) c.Rebuilt += () => { _ground = null; _canvas.QueueRedraw(); };
     }
 
     public override void _Process(double delta)
     {
         using var perfTimer = global::Flash.App.Perf.Time("CountyMap.frame");
-        var playing = Game.Instance.HasControl;
-        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("map")) && (playing || Visible) && County.Instance?.Layout is not null) Toggle(!Visible);
-        else if (Visible && Input.IsActionJustPressed(global::Flash.App.Names.Of("pause"))) Toggle(false);
         if (!Visible) return;
         // the stick and the arrow keys look around too
         var pan = Input.GetVector(global::Flash.App.Names.Of("move_left"), global::Flash.App.Names.Of("move_right"), global::Flash.App.Names.Of("move_forward"), global::Flash.App.Names.Of("move_back"));
@@ -74,14 +76,14 @@ public partial class CountyMap : CanvasLayer
         _lou.QueueRedraw();
     }
 
-    /// <param name="pause">False for harness captures (the capture counts frames on the paused tree).</param>
-    public void Toggle(bool open, bool pause = true)
+    /// <summary>Shown or hidden by the mission screen (which pauses the game round it).</summary>
+    public void Show(bool open)
     {
         if (open == Visible) return;
+        if (open && County.Instance?.Layout is null) return;
         if (open)
         {
             Visible = true;
-            if (pause) GetTree().Paused = true;
             var lou = Flash.Player.Player.Instance;
             var county = County.Instance!;
             _centre = lou is not null ? ToV(county.ToCounty(lou.GlobalPosition)) : ToV(county.Layout!.Def.Origin);
@@ -91,12 +93,7 @@ public partial class CountyMap : CanvasLayer
             _canvas.QueueRedraw();
             Input.MouseMode = Input.MouseModeEnum.Visible;
         }
-        else
-        {
-            Visible = false;
-            // unpaused after this frame, so the same Esc does not open the pause menu too
-            Callable.From(() => GetTree().Paused = false).CallDeferred();
-        }
+        else Visible = false;
     }
 
     private static Vector2 ToV(Vec2 p) => new((float)p.X, (float)p.Z);
@@ -137,7 +134,7 @@ public partial class CountyMap : CanvasLayer
         var lou = Flash.Player.Player.Instance;
         if (lou is null) return;
         County.Instance!.Teleport(lou, new Vec2(countyPoint.X, countyPoint.Y));
-        Toggle(false);
+        Teleported?.Invoke();
     }
 
     private static readonly Dictionary<string, Color> AreaColours = new()

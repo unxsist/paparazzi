@@ -50,7 +50,7 @@ public static class MapMeshes
         Poly(layout.Land.Points, new Color("#efe3c8"));
         foreach (var a in layout.Areas.Where(a => !AreaDef.WaterKinds.Contains(a.Kind) && a.Kind != "pool"))
             Poly(a.Polygon, AreaColours.GetValueOrDefault(a.Kind, Colors.Gray));
-        foreach (var h in layout.Hoods) Poly(h.Polygon, new Color("#f7f0e2"));
+        foreach (var h in layout.Hoods) Poly(h.Polygon, new Color("#e9dcc2"));   // a warm beige the white streets stand out on
         foreach (var a in layout.Areas.Where(a => AreaDef.WaterKinds.Contains(a.Kind) || a.Kind == "pool"))
             Poly(a.Polygon, AreaColours.GetValueOrDefault(a.Kind, Sea));
         _ground = Mesh2D(verts, colours);

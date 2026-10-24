@@ -251,9 +251,12 @@ public partial class Main : Node3D
                 GetTree().CreateTimer(0.2).Timeout += () => { if (Flash.Story.Cinema.Instance?.Find(parts[0]) is { } def) Flash.Story.Cinema.Instance.Play(def, fromShot: from); else GD.PushWarning($"--cutscene: no '{parts[0]}'"); };
             }
         }
-        if (county) AddChild(new CountyMap { Name = "Map" });
+        var map = county ? new CountyMap { Name = "Map" } : null;
+        if (map is not null) AddChild(map);
         _reviewScreen = new ReviewScreen { Name = "Review" };
         AddChild(_reviewScreen);
+        // the mission screen (M): the missions and jobs, the map, the photos, the collectibles
+        AddChild(new GameMenu { Name = "GameMenu", Hud = hud, Story = storyUi, Map = map, Review = _reviewScreen });
         // The title screen over the live street (not in harness runs unless --menu), and the pause menu.
         var title = (!Settings.Harness || args.Contains("--menu")) && !args.Contains("--play");
         AddChild(new MainMenu { Name = "Menu", Rig = _rig, Hud = hud, Review = _reviewScreen, StartOnTitle = title });
@@ -284,7 +287,10 @@ public partial class Main : Node3D
             foreach (var id in RenderingServer.InstancesCullAabb(aabb, GetWorld3D().Scenario))
                 if (GodotObject.InstanceFromId((ulong)id) is Node3D n) GD.Print($"probe: {n.GetType().Name} {n.GetPath()} at {n.GlobalPosition}");
         }
-        if (_frame == Math.Max(3, _shotFrames - 6) && OS.GetCmdlineUserArgs().Contains("--map")) GetNodeOrNull<CountyMap>("Map")?.Toggle(true, pause: false);   // harness: the county map
+        if (_frame == Math.Max(3, _shotFrames - 6) && OS.GetCmdlineUserArgs().Contains("--map")) GameMenu.Instance?.Open("map", pause: false);   // harness: the county map
+        // harness: --menu-tab <tab> opens the mission screen on a tab (missions, map, photos, collectibles)
+        if (_frame == Math.Max(3, _shotFrames - 8) && Array.IndexOf(OS.GetCmdlineUserArgs(), "--menu-tab") is var mt && mt >= 0 && mt + 1 < OS.GetCmdlineUserArgs().Length)
+            GameMenu.Instance?.Open(OS.GetCmdlineUserArgs()[mt + 1], pause: false);
         // harness: --raise N presses aim at frame N (with Godot's --fixed-fps, to catch the swoop part-way)
         if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--raise") is var ri && ri >= 0 && ri + 1 < OS.GetCmdlineUserArgs().Length
             && _frame == int.Parse(OS.GetCmdlineUserArgs()[ri + 1])) Input.ActionPress(global::Flash.App.Names.Of("aim"));

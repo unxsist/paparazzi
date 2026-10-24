@@ -35,7 +35,7 @@ review.blocked,"Blocked! {0} got in the way.","Geblokkeerd! {0} stond in de weg.
 ui.hint.map,Map,Kaart
 ui.hint.turbo,Turbo,Turbo
 ui.map.title,SUNSET BAY,SUNSET BAY
-ui.map.help,"Scroll to zoom, drag to look around, click to go there (the nearest road). M or Esc closes the map.","Scroll om te zoomen, sleep om rond te kijken, klik om erheen te gaan (de dichtstbijzijnde weg). M of Esc sluit de kaart."
+ui.map.help,"Scroll to zoom, drag to look around, click to go there (the nearest road).","Scroll om te zoomen, sleep om rond te kijken, klik om erheen te gaan (de dichtstbijzijnde weg)."
 ui.turbo.on,TURBO BIKE: ON,TURBOFIETS: AAN
 ui.turbo.off,TURBO BIKE: OFF,TURBOFIETS: UIT
 ui.turbo.body,"On the bike, at a car's speed, to get round the county until there are cars. T switches it.","Op de fiets, zo snel als een auto, om door het county te komen tot er auto's zijn. T zet hem aan en uit."
@@ -58,3 +58,33 @@ ui.stat.unsold,{0} photos to sell,{0} foto's te verkopen
 ui.snap.pays,{0} PAYS ${1},{0} BETAALT ${1}
 ui.snap.nothing,NOBODY BUYS THIS ONE,NIEMAND KOOPT DEZE
 ui.area.entering,NOW ENTERING,JE BENT IN
+ui.hint.camera,Camera,Camera
+ui.hint.lower,Lower,Laten zakken
+ui.menu.missions,Missions,Missies
+ui.menu.map,Map,Kaart
+ui.menu.photos,Photos,Foto's
+ui.menu.collectibles,Collectibles,Verzameling
+ui.menu.main,Main mission,Hoofdmissie
+ui.menu.side,Side jobs,Klussen
+ui.menu.no_jobs,"No side jobs right now. New ones come in through the day, on your phone.","Nu even geen klussen. Er komen de hele dag nieuwe binnen, op je telefoon."
+ui.menu.no_mission,That's all for now,Dat was het voor nu
+ui.menu.moments,Moments,Momenten
+ui.menu.places,Places,Plekken
+ui.job.sighting_title,{celeb} spotted,{celeb} gespot
+ui.job.sighting_task,"At {place}, right now","Bij {place}, nu meteen"
+ui.job.brief_task,Photograph {celeb}: {category},Fotografeer {celeb}: {category}
+moment.walking,Strolling,Wandelen
+moment.shopping,Shopping,Winkelen
+moment.coffee,Coffee run,Koffie halen
+moment.phone,On the phone,Aan de telefoon
+moment.selfie,Selfie,Selfie
+moment.pose,Posing,Poseren
+moment.phone_argument,Phone row,Telefoonruzie
+moment.stumble,The stumble,Struikelen
+moment.argument,Words,Woorden
+moment.kiss,The kiss,De kus
+moment.fight,The swing,De klap
+moment.secret_meeting,Secret meeting,Geheime ontmoeting
+moment.glance,The look,De blik
+moment.arrival,Arrival,Entree
+moment.tantrum,Tantrum,Driftbui

@@ -6,9 +6,9 @@ using Godot;
 namespace Flash.Ui;
 
 /// <summary>
-/// The album as a tabloid front page: the best-paying outlet's masthead, the caption as the
-/// headline, the photo, an EXCLUSIVE tag, a SOLD stamp. Beside it the score and the offers; below,
-/// the film strip.
+/// The album as a tabloid front page, the mission screen's Photos tab (GameMenu; P opens it there):
+/// the best-paying outlet's masthead, the caption as the headline, the photo, an EXCLUSIVE tag, a
+/// SOLD stamp. Beside it the score and the offers; below, the film strip.
 /// </summary>
 public partial class ReviewScreen : CanvasLayer
 {
@@ -16,6 +16,7 @@ public partial class ReviewScreen : CanvasLayer
     private Label _masthead = null!, _dateline = null!, _headline = null!, _stamp = null!, _exclusive = null!;
     private TextureRect _photo = null!;
     private VBoxContainer _bars = null!, _offers = null!;
+    private Control _scoreCard = null!, _offersTitle = null!;
     private HBoxContainer _strip = null!;
     private int _selected = -1;
 
@@ -30,9 +31,10 @@ public partial class ReviewScreen : CanvasLayer
         dim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(dim);
 
+        // under the mission screen's tabs, over its Close
         var margin = new MarginContainer();
         margin.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        foreach (var m in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(m, 36);
+        foreach (var (m, px) in new[] { ("margin_left", 36), ("margin_right", 36), ("margin_top", 148), ("margin_bottom", 100) }) margin.AddThemeConstantOverride(m, px);
         _root.AddChild(margin);
         var column = new VBoxContainer(); column.AddThemeConstantOverride("separation", 18);
         margin.AddChild(column);
@@ -74,18 +76,14 @@ public partial class ReviewScreen : CanvasLayer
         // ---- score and offers ----
         var side = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 2 }; side.AddThemeConstantOverride("separation", 16);
         body.AddChild(side);
-        var header = new HBoxContainer();
-        header.AddChild(new Label { Text = Tr("review.title"), LabelSettings = UiStyle.Text(UiStyle.Anton, 40, UiStyle.Cream), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        var close = new Button { Text = Tr("review.close") };
-        close.Pressed += () => Toggle(false);
-        header.AddChild(close);
-        side.AddChild(header);
         var scoreCard = new PanelContainer();
         scoreCard.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Cream, 16, 20));
         _bars = new VBoxContainer(); _bars.AddThemeConstantOverride("separation", 10);
         scoreCard.AddChild(_bars);
         side.AddChild(scoreCard);
-        side.AddChild(new Label { Text = Tr("review.offers"), LabelSettings = UiStyle.Text(UiStyle.Anton, 28, UiStyle.Cream) });
+        _scoreCard = scoreCard;
+        _offersTitle = new Label { Text = Tr("review.offers").ToUpperInvariant(), LabelSettings = UiStyle.Text(UiStyle.Anton, 28, UiStyle.Gold) };
+        side.AddChild(_offersTitle);
         _offers = new VBoxContainer(); _offers.AddThemeConstantOverride("separation", 10);
         side.AddChild(_offers);
 
@@ -98,23 +96,20 @@ public partial class ReviewScreen : CanvasLayer
 
     private static Control Rule(int thickness) => new ColorRect { Color = UiStyle.Ink, CustomMinimumSize = new Vector2(0, thickness) };
 
-    /// <summary>The frame the album was closed with the pause button (so the pause menu does not open on the same press).</summary>
-    public static ulong ClosedByPauseFrame { get; private set; }
-
     public bool IsOpen => _root.Visible;
 
-    public override void _Process(double delta)
-    {
-        using var perfTimer = global::Flash.App.Perf.Time("ReviewScreen.frame");
-        // Only in play, and not over the pause menu (which pauses the tree).
-        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("review")) && (Game.Instance.HasControl || _root.Visible) && (_root.Visible || !GetTree().Paused)) Toggle(!_root.Visible);
-        if (_root.Visible && Input.IsActionJustPressed(global::Flash.App.Names.Of("pause"))) { Toggle(false); ClosedByPauseFrame = Engine.GetProcessFrames(); }
-    }
-
+    /// <summary>The album on the mission screen (it opens there: GameMenu.Open("photos")).</summary>
     public void Toggle(bool open)
     {
+        if (open) GameMenu.Instance?.Open("photos");
+        else GameMenu.Instance?.Close();
+    }
+
+    /// <summary>Shown or hidden by the mission screen (which pauses the game round it).</summary>
+    public void Embed(bool open)
+    {
+        if (open == _root.Visible) return;
         _root.Visible = open;
-        GetTree().Paused = open;
         if (!open) return;
         Input.MouseMode = Input.MouseModeEnum.Visible;
         if (_selected < 0 && Game.Instance.Album.Photos.Count > 0) _selected = Game.Instance.Album.Photos[^1].Id;
@@ -139,6 +134,7 @@ public partial class ReviewScreen : CanvasLayer
         foreach (var c in _bars.GetChildren()) c.QueueFree();
         foreach (var c in _offers.GetChildren()) c.QueueFree();
         var entry = g.Album.Photos.FirstOrDefault(p => p.Id == _selected);
+        _scoreCard.Visible = _offersTitle.Visible = entry is not null;
         _dateline.Text = $"{Tr("ui.day").Replace("{0}", (g.Clock.Now.Day + 1).ToString()).ToUpperInvariant()} · {g.Clock.Now.Clock} · {Tr("review.tagline").ToUpperInvariant()}";
         if (entry is null)
         {

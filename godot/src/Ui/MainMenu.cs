@@ -158,7 +158,8 @@ public partial class MainMenu : CanvasLayer
         col.AddChild(head);
         col.AddChild(new Control { CustomMinimumSize = new Vector2(380, 6) });
         _resume = TitleButton(col, "menu.resume", ClosePause, centred: true);
-        TitleButton(col, "menu.photos", () => { ClosePause(); Review.Toggle(true); }, centred: true);
+        TitleButton(col, "menu.missions", () => { ClosePause(); GameMenu.Instance?.Open("missions"); }, centred: true);
+        TitleButton(col, "menu.photos", () => { ClosePause(); GameMenu.Instance?.Open("photos"); }, centred: true);
         TitleButton(col, "menu.settings", () => OpenSettings(null), centred: true);
         TitleButton(col, "menu.main_menu", ToTitle, centred: true);
         TitleButton(col, "menu.quit", Quit, centred: true);
@@ -380,7 +381,7 @@ public partial class MainMenu : CanvasLayer
             return;
         }
         if (Input.IsActionJustPressed(global::Flash.App.Names.Of("pause")) && Game.Instance.InPlay && !GetTree().Paused
-            && ReviewScreen.ClosedByPauseFrame != Engine.GetProcessFrames() && !Review.IsOpen)
+            && GameMenu.ClosedFrame != Engine.GetProcessFrames() && !GameMenu.IsOpen)
             OpenPause(true);
     }
 }

@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-10-24 (1)
+
+A new direction for the in-game UI and the mission overviews (docs/art/concept/12_game_ui.png):
+a minimal exploration HUD, the mission details on their own screen, the title's and settings' look.
+- The HUD keeps the screen for the county. Top left, a dark warm card with the sun (or the moon),
+  the time and a gold DAY pill, and under them a stack of green notes and the money in gold; the
+  card steps in under the shorter row, as drawn. Top right, the minimap: a dark rim with a gold
+  ring, N on a dark disc, a gold kite for Lou, gold badges with a camera for the stars about, dark
+  ones for the day's sightings, teal ones for the story's people (Mum's is a shirt: the Wash &
+  Fold), the objective's red pin with how far on a little tag; the neighbourhood's name on a pill
+  with a red pin over the map's foot (it pops when you ride into another, instead of the big NOW
+  ENTERING title). Bottom left TAB Camera and B Bike, bottom right M Map: dark pills with a thin
+  gold edge and cream keycaps, the pad's buttons once a pad is used. The mission tracker, the job
+  list, the reputation bars, the photo count and the speed are gone from the screen.
+- No mission details in play: a new objective shows for a few seconds at the top (the mission's
+  name in gold over it), and what Space does is a pill at the foot of the screen. The edge arrow
+  toward the objective stays clear of the card and the minimap.
+- M (or the pad's View button, or MISSIONS in the pause menu) opens the mission screen over the
+  paused county: tabs along the top (Missions, Map, Photos, Collectibles; Q and E or the shoulder
+  buttons step through them, the open one on a torn scrap of cream paper), ESC Close bottom right,
+  the county dimmed on the right, never blurred. Missions is a dark spiral notebook: the day on a
+  gold tag (respect and sleaze beside it), MAIN MISSION over a torn paper card with a taped
+  polaroid of whose mission it is (rendered from their model), a red pushpin, the title, the
+  objective, a red pin and the distance, a thin red line for how far along, what the mission is
+  about (new for all ten act 1 missions, English and Dutch) and the tip. SIDE JOBS lists the day's
+  briefs and sightings: the star's face, the outlet or the sighting, what to shoot, the bonus, how
+  far and until when; pick one (its radio fills gold) and the GPS, the minimap's route, the marker
+  and the bus lead there; pick the main card to go back to the story.
+- Map is the county map (click to go there closes the screen), Photos the album (P opens it there
+  directly), Collectibles new: every moment each star can be caught in, with the best photo of the
+  ones you have and a lock on the rest, and the county's landmarks, named once you have been there.
+- Keys: Tab raises the camera (hold, or tap to keep it up; right mouse and Ctrl still work), B gets
+  on and off the bike (R still works), M the mission screen, P the photos. The pad's View button
+  used to open the map and the album at once; it opens the mission screen now.
+- Keycaps everywhere are set in the bold rounded type of the title's hints.
+
 ## 2026-10-23 (11)
 
 After playing: Space did nothing on the phone, streets clipped near St Mercy, the shutter would not fire with Ctrl or
