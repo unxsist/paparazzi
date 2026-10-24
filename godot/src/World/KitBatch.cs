@@ -82,13 +82,18 @@ public static class KitBatch
         || asset.StartsWith("palm_") || asset == "jacaranda";   // (and the trees: a canopy over Lou would hide him)
 
     /// <summary>The merged parts of a kit model, or null when it does not exist.</summary>
-    public static Part[]? Parts(string asset)
+    public static Part[]? Parts(string asset) => Parts(asset, null);
+
+    /// <summary>The merged parts of a kit model without its child meshes of these names (a signal's lamps, drawn on their own).</summary>
+    public static Part[]? Parts(string asset, IReadOnlyCollection<string>? without)
     {
-        if (Cache.TryGetValue(asset, out var cached)) return cached;
-        if (!Kit.Exists(asset)) return Cache[asset] = null;
+        var key = without is null ? asset : asset + "|without:" + string.Join(",", without);
+        if (Cache.TryGetValue(key, out var cached)) return cached;
+        if (!Kit.Exists(asset)) return Cache[key] = null;
         var root = Kit.Instance(asset, Vector3.One);   // its materials already the Flash! surface (Surfaces.Apply)
         var meshes = root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToList();
         if (root is MeshInstance3D r) meshes.Insert(0, r);
+        if (without is not null) meshes.RemoveAll(m => without.Contains(m.Name.ToString()));
         var sources = new List<(MeshInstance3D Mi, Transform3D Local)>();
         foreach (var mi in meshes)
         {
@@ -102,7 +107,7 @@ public static class KitBatch
         if (Merge(sources, Cuts(asset)) is var (merged, shadow, far) && merged is not null) parts.Add(new Part(merged, Transform3D.Identity, shadow, far));
         root.Free();
         LodMs += (Time.GetTicksUsec() - started) / 1000.0;
-        return Cache[asset] = parts.ToArray();
+        return Cache[key] = parts.ToArray();
     }
 
     private sealed class Group

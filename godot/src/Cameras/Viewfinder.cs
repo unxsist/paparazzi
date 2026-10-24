@@ -86,6 +86,7 @@ public partial class Viewfinder : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right, CtrlPressed: true } && Active) _ctrlClick = true;
         if (!Active || _assisting) return;
         if (e is InputEventMouseMotion m) Look(-m.Relative.X * MouseSensitivity * Sensitivity, -m.Relative.Y * MouseSensitivity * Sensitivity * Invert);
         // a trackpad: two fingers up and down or a pinch zoom the lens
@@ -104,7 +105,22 @@ public partial class Viewfinder : Node3D
         FollowEye();
         _flashLight.LightEnergy = Mathf.MoveToward((float)_flashLight.LightEnergy, 0, 80 * dt);
 
-        var wantActive = Input.IsActionPressed(global::Flash.App.Names.Of("aim")) && !Player.Mounted && Game.Instance.HasControl || _forced;
+        // Hold to raise, or tap to keep it up (a trackpad cannot hold one click and make another):
+        // a tap shorter than a quarter second latches it, the next tap lowers it.
+        var aim = global::Flash.App.Names.Of("aim");
+        var mayAim = !Player.Mounted && Game.Instance.HasControl;
+        if (!mayAim) { _latched = false; _ignoreHeld = false; }
+        else if (Input.IsActionJustPressed(aim))
+        {
+            if (_latched) { _latched = false; _ignoreHeld = true; }
+            else _aimDownAt = now;
+        }
+        else if (Input.IsActionJustReleased(aim))
+        {
+            if (!_ignoreHeld && now - _aimDownAt < 0.25) _latched = true;
+            _ignoreHeld = false;
+        }
+        var wantActive = mayAim && (Input.IsActionPressed(aim) && !_ignoreHeld || _latched) || _forced;
         if (wantActive != Active) SetActive(wantActive);
         Swoop(dt);
         if (!Active) return;
@@ -155,7 +171,10 @@ public partial class Viewfinder : Node3D
         _lastShake = shake;
         if (Raised >= 1) Camera.Transform = new Transform3D(Basis.FromEuler(new Vector3(Mathf.DegToRad(shake.Y), Mathf.DegToRad(shake.X), 0)), Vector3.Zero);
 
-        if (Input.IsActionJustPressed(global::Flash.App.Names.Of("shoot")) && Raised >= 1 && now > _cooldownUntil && !_busy) _ = TakePhotoAsync();
+        // the shutter: the left button, Space, or (on a Mac, Ctrl held to raise the camera) a click, which macOS sends as the right button
+        var shoot = Input.IsActionJustPressed(global::Flash.App.Names.Of("shoot")) || Input.IsActionJustPressed(global::Flash.App.Names.Of("interact")) || _ctrlClick;
+        _ctrlClick = false;
+        if (shoot && Raised >= 1 && now > _cooldownUntil && !_busy) _ = TakePhotoAsync();
     }
 
     /// <summary>At Lou's eye where he is drawn this frame, turned as he faces now (mouse look stays immediate).</summary>
@@ -166,6 +185,8 @@ public partial class Viewfinder : Node3D
     private static float Invert => Settings.Current.InvertLook ? -1f : 1f;
 
     private bool _forced;
+    private bool _latched, _ignoreHeld, _ctrlClick;
+    private double _aimDownAt;
     public void SetFlash(bool on) => Flash = on;
     public void SetLens(float mm) => FocalMm = Mathf.Clamp(mm, (float)Game.Instance.Lens.MinMm, (float)Game.Instance.Lens.MaxMm);
     /// <summary>Harness: raise the camera without input, aimed at a point.</summary>

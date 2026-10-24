@@ -10,7 +10,7 @@ def registry():
     import importlib
     reg = {}
     for modname, kind in (("street", "street"), ("buildings", "building"), ("beach", "building"), ("midrise", "building"),
-                          ("houses", "building"), ("towers", "building"), ("props", "prop"), ("plants", "prop"), ("props3", "prop"), ("avenue", "prop"),
+                          ("houses", "building"), ("towers", "building"), ("props", "prop"), ("plants", "prop"), ("props3", "prop"), ("avenue", "prop"), ("street2", "prop"),
                           ("vehicles", "vehicle"), ("vehicles2", "vehicle"), ("backdrop", "backdrop")):
         try:
             mod = importlib.import_module(f".{modname}", __name__)

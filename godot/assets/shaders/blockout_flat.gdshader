@@ -9,6 +9,13 @@ render_mode depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_g
 
 uniform float roughness_value = 0.9;
 uniform bool ground_detail = false;
+// the roads (road_detail): vertex alpha 0.7 is asphalt, 0.6 a sidewalk or a shoulder: the districts'
+// own asphalt and paving textures over the vertex colour, world-aligned, as CountyDetail's streets
+uniform bool road_detail = false;
+uniform sampler2D asphalt_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D paving_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 asphalt_mean = vec3(0.5);
+uniform vec3 paving_mean = vec3(0.5);
 
 varying vec3 v_wpos;
 
@@ -49,7 +56,20 @@ void fragment() {
 			c = mix(c, srgb_to_linear(vec3(0.55, 0.64, 0.36)), smoothstep(0.67 - wg, 0.67 + wg, lawn) * 0.9);
 		}
 	}
+	float rough = roughness_value;
+	if (road_detail) {
+		vec2 q = v_wpos.xz / 4.0;
+		if (abs(COLOR.a - 0.7) < 0.04) {
+			vec3 t = texture(asphalt_tex, q).rgb / max(asphalt_mean, vec3(0.02));
+			c *= mix(vec3(1.0), t, 0.85);
+			rough = 0.55;
+		} else if (abs(COLOR.a - 0.6) < 0.04) {
+			vec3 t = texture(paving_tex, q).rgb / max(paving_mean, vec3(0.02));
+			c *= mix(vec3(1.0), t, 0.9);
+			rough = 0.75;
+		}
+	}
 	ALBEDO = c;
-	ROUGHNESS = roughness_value;
+	ROUGHNESS = rough;
 	SPECULAR = 0.25;
 }

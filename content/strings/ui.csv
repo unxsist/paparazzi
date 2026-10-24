@@ -1,5 +1,5 @@
 key,en,nl
-ui.hint.aim,Raise camera,Camera heffen
+ui.hint.aim,"Raise camera (hold, or tap to keep up)","Camera heffen (vasthouden, of tik: blijft omhoog)"
 ui.hint.shoot,Shutter,Sluiter
 ui.hint.mount,Bike,Fiets
 ui.hint.review,Photos,Foto's

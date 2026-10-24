@@ -93,6 +93,7 @@ public partial class County : Node3D
         _greens = null;
         _hoodGrounds = null;
         _streets = null;
+        _crossings = null;
         var def = CountyDef.Load(Path.Combine(Game.ContentDir(), "world", "county.jsonc"));
         Layout = CountyGenerator.Generate(def, seed);
         Graph = RoadGraph.Build(Layout);
@@ -144,24 +145,46 @@ public partial class County : Node3D
         // the city's (alpha 0.5): concrete the shader breaks up with lots' asphalt and lawns (the beach
         // towns too: their empty lots read as plain sand); the desert town's open ground is scrub (0.9)
         ["beach_town"] = C("#d9d0b8") with { A = 0.5f }, ["desert_town"] = C("#dcc89a") with { A = 0.9f }, ["shops"] = C("#d8cfbf") with { A = 0.5f }, ["eastside"] = C("#d4c9b6") with { A = 0.5f },
-        ["midrise"] = C("#d0c8bb") with { A = 0.5f }, ["towers"] = C("#cbc5bc") with { A = 0.5f },
+        ["midrise"] = C("#d0c8bb") with { A = 0.5f }, ["junction"] = C("#d6ccb8") with { A = 0.5f }, ["towers"] = C("#cbc5bc") with { A = 0.5f },
     };
 
     /// <summary>Colour per road kind, its lift over the graded height, and its sidewalks' width.</summary>
     private static readonly Dictionary<RoadKind, (Color Colour, float Lift, float Kerb)> Roads = new()
     {
-        [RoadKind.Channel] = (C("#cfc8ba"), 0.02f, 0),
-        [RoadKind.Lane] = (C("#8d8790"), 0.03f, 0),
-        [RoadKind.Street] = (C("#77727b"), 0.04f, 2.5f),
-        [RoadKind.Avenue] = (C("#6d6871"), 0.05f, 3.5f),
-        [RoadKind.Boulevard] = (C("#625d66"), 0.06f, 6f),
-        [RoadKind.Freeway] = (C("#585460"), 0.08f, 0),
+        // (alpha 0.7: asphalt, 0.6: paving, to the road shader; the colours as the districts' asphalt)
+        [RoadKind.Channel] = (C("#cfc8ba") with { A = 0.6f }, 0.02f, 0),
+        [RoadKind.Lane] = (C("#7b7472") with { A = 0.7f }, 0.03f, 0),
+        [RoadKind.Street] = (C("#6a6360") with { A = 0.7f }, 0.04f, 2.5f),
+        [RoadKind.Avenue] = (C("#635c59") with { A = 0.7f }, 0.05f, 3.5f),
+        [RoadKind.Boulevard] = (C("#5f5853") with { A = 0.7f }, 0.06f, 6f),
+        [RoadKind.Freeway] = (C("#57514f") with { A = 0.7f }, 0.08f, 0),
     };
-    private static readonly Color Sidewalk = C("#e2d3b8");
-    private static readonly Color FreewayEdge = C("#d68c3a");
+    private static readonly Color Sidewalk = C("#e2d3b8") with { A = 0.6f };
+    /// <summary>A freeway's shoulder: pale concrete (paving), its edge line painted on it.</summary>
+    private static readonly Color FreewayEdge = C("#b9b1a5") with { A = 0.6f };
     private static readonly Color Concrete = C("#c4bcb0");
 
     private ShaderMaterial FlatMaterial() => new() { Shader = Flat };
+
+    /// <summary>The roads' material: the flat shader with the asphalt and paving textures (alpha 0.7 and 0.6 in the vertex colours).</summary>
+    private ShaderMaterial RoadMaterial()
+    {
+        var m = FlatMaterial();
+        m.SetShaderParameter("road_detail", true);
+        foreach (var (param, name) in new[] { ("asphalt", "asphalt_albedo"), ("paving", "sidewalk_albedo") })
+        {
+            var path = $"res://assets/textures/{name}.png";
+            if (!ResourceLoader.Exists(path)) continue;
+            var tex = GD.Load<Texture2D>(path);
+            var img = tex.GetImage();
+            if (img.IsCompressed()) img.Decompress();
+            img.Resize(1, 1, Image.Interpolation.Bilinear);
+            var mean = img.GetPixel(0, 0).SrgbToLinear();
+            m.SetShaderParameter($"{param}_tex", tex);
+            m.SetShaderParameter($"{param}_mean", new Vector3(mean.R, mean.G, mean.B));
+        }
+        return m;
+    }
 
     private static ShaderMaterial? _plants;
 
@@ -699,22 +722,126 @@ public partial class County : Node3D
                 var ys = run.Idx.Select(i => (float)road.HeightAt(i) + lift).ToList();
                 var closed = road.Closed && Whole(run);
                 if (run.Up) { Deck(deck, road, run.Idx, pts, ys); continue; }
+                if (kind == RoadKind.Channel)
+                {
+                    // the Wash stops where a street crosses it (the street goes over at grade: drawn
+                    // through the crossing, the concrete lay over the asphalt and the sidewalks)
+                    foreach (var (cp, cy) in ClearOfStreets(road, pts, ys))
+                    {
+                        Ribbon(st, cp, cy, (float)road.Width / 2, colour, false);
+                        Ribbon(st, cp, cy.Select(v => v + 0.01f).ToList(), 2.2f, C("#5aa8c8"), false);
+                    }
+                    continue;
+                }
                 if (kind == RoadKind.Freeway) Ribbon(st, pts, ys.Select(v => v - 0.002f).ToList(), (float)road.Width / 2 + 1.2f, FreewayEdge, closed);
                 Ribbon(st, pts, ys, (float)road.Width / 2, colour, closed);
-                if (kind == RoadKind.Channel) Ribbon(st, pts, ys.Select(v => v + 0.01f).ToList(), 2.2f, C("#5aa8c8"), closed);
                 // the paint (stopping short of every junction): lane lines on the freeways, the avenues
                 // and the boulevards, a yellow centre line on the streets
                 bool Clear(Vector2 w) => !NearOtherRoad(ToCounty(new Vector3(w.X, 0, w.Y)), road, 3);
-                if (kind == RoadKind.Freeway) Dashes(st, pts, ys, clear: Clear);
+                if (kind == RoadKind.Freeway)
+                {
+                    Dashes(st, pts, ys, clear: Clear);
+                    // the solid edge lines along the shoulders
+                    var edge = (float)road.Width / 2 - 0.6f;
+                    Dashes(st, pts, ys, new[] { -edge, edge }, C("#efe7d4"), 4, 4.05f, 0.12f, Clear);
+                }
                 else if (kind is RoadKind.Avenue or RoadKind.Boulevard) Dashes(st, pts, ys, new[] { -(float)road.Width / 4, 0f, (float)road.Width / 4 }, C("#efe7d4"), 12, 4, 0.14f, Clear);
                 else if (kind == RoadKind.Street) Dashes(st, pts, ys, new[] { 0f }, C("#e9c35a"), 9, 4, 0.13f, Clear);
             }
-        _built!.AddChild(new MeshInstance3D { Name = "Roads", Mesh = st.Commit(), MaterialOverride = FlatMaterial(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        // (not cut by the see-through hole: an overpass cut open over Lou showed its cars floating, and
-        // hiding them made cars vanish; passing under a deck, he is out of sight for a moment)
-        var decks = new MeshInstance3D { Name = "Decks", Mesh = deck.Commit(), MaterialOverride = new ShaderMaterial { Shader = TwoSided }, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
+        _built!.AddChild(new MeshInstance3D { Name = "Roads", Mesh = st.Commit(), MaterialOverride = RoadMaterial(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        // cut by the see-through hole over Lou (the cars on the cut part go with it: CountyTraffic)
+        var decks = new MeshInstance3D { Name = "Decks", Mesh = deck.Commit(), MaterialOverride = CutMaterial(TwoSided), CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
+        decks.SetMeta(Flash.Look.Cutaway.Meta, true);
         _built.AddChild(decks);
     }
+
+    /// <summary>
+    /// A channel's polyline (world x, z) in pieces, cut where an at-grade road crosses it: around
+    /// each crossing, as far along the channel as the road's carriageway and sidewalks (plus a
+    /// metre) reach at that angle. Roads alongside it do not cut it.
+    /// </summary>
+    private List<(List<Vector2> Pts, List<float> Ys)> ClearOfStreets(Road channel, List<Vector2> pts, List<float> ys)
+    {
+        var t = Layout!.Terrain;
+        if (_crossings is null)
+        {
+            // the at-grade road segments, in 64 m cells
+            _crossings = new();
+            foreach (var r in Layout.Roads)
+            {
+                if (r.Kind is RoadKind.Channel or RoadKind.Freeway) continue;
+                for (var i = 0; i < r.Points.Count - 1; i++)
+                {
+                    if (r.HeightAt(i) - t.Height(r.Points[i]) > 1.5) continue;   // a bridge over it
+                    var reach = r.Width / 2 + Roads[r.Kind].Kerb;
+                    var box = Box2.Of(new[] { r.Points[i], r.Points[i + 1] });
+                    for (var x = (int)Math.Floor(box.MinX / 64); x <= (int)Math.Floor(box.MaxX / 64); x++)
+                        for (var z = (int)Math.Floor(box.MinZ / 64); z <= (int)Math.Floor(box.MaxZ / 64); z++)
+                        {
+                            if (!_crossings.TryGetValue((x, z), out var list)) _crossings[(x, z)] = list = new();
+                            list.Add((r.Points[i], r.Points[i + 1], reach));
+                        }
+                }
+            }
+        }
+        // the channel's arc length at each point, and the stretches to leave out
+        var arc = new List<float> { 0 };
+        for (var i = 1; i < pts.Count; i++) arc.Add(arc[^1] + pts[i - 1].DistanceTo(pts[i]));
+        var cuts = new List<(float From, float To)>();
+        for (var i = 0; i < pts.Count - 1; i++)
+        {
+            var a = ToCounty(new Vector3(pts[i].X, 0, pts[i].Y)); var b = ToCounty(new Vector3(pts[i + 1].X, 0, pts[i + 1].Y));
+            var box = Box2.Of(new[] { a, b });
+            var seen = new HashSet<(Vec2, Vec2)>();
+            for (var x = (int)Math.Floor(box.MinX / 64); x <= (int)Math.Floor(box.MaxX / 64); x++)
+                for (var z = (int)Math.Floor(box.MinZ / 64); z <= (int)Math.Floor(box.MaxZ / 64); z++)
+                {
+                    if (!_crossings.TryGetValue((x, z), out var list)) continue;
+                    foreach (var (c, d, reach) in list)
+                    {
+                        if (!seen.Add((c, d)) || Cross(a, b, c, d) is not { } tt) continue;
+                        var u = (b - a).Normalized(); var v = (d - c).Normalized();
+                        var sin = Math.Max(0.25, Math.Abs(u.X * v.Z - u.Z * v.X));
+                        var cos = Math.Abs(u.Dot(v));
+                        var half = (reach + 1) / sin + channel.Width / 2 * cos / sin;
+                        var at = arc[i] + (float)(tt * Vec2.Distance(a, b));
+                        cuts.Add((at - (float)half, at + (float)half));
+                    }
+                }
+        }
+        bool Cut(float sAt) { foreach (var (f, to) in cuts) if (sAt > f && sAt < to) return true; return false; }
+        var pieces = new List<(List<Vector2>, List<float>)>();
+        List<Vector2>? cur = null; List<float>? cy = null;
+        for (var i = 0; i < pts.Count - 1; i++)
+        {
+            var len = arc[i + 1] - arc[i];
+            var n = Math.Max(1, (int)Math.Ceiling(len / 2));
+            for (var k = 0; k <= n; k++)
+            {
+                if (k == n && i < pts.Count - 2) continue;   // (the next segment starts here)
+                var f = k / (float)n;
+                if (Cut(arc[i] + len * f)) { if (cur is { Count: > 1 }) pieces.Add((cur, cy!)); cur = null; continue; }
+                if (cur is null) { cur = new(); cy = new(); }
+                cur.Add(pts[i].Lerp(pts[i + 1], f)); cy!.Add(Mathf.Lerp(ys[i], ys[i + 1], f));
+            }
+        }
+        if (cur is { Count: > 1 }) pieces.Add((cur, cy!));
+        return pieces;
+    }
+
+    /// <summary>Where segment a-b crosses segment c-d, as a fraction along a-b, or null.</summary>
+    private static double? Cross(Vec2 a, Vec2 b, Vec2 c, Vec2 d)
+    {
+        var r = b - a; var q = d - c;
+        var den = r.X * q.Z - r.Z * q.X;
+        if (Math.Abs(den) < 1e-9) return null;
+        var ac = c - a;
+        var t = (ac.X * q.Z - ac.Z * q.X) / den;
+        var u = (ac.X * r.Z - ac.Z * r.X) / den;
+        return t is >= 0 and <= 1 && u is >= 0 and <= 1 ? t : null;
+    }
+
+    private Dictionary<(int, int), List<(Vec2 A, Vec2 B, double Reach)>>? _crossings;
 
     /// <summary>A run cut where it enters or leaves a detailed district.</summary>
     private IEnumerable<(Road Road, List<int> Idx, bool Up)> SplitByDetail((Road Road, List<int> Idx, bool Up) run)

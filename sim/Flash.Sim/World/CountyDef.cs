@@ -223,6 +223,8 @@ public sealed class KitPiece
     public double Weight { get; init; } = 1;
     /// <summary>Made for a block's corner (it goes at the ends of a row).</summary>
     public bool Corner { get; init; }
+    /// <summary>How far its front reaches past its footprint (a canopy, a marquee): it stands back so that stays over the sidewalk.</summary>
+    public double Overhang { get; init; }
 }
 
 public sealed class SeededRoleDef

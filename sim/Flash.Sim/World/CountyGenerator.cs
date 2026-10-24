@@ -75,9 +75,18 @@ public sealed class CountyLayout
 public static class CountyGenerator
 {
     /// <summary>Bump when the output for a given seed changes; old saves keep the version they were made with.</summary>
-    public const int Version = 7;   // 2: terrain heights, graded roads, overpasses; 3: kit buildings in the detailed hoods; 4: streets stitched to the next road, the desert and Pine Ridge linked; 5: the shore out past the Coast Highway (a beach, not the sea, under it); 6: kit rows with side yards (houses), no parking lot in a residential block or over a road; 7: avenues 24 m with a median
+    public const int Version = 9;   // 2: terrain heights, graded roads, overpasses; 3: kit buildings in the detailed hoods; 4: streets stitched to the next road, the desert and Pine Ridge linked; 5: the shore out past the Coast Highway (a beach, not the sea, under it); 6: kit rows with side yards (houses), no parking lot in a residential block or over a road; 7: avenues 24 m with a median; 8: buildings clear of the sidewalks; 9: deep canopies stand back
 
     private const double SidewalkW = 3;
+
+    /// <summary>
+    /// The sidewalk either side of a road of this kind (the game's detailed districts draw these:
+    /// godot CountyDetail.SidewalkWidth); buildings keep clear of the carriageway and of it.
+    /// </summary>
+    public static double Walk(RoadKind kind) => kind switch
+    {
+        RoadKind.Lane => 1.5, RoadKind.Street => 3, RoadKind.Avenue => 4, RoadKind.Boulevard => 6, RoadKind.Freeway => 2, RoadKind.Channel => 1, _ => 2.5,
+    };
 
     public static CountyLayout Generate(CountyDef def, ulong seed)
     {
@@ -239,7 +248,7 @@ public static class CountyGenerator
                     if (link.Any(p => !IsLand(p) || InKeepOut(p)) || CrossesNoBuild(end, b.To) || CrossesLandmark(end, b.To, road.Width)) continue;
                     if (atStart) { link.Reverse(); pts.InsertRange(0, link.Take(link.Count - 1)); }
                     else pts.AddRange(link.Skip(1));
-                    _corridors.Add(link, road.Width / 2);
+                    _corridors.Add(link, road.Width / 2 + Walk(road.Kind));
                     changed = true;
                 }
                 if (changed) _roads[ri] = road with { Points = pts };
@@ -262,7 +271,7 @@ public static class CountyGenerator
         private void Commit(string id, RoadKind kind, double width, List<Vec2> pts, bool closed)
         {
             _roads.Add(new Road(id, kind, width, pts, closed));
-            _corridors.Add(pts, width / 2);
+            _corridors.Add(pts, width / 2 + Walk(kind));
         }
 
         private void AuthoredRoads()
@@ -310,7 +319,9 @@ public static class CountyGenerator
                     var house = end + dir * 26;
                     var w = rng.Range(28, 40); var dd = rng.Range(18, 26);
                     var corners = Geo.Rect(house, dir.Perp, w, dd);
-                    if (!corners.All(Buildable) || !_footprints.Free(corners, 8)) continue;
+                    // the drive must miss the other estates' houses too (a later cul-de-sac ran through an earlier mansion)
+                    if (!corners.All(Buildable) || !_footprints.Free(corners, 8) || !_corridors.Clear(corners, 2)) continue;
+                    if (lane.Zip(lane.Skip(1)).Any(seg => !_footprints.Free(Geo.Rect(Vec2.Lerp(seg.First, seg.Second, 0.5), (seg.Second - seg.First).Normalized(), Vec2.Distance(seg.First, seg.Second) + 1, 9), 0))) continue;
                     Commit($"{r.Id}.estate{made}", RoadKind.Lane, 8, lane, false);
                     var style = _def.Styles.GetValueOrDefault("mansion") ?? new StyleDef();
                     _buildings.Add(new Building(house, dir.Perp, w, dd, rng.Range(style.Height[0], style.Height[1]), "mansion", rng.Pick(style.Colours), r.EstatesIn ?? ""));
@@ -424,10 +435,10 @@ public static class CountyGenerator
                         if (mergedU.Contains((i, j))) continue;   // this cell continues from the previous one
                         var i1 = i + 1;
                         while (i1 < us.Count - 1 && mergedU.Contains((i1, j))) i1++;
-                        var hu0 = (AvU(i) ? h.Avenue : h.Street) / 2 + SidewalkW;
-                        var hu1 = (AvU(i1) ? h.Avenue : h.Street) / 2 + SidewalkW;
-                        var hw0 = (AvW(j) ? h.Avenue : h.Street) / 2 + SidewalkW;
-                        var hw1 = (AvW(j + 1) ? h.Avenue : h.Street) / 2 + SidewalkW;
+                        var hu0 = AvU(i) ? h.Avenue / 2 + Walk(RoadKind.Avenue) : h.Street / 2 + SidewalkW;
+                        var hu1 = AvU(i1) ? h.Avenue / 2 + Walk(RoadKind.Avenue) : h.Street / 2 + SidewalkW;
+                        var hw0 = AvW(j) ? h.Avenue / 2 + Walk(RoadKind.Avenue) : h.Street / 2 + SidewalkW;
+                        var hw1 = AvW(j + 1) ? h.Avenue / 2 + Walk(RoadKind.Avenue) : h.Street / 2 + SidewalkW;
                         double bu0 = us[i] + hu0, bu1 = us[i1] - hu1, bw0 = ws[j] + hw0, bw1 = ws[j + 1] - hw1;
                         if (bu1 - bu0 < 12 || bw1 - bw0 < 12) continue;
                         // the block must be in the hood and on land; its lots are kept clear of the keep-outs one by one
@@ -481,7 +492,7 @@ public static class CountyGenerator
                         var c = at(x + lot / 2, cw);
                         var corners = Geo.Rect(c, u, bw, bd);
                         // (a block's own lots may touch: shops share walls)
-                        if (corners.All(Buildable) && _corridors.Clear(corners, 1.0) && _footprints.Free(corners, 0))
+                        if (corners.All(Buildable) && _corridors.Clear(corners, Math.Min(1.0, style.Setback * 0.5)) && _footprints.Free(corners, 0))
                         {
                             var hgt = rng.Range(style.Height[0], style.Height[1]);
                             if (style.Tall > 0 && rng.Chance(style.Tall)) hgt *= rng.Range(1.4, 2.2);   // the odd taller one
@@ -530,10 +541,13 @@ public static class CountyGenerator
             for (var i = 0; i < row.Count; i++)
             {
                 var k = row[i];
-                var cw = front + facing * (style.Setback + k.Depth / 2);
+                // a deep canopy or marquee stays over the sidewalk: the building stands back by what it would reach past it
+                var back = Math.Max(0, k.Overhang - (SidewalkW + style.Setback - 0.4));
+                var cw = front + facing * (style.Setback + back + k.Depth / 2);
                 var c = at(x + k.Width / 2, cw);
                 var corners4 = Geo.Rect(c, u, k.Width - 0.05, k.Depth);
-                if (rng.Chance(style.Fill) && corners4.All(Buildable) && _corridors.Clear(corners4, 0.5) && _footprints.Free(corners4, 0))
+                // (the corridors include the sidewalks now: a row's front stands its setback behind them)
+                if (rng.Chance(style.Fill) && corners4.All(Buildable) && _corridors.Clear(corners4, Math.Min(0.3, style.Setback * 0.5)) && _footprints.Free(corners4, 0))
                 {
                     // the corner piece at the row's far end turns to face the cross street there (its side then runs along the street)
                     var front4 = i == row.Count - 1 && k.Corner && row.Count > 1 ? u : w * -facing;
@@ -569,7 +583,7 @@ public static class CountyGenerator
                         {
                             if (!rng.Chance(style.Fill)) continue;
                             var bd = rng.Range(style.Depth[0], style.Depth[1]);
-                            var c = p + dir.Perp * (side * (road.Width / 2 + style.Setback + bd / 2));
+                            var c = p + dir.Perp * (side * (road.Width / 2 + Walk(road.Kind) + style.Setback + bd / 2));
                             var bw = lot - rng.Range(style.Gap[0], style.Gap[1]);
                             var corners = Geo.Rect(c, dir, bw, bd);
                             if (corners.All(Buildable) && _corridors.Clear(corners, 1.0) && _footprints.Free(corners, 1))

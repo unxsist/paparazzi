@@ -314,7 +314,8 @@ public partial class StoryUi : CanvasLayer
     private void Advance(bool auto = false)
     {
         if (!_talking || Engine.GetProcessFrames() == _openedFrame) return;
-        if (!auto && LineTyping)
+        // (on the phone a press goes straight to the next message: finishing the typing first read as "nothing happened")
+        if (!auto && LineTyping && !_phone)
         {
             // the rest of the line at once
             _type?.Kill(); _boxLine.VisibleRatio = 1; CutsceneUi.Instance?.Finish();
@@ -322,6 +323,7 @@ public partial class StoryUi : CanvasLayer
             return;
         }
         Flash.Audio.Sounds.Play("click", -16, 1.2f);
+        if (Settings.Harness) GD.Print($"story ui: line {_lineIndex + 1} of {_lines.Count} done ({(auto ? "auto" : "pressed")})");
         if (++_lineIndex < _lines.Count) { ShowLine(); return; }
         foreach (var l in _lines) l.Speaking?.Invoke(false);
         _voice.Stop();

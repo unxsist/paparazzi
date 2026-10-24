@@ -24,6 +24,32 @@ if (args.Length >= 5 && args[0] == "county" && args[1] == "svg")
     File.WriteAllText(args[4], CountySvg.Draw(layout, box, scale));
     return 0;
 }
+//   flash county near <dir> <seed> <x,z> <radius> [--without id,id]   the roads near a point (id, kind, width, nearest point, distance, direction)
+if (args.Length >= 5 && args[0] == "county" && args[1] == "near")
+{
+    var def = CountyDef.Load(Path.Combine(args[2], "world", "county.jsonc"));
+    var wi = Array.IndexOf(args, "--without");
+    if (wi >= 0) def = new CountyDef
+    {
+        Width = def.Width, Height = def.Height, Origin = def.Origin, Coast = def.Coast, Areas = def.Areas, Neighbourhoods = def.Neighbourhoods,
+        Roads = def.Roads, Switchbacks = def.Switchbacks, Styles = def.Styles, SeededRoles = def.SeededRoles, KeepOut = def.KeepOut, HandBuilt = def.HandBuilt,
+        Landmarks = def.Landmarks.Where(l => !args[wi + 1].Split(',').Contains(l.Id)).ToList(),
+    };
+    var layout = CountyGenerator.Generate(def, ulong.Parse(args[3], CultureInfo.InvariantCulture));
+    var at = args[4].Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+    var p = new Vec2(at[0], at[1]);
+    var radius = double.Parse(args[5], CultureInfo.InvariantCulture);
+    foreach (var r in layout.Roads)
+    {
+        var (bd, bt, bi) = (double.MaxValue, 0.0, 0);
+        for (var i = 0; i < r.Points.Count - 1; i++) { var (d, t) = Geo.SegmentDistance(p, r.Points[i], r.Points[i + 1]); if (d < bd) (bd, bt, bi) = (d, t, i); }
+        if (bd > radius) continue;
+        var q = Vec2.Lerp(r.Points[bi], r.Points[bi + 1], bt);
+        var dir = (r.Points[bi + 1] - r.Points[bi]).Normalized();
+        Console.WriteLine($"{r.Id} {r.Kind} w{r.Width:0} nearest [{q.X:0.0}, {q.Z:0.0}] d {bd:0.0} dir ({dir.X:0.000}, {dir.Z:0.000})");
+    }
+    return 0;
+}
 if (args.Length >= 3 && args[0] == "content")
 {
     var dir = args[2];

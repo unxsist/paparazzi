@@ -47,6 +47,66 @@ public class RoadGraphTests
         Assert.True(bad.Count == 0, string.Join("; ", bad));
     }
 
+    [Fact]
+    public void EveryPlaceHasAStreetAtItsDoor()
+    {
+        // a landmark that cut its own street off (Rosa's, on the avenue it stopped) stood in an empty lot
+        var layout = Layout.Value;
+        var bad = new List<string>();
+        var hoods = layout.Hoods.Select(h => new Polygon(h.Polygon)).ToList();
+        foreach (var place in layout.Places.Values)
+        {
+            if (!hoods.Any(h => h.Contains(place.At))) continue;   // (a sign on a hillside, the dry lake: off the streets by design)
+            // (shop-sized places: a studio lot or a stadium has its own drives inside)
+            var lm = place.Landmark is { } id ? layout.Landmarks.FirstOrDefault(l => l.Id == id) : null;
+            if (lm is not null && Math.Max(lm.W, lm.D) > 40) continue;
+            var reach = lm is not null ? Math.Max(lm.W, lm.D) / 2 + 30 : 40;
+            var near = layout.Roads.Where(r => r.Kind is not (RoadKind.Freeway or RoadKind.Channel))
+                .Min(r => Enumerable.Range(0, r.Points.Count - 1).Min(i => Geo.DistanceToSegment(place.At, r.Points[i], r.Points[i + 1])));
+            if (near > reach && layout.Def.Landmarks.FirstOrDefault(d => d.Id == place.Landmark)?.Built != false) bad.Add($"{place.Role} ({near:0} m)");
+        }
+        Assert.True(bad.Count == 0, string.Join("; ", bad));
+    }
+
+    [Fact]
+    public void BuildingsStandClearOfTheRoads()
+    {
+        // a building over a road's carriageway or its sidewalk stood in the street
+        var layout = Layout.Value;
+        var grid = new Dictionary<(int, int), List<(Vec2 A, Vec2 B, double Half, string Id)>>();
+        foreach (var r in layout.Roads)
+        {
+            if (r.Kind == RoadKind.Channel) continue;
+            for (var i = 0; i < r.Points.Count - 1; i++)
+            {
+                if (r.HeightAt(i) - layout.Terrain.Height(r.Points[i]) > 4) continue;   // decks pass over
+                var box = Box2.Of(new[] { r.Points[i], r.Points[i + 1] }).Grow(r.Width / 2 + 40);
+                for (var x = (int)Math.Floor(box.MinX / 64); x <= (int)Math.Floor(box.MaxX / 64); x++)
+                    for (var z = (int)Math.Floor(box.MinZ / 64); z <= (int)Math.Floor(box.MaxZ / 64); z++)
+                    {
+                        if (!grid.TryGetValue((x, z), out var list)) grid[(x, z)] = list = new();
+                        list.Add((r.Points[i], r.Points[i + 1], r.Width / 2 + Walk(r.Kind), r.Id));
+                    }
+            }
+        }
+        var bad = new List<string>();
+        foreach (var b in layout.Buildings)
+        {
+            var u = b.Along.Normalized(); var v = u.Perp;
+            if (!grid.TryGetValue(((int)Math.Floor(b.Centre.X / 64), (int)Math.Floor(b.Centre.Z / 64)), out var near)) continue;
+            foreach (var (a, c, half, id) in near)
+            {
+                // the footprint's corners and middle against the carriageway (half a metre of slack)
+                var pts = Geo.Rect(b.Centre, u, b.W, b.D).Append(b.Centre);
+                if (pts.Any(p => Geo.DistanceToSegment(p, a, c) < half - 0.5)) { bad.Add($"{b.Asset ?? b.Style} at [{b.Centre.X:0}, {b.Centre.Z:0}] on {id}"); break; }
+            }
+        }
+        Assert.True(bad.Count == 0, $"{bad.Count} buildings on roads: {string.Join("; ", bad.Take(25))}");
+    }
+
+    /// <summary>The detailed districts' sidewalk width by road kind (godot CountyDetail.SidewalkWidth), less a little slack.</summary>
+    private static double Walk(RoadKind k) => k switch { RoadKind.Lane => 1.0, RoadKind.Street => 2.5, RoadKind.Avenue => 3.5, RoadKind.Boulevard => 5.5, _ => 0 };
+
     /// <summary>The roads a landmark's footprint at <paramref name="at"/> lies on (not those passing high over it).</summary>
     private static List<string> RoadsUnder(CountyLayout layout, Landmark l, Vec2 at)
     {
@@ -64,7 +124,8 @@ public class RoadGraphTests
                 for (var t = 0.0; t <= len && !hit; t += 1.5)
                 {
                     var p = Vec2.Lerp(r.Points[i], r.Points[i + 1], len < 1e-6 ? 0 : t / len) - at;
-                    hit = Math.Abs(p.Dot(u)) < l.W / 2 + r.Width / 2 + 1 && Math.Abs(p.Dot(v)) < l.D / 2 + r.Width / 2 + 1;
+                    var reach = r.Width / 2 + Walk(r.Kind) * 0.9;   // (its sidewalk too)
+                    hit = Math.Abs(p.Dot(u)) < l.W / 2 + reach && Math.Abs(p.Dot(v)) < l.D / 2 + reach;
                 }
             }
             if (hit) on.Add(r.Id);

@@ -588,6 +588,12 @@ public partial class CountyTraffic : Node3D
         if (_byModel.Length != Models.Length) _byModel = Enumerable.Range(0, Models.Length).Select(_ => new List<Car>()).ToArray();
         var byModel = _byModel;
         foreach (var l in byModel) l.Clear();
+        // a car on a deck over Lou, inside the see-through hole, goes with the deck (it would float there);
+        // only inside the hole's clear middle, and only a car well above him (on the deck, not beside it)
+        var (holeCam, holeAt, holeR) = Flash.Look.Cutaway.Hole;
+        var feet = Flash.Player.Player.Instance?.GlobalPosition.Y ?? 0;
+        bool InHole(Vector3 at) => holeCam is not null && GodotObject.IsInstanceValid(holeCam) && at.Y > feet + 3.5f
+            && !holeCam.IsPositionBehind(at) && holeCam.UnprojectPosition(at + Vector3.Up).DistanceTo(holeAt) < holeR * 0.8f;
         var shown = _shown;
         shown.Clear();
         // Only the cars in view (or near enough its edge to throw a shadow into it): a MultiMesh is
@@ -599,7 +605,7 @@ public partial class CountyTraffic : Node3D
             foreach (var plane in cam.GetFrustum()) _frustum.Add(plane);
         }
         foreach (var c in _cars)
-            if (cam is null || InView(c.Xf.Origin)) { byModel[c.Model].Add(c); shown.Add(c); }
+            if ((cam is null || InView(c.Xf.Origin)) && !InHole(c.Xf.Origin)) { byModel[c.Model].Add(c); shown.Add(c); }
         foreach (var (inst, shadow, m) in _draw)
         {
             var mm = inst.Multimesh;

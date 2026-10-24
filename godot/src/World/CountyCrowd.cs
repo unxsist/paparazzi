@@ -102,6 +102,7 @@ public partial class CountyCrowd : Node3D
         _standing.Clear();
         _filled = false;
         _graph = County.Graph;
+        _insets.Clear();
         _slots = new(); _slotGrid = new();
         if (_graph is null || County.Layout is not { } layout) return;
         var hoods = layout.Hoods.Select(h => new Polygon(h.Polygon)).ToList();
@@ -110,6 +111,7 @@ public partial class CountyCrowd : Node3D
             if (e.Road.Kind == RoadKind.Freeway || e.Road.Id == "sunset_street") continue;   // the street has its own crowd
             for (var s = 5.0; s < e.Length - 5; s += 10)
             {
+                if (s < Inset(e, e.A) || s > e.Length - Inset(e, e.B)) continue;   // (not out in a junction)
                 var p = e.At(s).P;
                 // people per 10 m of street (both sidewalks): busy in the districts, fewer elsewhere
                 // (the shopping avenues busiest; the house streets quiet: joggers, dog walkers, a neighbour)
@@ -284,6 +286,7 @@ public partial class CountyCrowd : Node3D
         var ahead = toLou.Dot(p.Dir);
         var aside = toLou.Dot(p.Dir.Cross(Vector3.Up));
         if (ahead > -0.3f && ahead < 2.2f && Mathf.Abs(aside) < 1.1f) { p.Dodge = Mathf.MoveToward(p.Dodge, aside > 0 ? -1.2f : 1.2f, 2.5f * dt); speed *= 0.6f; }
+        else if (!p.Crossing && SidestepFor(p) is { } around) p.Dodge = Mathf.MoveToward(p.Dodge, around, 2.2f * dt);
         else p.Dodge = Mathf.MoveToward(p.Dodge, 0, 0.8f * dt);
         // waiting at a stand: then on to the sidewalk, crossing over to it (no jump)
         if (p.Stand >= 0)
@@ -335,7 +338,8 @@ public partial class CountyCrowd : Node3D
         else
         {
             p.S += (p.Forward ? 1 : -1) * speed * dt;
-            if (p.S >= p.Edge.Length - 1 || p.S <= 1) Corner(p);
+            // round the corner where the sidewalk ends (clear of the crossing roads), not at the junction's middle
+            if (p.S >= p.Edge.Length - Inset(p.Edge, p.Edge.B) || p.S <= Inset(p.Edge, p.Edge.A)) Corner(p);
             target = Walkway(p.Edge, Math.Clamp(p.S, 0, p.Edge.Length), p.Side);
         }
         var move = target - p.Pos;
@@ -348,6 +352,58 @@ public partial class CountyCrowd : Node3D
         var near = Flat(p.Pos - lou) < 60;
         if (near) p.Playing = Anim.Move(p.Anim, speed, p.Playing);
         if (p.Face is not null && Flat(p.Pos - lou) < 22) p.Face.Update(dt);
+    }
+
+    private readonly Dictionary<(int Edge, int Node), float> _insets = new();
+
+    /// <summary>
+    /// How far from a junction an edge's sidewalk ends: past the widest other road there and its
+    /// sidewalk, more for a road meeting at a slant (capped at a third of the edge).
+    /// </summary>
+    private float Inset(RoadGraph.Edge e, int node)
+    {
+        if (_insets.TryGetValue((e.Id, node), out var v)) return v;
+        var n = _graph!.Nodes[node];
+        var others = n.Edges.Where(id => id != e.Id).Select(id => _graph.Edges[id]).ToList();
+        v = 1;
+        if (others.Count > 0)
+        {
+            Vec2 Out(RoadGraph.Edge x) => x.A == node ? (x.Points[1] - x.Points[0]).Normalized() : (x.Points[^2] - x.Points[^1]).Normalized();
+            var mine = Out(e);
+            foreach (var o in others)
+            {
+                var sin = Math.Max(0.35, Math.Abs(mine.X * Out(o).Z - mine.Z * Out(o).X));
+                v = Mathf.Max(v, (float)((o.Road.Width / 2 + CountyDetail.SidewalkWidth.GetValueOrDefault(o.Road.Kind, 2.5f) * 0.5) / sin));
+            }
+        }
+        v = Mathf.Min(v, (float)e.Length / 3);
+        return _insets[(e.Id, node)] = v;
+    }
+
+    /// <summary>
+    /// Round a thing on the sidewalk in the next 2.5 m (a lamp, a tree, a cafe table, a bench): the
+    /// sideways offset that passes it, the smaller way round, or null when the way is clear.
+    /// </summary>
+    private static float? SidestepFor(Person p)
+    {
+        var right = p.Dir.Cross(Vector3.Up);
+        var at = new Vector2(p.Pos.X, p.Pos.Z);
+        float? best = null;
+        foreach (var (o, r) in CountyDetail.ObstaclesNear(at))
+        {
+            var to = new Vector3(o.X - p.Pos.X, 0, o.Y - p.Pos.Z);
+            var ahead = to.Dot(p.Dir);
+            if (ahead < -0.4f || ahead > 2.5f + r) continue;
+            var lateral = to.Dot(right);
+            var clear = r + 0.38f;
+            if (Mathf.Abs(lateral - p.Dodge) >= clear) continue;
+            // pass on the side that needs the smaller step, within the sidewalk's reach
+            var left = lateral - clear; var rightWay = lateral + clear;
+            var pick = Mathf.Abs(left) < Mathf.Abs(rightWay) ? left : rightWay;
+            if (Mathf.Abs(pick) > 1.6f) pick = Mathf.Abs(left) < Mathf.Abs(rightWay) ? rightWay : left;
+            if (best is null || Mathf.Abs(pick) > Mathf.Abs(best.Value)) best = Mathf.Clamp(pick, -1.6f, 1.6f);
+        }
+        return best;
     }
 
     /// <summary>At the end of a sidewalk: on round the corner, or across to the other side, or back.</summary>
@@ -370,13 +426,13 @@ public partial class CountyCrowd : Node3D
             p.Edge = next;
             // the nearer side of the next street, now and then the far one (they cross, the short way:
             // never diagonally through the middle of a big junction)
-            var s0 = p.Forward ? 1.5 : next.Length - 1.5;
+            var s0 = p.Forward ? Inset(next, next.A) + 0.2 : next.Length - Inset(next, next.B) - 0.2;
             var a = Walkway(next, s0, 1); var b = Walkway(next, s0, -1);
             var near = from.DistanceTo(a) < from.DistanceTo(b) ? 1 : -1;
             var far = near > 0 ? b : a;
             p.Side = _rng.Randf() < 0.25f && Flat(far - from) < 16 ? -near : near;
         }
-        p.S = p.Forward ? 1.5 : p.Edge.Length - 1.5;
+        p.S = p.Forward ? Inset(p.Edge, p.Edge.A) + 0.2 : p.Edge.Length - Inset(p.Edge, p.Edge.B) - 0.2;
         p.From = from;
         p.To = Walkway(p.Edge, p.S, p.Side);
         p.CrossLength = from.DistanceTo(p.To);

@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-10-23 (11)
+
+After playing: Space did nothing on the phone, streets clipped near St Mercy, the shutter would not fire with Ctrl or
+on a trackpad, overpasses hid the street, traffic lights were missing, and the first mission's address was far more
+decorated than the way there.
+- The Wash (the concrete channel) was drawn over every street crossing it in Eastside: the streets
+  cut through it at grade and it lay on their asphalt and sidewalks (people walked on its floor).
+  It stops at each crossing now.
+- Clipping, at the source: the generator kept buildings off the carriageways only, so 316 of them
+  stood on the districts' sidewalks (lamps, benches and shelters ended up in their walls); every
+  road now reserves its sidewalks, and a test keeps every building and landmark off them. Deep
+  canopies (the hotel's, the hotel tower's, the glass tower's) stand back so they stay over the
+  sidewalk, and no lamp, tree or shelter is put under an awning. Rosa's and Benny's and five other
+  landmarks moved clear (Rosa's had cut its own street off). Street props are solid now (Lou bumps
+  into lamps, trees, benches, shelters, carts, parked cars and signal poles instead of riding
+  through them), and people step round them on the sidewalk.
+- The whole map dressed: a new district, Sunset Junction, fills the empty land between Starlight,
+  Eastside and Downtown where the first mission's ride runs. Every shopping street is laid out as the
+  Boulevard is: a lamp every 16 m (bannered on the avenues), a tree in an iron grate between each
+  two, parking meters every 6 m where cars park, bins, news boxes, hydrants, benches, bike racks,
+  planters, no-parking signs; storm drains at the kerb and manhole covers in the road; parked taco
+  trucks with a queue at the hatch on the avenues. House streets get a street tree every 12 m,
+  cobra-head street lights, hydrants. The roads outside the districts (the freeways at grade, the
+  Coast Highway, the county roads) have the districts' asphalt and paving textures instead of flat
+  colour, the freeways solid edge lines and concrete shoulders.
+- Traffic lights you can see: LA mast arms reaching over the lanes, their lit lamps on top of the
+  heads too, a painted stop line on every signalled approach (the cars stopped on the crosswalk:
+  the line is behind it now). The lit lamps no longer sit exactly on the dark ones (they flickered).
+- Crosswalks at every junction: their stripes had been wound the wrong way round and were culled from
+  above (they never showed); they stop at the crossing road's asphalt, sit past a slanted crossing's
+  sidewalk, and appear at T-junctions too. People turn corners where the sidewalks end instead of
+  walking out to the middle of a big junction.
+- Overpasses see-through again (the cars on the part cut open go with it).
+- The camera: a quick tap of the right button or Ctrl keeps it raised (tap again to lower it), so a
+  trackpad can raise it and click; Space fires the shutter too, and so does a click with Ctrl held
+  (macOS sends that as the right button).
+- The phone: Space goes straight to the next message (it finished the hidden typing first, so the
+  first press seemed to do nothing).
+
 ## 2026-10-23 (10)
 
 After playing: artifacts and flicker at street corners, buildings in the streets, clipping cars, bland avenues, the

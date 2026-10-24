@@ -47,9 +47,12 @@ public partial class CountyDetail : Node3D
         Instance = this;
         Stands.Clear();
         BusStops.Clear();
+        Obstacles.Clear();
         foreach (var b in layout.Buildings)
             if (b.Asset is not null && County.InDetail(b.Centre))
                 Put(b.Asset, County.ToWorld(b.Centre, (float)b.Base), b.Front);
+        foreach (var b in layout.Buildings)
+            if (b.Asset is not null && County.InDetail(b.Centre)) Canopy(b);
         var landmarks = Landmarks(layout);
         foreach (var b in landmarks)
         {
@@ -98,6 +101,48 @@ public partial class CountyDetail : Node3D
     /// <summary>The bus stops (shelters and benches) and the way to the road from each: Lou can take a bus from them (MissionDirector).</summary>
     public static readonly List<(Vector3 At, Vector3 ToRoad)> BusStops = new();
 
+    /// <summary>What reaches out over the sidewalk from a building's front (awnings, canopies, marquees), as rectangles: centre, along, out, half sizes.</summary>
+    private readonly List<(Vector2 C, Vector2 U, Vector2 F, float HalfW, float HalfD)> _canopies = new();
+    private readonly Dictionary<(int, int), List<int>> _canopyGrid = new();
+
+    /// <summary>A building's front overhang (from its model's bounds), for <see cref="UnderCanopy"/>.</summary>
+    private void Canopy(Building b)
+    {
+        if (b.Asset is null || KitBatch.Parts(b.Asset) is not { Length: > 0 } parts) return;
+        var reach = -parts[0].Mesh.GetAabb().Position.Z - (float)b.D / 2;   // (the model faces -Z)
+        if (reach < 0.8f) return;
+        var f = (b.Front == default ? new Vec2(0, -1) : b.Front).Normalized();
+        var fw = new Vector2((float)f.X, (float)f.Z);
+        var uw = new Vector2(-fw.Y, fw.X);
+        var turned = Math.Abs(f.Dot(b.Along.Normalized())) > 0.5;
+        var half = (float)(turned ? b.W : b.D) / 2;
+        var width = (float)(turned ? b.D : b.W);
+        var c3 = County.ToWorld(b.Centre);
+        var c = new Vector2(c3.X, c3.Z) + fw * (half + reach / 2);
+        _canopies.Add((c, uw, fw, width / 2 + 0.4f, reach / 2 + 0.4f));
+        for (var dx = -1; dx <= 1; dx++)
+            for (var dz = -1; dz <= 1; dz++)
+            {
+                var key = ((int)Mathf.Floor(c.X / 16) + dx, (int)Mathf.Floor(c.Y / 16) + dz);
+                if (!_canopyGrid.TryGetValue(key, out var list)) _canopyGrid[key] = list = new();
+                list.Add(_canopies.Count - 1);
+            }
+    }
+
+    /// <summary>Under a building's awning or canopy: no lamp, tree or shelter grows through it there.</summary>
+    private bool UnderCanopy(Vector3 p)
+    {
+        var q = new Vector2(p.X, p.Z);
+        if (!_canopyGrid.TryGetValue(((int)Mathf.Floor(q.X / 16), (int)Mathf.Floor(q.Y / 16)), out var list)) return false;
+        foreach (var i in list)
+        {
+            var (c, u, f, hw, hd) = _canopies[i];
+            var d = q - c;
+            if (Mathf.Abs(d.Dot(u)) < hw && Mathf.Abs(d.Dot(f)) < hd) return true;
+        }
+        return false;
+    }
+
     /// <summary>Where someone may stand and wait (a bus stop, a cart, a kiosk) and which way they face; the crowd fills some.</summary>
     public static readonly List<(Vector3 At, float Yaw)> Stands = new();
 
@@ -124,12 +169,66 @@ public partial class CountyDetail : Node3D
         var key = CellOf(at);
         if (!_items.TryGetValue(key, out var list)) _items[key] = list = new();
         list.Add(new Item(asset, new Transform3D(basis, at)));
-        if (!asset.StartsWith("bldg_"))
+        if (!asset.StartsWith("bldg_") && !Flat.Contains(asset))
         {
             var t = ((int)Mathf.Floor(at.X / 8), (int)Mathf.Floor(at.Z / 8));
             if (!_taken.TryGetValue(t, out var spots)) _taken[t] = spots = new();
             spots.Add(new Vector2(at.X, at.Z));
         }
+        // what people walk round (and Lou bumps into): its footprint
+        if (Footprint(asset) is { } fp)
+        {
+            var t = ((int)Mathf.Floor(at.X / 8), (int)Mathf.Floor(at.Z / 8));
+            if (!Obstacles.TryGetValue(t, out var obs)) Obstacles[t] = obs = new();
+            obs.Add((new Vector2(at.X, at.Z), Mathf.Max(fp.X, fp.Y) / 2));
+        }
+    }
+
+    /// <summary>Flat things (on the ground: nobody walks round them).</summary>
+    private static readonly HashSet<string> Flat = new() { "manhole_cover", "storm_drain", "tree_grate" };
+
+    /// <summary>The sidewalk things people walk round, by 8 m cell: where and how far they reach.</summary>
+    public static readonly Dictionary<(int, int), List<(Vector2 At, float Radius)>> Obstacles = new();
+
+    /// <summary>A model's solid footprint at the ground (width along its face, depth), or null for flat or overhead things and buildings.</summary>
+    private static Vector2? Footprint(string asset) => asset switch
+    {
+        _ when asset.StartsWith("bldg_") || asset.StartsWith("house_") || asset.StartsWith("tower_") || asset.StartsWith("billboard_") => null,
+        "manhole_cover" or "storm_drain" or "tree_grate" or "lamp_banner" or "cafe_umbrella" or "string_lights_8m" or "bougainvillea_wall" => null,
+        "lamp_ornate" or "streetlight_cobra" => new Vector2(0.45f, 0.45f),
+        "parking_meter" or "bollard" or "street_sign" or "parking_sign" => new Vector2(0.25f, 0.25f),
+        "fire_hydrant" or "patio_heater" => new Vector2(0.45f, 0.45f),
+        "trash_can_metal" or "newspaper_box" or "mailbox" or "sandwich_board" or "atm" => new Vector2(0.65f, 0.6f),
+        _ when asset.StartsWith("palm_") || asset == "jacaranda" => new Vector2(0.6f, 0.6f),
+        "potted_palm" or "planter_topiary" or "planter_bird_of_paradise" or "star_map_stand" => new Vector2(0.8f, 0.8f),
+        "bench_slats" => new Vector2(1.9f, 0.7f),
+        "bus_bench" => new Vector2(2.4f, 0.7f),
+        "bus_stop_shelter" => new Vector2(4.0f, 1.5f),
+        "cafe_set" => new Vector2(1.5f, 1.5f),
+        "planter_flowers" => new Vector2(1.4f, 0.6f),
+        "bike_rack" => new Vector2(2.0f, 0.6f),
+        "scooter_parked" => new Vector2(0.6f, 1.6f),
+        "curb_bins" => new Vector2(2.0f, 0.7f),
+        "newsstand_kiosk" => new Vector2(2.4f, 1.6f),
+        "flower_stand" => new Vector2(2.2f, 1.2f),
+        "hotdog_cart" => new Vector2(1.8f, 1.0f),
+        "fruit_cart" => new Vector2(2.6f, 1.4f),
+        "velvet_rope_pair" => new Vector2(1.5f, 0.3f),
+        "car_sedan" or "car_taxi" or "car_convertible" => new Vector2(1.9f, 4.6f),
+        "car_suv" => new Vector2(2.0f, 4.9f),
+        "van_delivery" => new Vector2(2.1f, 5.6f),
+        "truck_tacos" => new Vector2(2.3f, 6.9f),
+        _ => new Vector2(0.6f, 0.6f),
+    };
+
+    /// <summary>The sidewalk things near a point (for the crowd to walk round).</summary>
+    public static IEnumerable<(Vector2 At, float Radius)> ObstaclesNear(Vector2 p)
+    {
+        var cx = (int)Mathf.Floor(p.X / 8); var cz = (int)Mathf.Floor(p.Y / 8);
+        for (var dx = -1; dx <= 1; dx++)
+            for (var dz = -1; dz <= 1; dz++)
+                if (Obstacles.TryGetValue((cx + dx, cz + dz), out var list))
+                    foreach (var o in list) yield return o;
     }
 
     private bool Taken(Vector2 p, float clear)
@@ -199,13 +298,13 @@ public partial class CountyDetail : Node3D
         // houses: a mailbox by the sidewalk at the path, now and then a car in the drive (in the side yard
         // or the ranch's carport, nose to the house), pots by the porch
         ["house_bungalow_12m"] = (new[] { ("mailbox", -0.9f, 4.5f, 0, 0f) },
-            new[] { ("car_sedan", 7.5f, 0.6f, 2, 0f), ("potted_palm", -3.4f, 0.4f, 0, 0f) }),
+            new[] { ("curb_bins", -4.2f, 4.6f, 0, 0f), ("car_sedan", 7.5f, 0.6f, 2, 0f), ("potted_palm", -3.4f, 0.4f, 0, 0f) }),
         ["house_spanish_12m"] = (new[] { ("mailbox", 2.2f, 4.5f, 0, 0f) },
-            new[] { ("car_convertible", -7.6f, 0.6f, 2, 0f), ("planter_bird_of_paradise", 3.2f, 0.5f, 0, 0f) }),
+            new[] { ("curb_bins", -4.2f, 4.6f, 0, 0f), ("car_convertible", -7.6f, 0.6f, 2, 0f), ("planter_bird_of_paradise", 3.2f, 0.5f, 0, 0f) }),
         ["house_ranch_16m"] = (new[] { ("mailbox", -0.4f, 4.5f, 0, 0f) },
-            new[] { ("car_suv", 5.3f, -3.8f, 2, 0f), ("potted_palm", -5f, 0.5f, 0, 0f) }),
+            new[] { ("curb_bins", -4.2f, 4.6f, 0, 0f), ("car_suv", 5.3f, -3.8f, 2, 0f), ("potted_palm", -5f, 0.5f, 0, 0f) }),
         ["house_twostory_12m"] = (new[] { ("mailbox", 1f, 4.5f, 0, 0f) },
-            new[] { ("car_suv", 7.4f, 0.6f, 2, 0f), ("bench_slats", -3.6f, 0.5f, 0, 0f) }),
+            new[] { ("curb_bins", -4.2f, 4.6f, 0, 0f), ("car_suv", 7.4f, 0.6f, 2, 0f), ("bench_slats", -3.6f, 0.5f, 0, 0f) }),
         ["bldg_cinema_24m"] = (new[] { ("velvet_rope_pair", -3f, 2f, 0, 0f), ("velvet_rope_pair", 3f, 2f, 0, 0f) },
             new[] { ("star_map_stand", 7f, 2.6f, 0, 0f), ("hotdog_cart", -8f, 2.6f, 1, 0f) }),
     };
@@ -349,6 +448,16 @@ public partial class CountyDetail : Node3D
                 }
             }
         }
+        // the props' collision (Lou bumps into lamps, trees, benches and parked cars instead of riding through)
+        var body = new StaticBody3D { Name = "Props", CollisionLayer = 1, CollisionMask = 0 };
+        foreach (var item in _items[key])
+        {
+            if (Footprint(item.Asset) is not { } fp) continue;
+            var round = fp.X < 0.7f && Mathf.IsEqualApprox(fp.X, fp.Y);
+            Shape3D shape = round ? new CylinderShape3D { Radius = fp.X / 2, Height = 2.4f } : new BoxShape3D { Size = new Vector3(fp.X, 1.3f, fp.Y) };
+            body.AddChild(new CollisionShape3D { Shape = shape, Transform = new Transform3D(item.Xf.Basis, item.Xf.Origin + Vector3.Up * (round ? 1.2f : 0.65f)) });
+        }
+        if (body.GetChildCount() > 0) node.AddChild(body); else body.Free();
         if (_marks.TryGetValue(key, out var marks))
         {
             var decals = new Node3D { Name = "Decals" };
@@ -374,6 +483,10 @@ public partial class CountyDetail : Node3D
 
     private void Tri(string material, Vector3 a, Vector3 b, Vector3 c, Vector3 normal, List<Vector3>? collide = null)
     {
+        // a face lying flat faces the sky, whichever way round its corners came (the crosswalks' bars
+        // came the other way: culled from above, they never showed)
+        var n = (b - a).Cross(c - a);
+        if (n.Y > 0 && n.Y > 0.5f * n.Length()) (b, c) = (c, b);
         var key = (CellOf((a + b + c) / 3), material);
         if (!_strips.TryGetValue(key, out var st)) _strips[key] = st = new Strip();
         st.V.Add(a); st.V.Add(b); st.V.Add(c);
@@ -429,7 +542,7 @@ public partial class CountyDetail : Node3D
         return (l, r);
     }
 
-    private static readonly Dictionary<RoadKind, float> SidewalkWidth = new() { [RoadKind.Lane] = 1.5f, [RoadKind.Street] = 3f, [RoadKind.Avenue] = 4f, [RoadKind.Boulevard] = 6f };
+    internal static readonly Dictionary<RoadKind, float> SidewalkWidth = new() { [RoadKind.Lane] = 1.5f, [RoadKind.Street] = 3f, [RoadKind.Avenue] = 4f, [RoadKind.Boulevard] = 6f };
 
     private void BuildStreets(CountyLayout layout)
     {
@@ -816,7 +929,10 @@ public partial class CountyDetail : Node3D
                         var at = Vec2.Lerp(a, b, t);
                         var dir = (b - a).Normalized();
                         var y = (float)(road.HeightAt(run.Idx[k]) + (road.HeightAt(run.Idx[k + 1]) - road.HeightAt(run.Idx[k])) * t) + 0.04f;
-                        var back = other.Road.Width / 2 + SidewalkWidth.GetValueOrDefault(other.Road.Kind, 2.5f) + 1.2;
+                        // past the crossing road and its sidewalk, further for a slanted crossing (measured along this road)
+                        var od = (d - c).Normalized();
+                        var sin = Math.Max(0.35, Math.Abs(dir.X * od.Z - dir.Z * od.X));
+                        var back = (other.Road.Width / 2 + SidewalkWidth.GetValueOrDefault(other.Road.Kind, 2.5f)) / sin + 1.2;
                         foreach (var sign in new[] { -1.0, 1.0 })
                         {
                             var centre = at + dir * (sign * (back + 1.6));
@@ -826,6 +942,8 @@ public partial class CountyDetail : Node3D
                             for (var o = -road.Width / 2 + 0.8; o < road.Width / 2 - 0.4; o += 1.3)
                             {
                                 var m = centre + across * o;
+                                // not out on the crossing road's own asphalt (two crosswalks overlapped there and flickered)
+                                if (OnOtherAsphalt(new Vector2((float)(m.X - origin.X), (float)(m.Z - origin.Z)), road.Id, -0.2f)) continue;
                                 var p0 = m - dir * 1.4 - across * 0.3; var p1 = m + dir * 1.4 - across * 0.3;
                                 var p2 = m + dir * 1.4 + across * 0.3; var p3 = m - dir * 1.4 + across * 0.3;
                                 Vector3 V(Vec2 p) => new((float)(p.X - origin.X), y, (float)(p.Z - origin.Z));
@@ -846,7 +964,8 @@ public partial class CountyDetail : Node3D
         var ac = c - a;
         var t = (ac.X * q.Z - ac.Z * q.X) / den;
         var u = (ac.X * r.Z - ac.Z * r.X) / den;
-        return t is >= 0 and <= 1 && u is >= 0 and <= 1 ? t : null;
+        // (a side street ends on the main road's centreline: its end touches, a hair either side)
+        return t is >= -0.02 and <= 1.02 && u is >= -0.02 and <= 1.02 ? Math.Clamp(t, 0, 1) : null;
     }
 
     /// <summary>Stalls painted along the lot's long sides and down its middle, about six in ten with a car.</summary>
@@ -896,13 +1015,92 @@ public partial class CountyDetail : Node3D
     /// Along a detailed street, by its kind: palms, jacarandas and lamps on the sidewalks, bins,
     /// hydrants and news boxes, parked cars at the kerb; none at the junctions or over the hand-built street.
     /// </summary>
+    /// <summary>A model exists in the kit (new ones may not have been built on an older checkout).</summary>
+    private static bool Has(string asset) => Kit.Exists(asset);
+
+    /// <summary>
+    /// A shopping street's sidewalk, one 2 m cell of one side, laid out as the Boulevard is: a lamp
+    /// every 16 m (bannered on the avenues), a tree in a grate between each two, parking meters
+    /// every 6 m along the kerb where cars park, bins and news boxes, a hydrant, a bench, a bike rack
+    /// now and then; in the road, a storm drain at the kerb every 40 m and a manhole between the lanes.
+    /// </summary>
+    private void ShopStreet(Road road, long cell, int side, long idHash, Func<float, float, Vector3> W, Vec2 facing, Vector2 off, float half, float walk, string[] trees, bool parking)
+    {
+        var c = cell + (side > 0 ? 4 : 0);   // the two sides staggered
+        var r = Rand(idHash, cell, 20 + side);
+        var outward = new Vec2(off.X, off.Y);
+        if (c % 8 == 0 && !UnderCanopy(W(half + 0.6f, Kerb)))
+        {
+            Put("lamp_ornate", W(half + 0.6f, Kerb), facing);
+            if (road.Kind is RoadKind.Avenue or RoadKind.Boulevard && c % 16 == 0 && Has("lamp_banner")) Put("lamp_banner", W(half + 0.6f, Kerb), facing);
+        }
+        else if (c % 8 == 4 && trees.Length > 0 && !UnderCanopy(W(half + Mathf.Min(1.1f, walk * 0.3f), Kerb)))
+        {
+            var at = W(half + Mathf.Min(1.1f, walk * 0.3f), Kerb);
+            var tree = trees[(int)(Rand(idHash, cell, 2 + side) * trees.Length) % trees.Length];
+            Put(tree, at, facing);
+            // an iron grate round a jacaranda's trunk (its opening is too small for a palm)
+            if (tree == "jacaranda" && Has("tree_grate")) Put("tree_grate", at + Vector3.Up * 0.002f, facing);
+            if (r < 0.5) Stain("decal_leaves", at, new Vector2(2f, 2f), (float)(Rand(idHash, cell, 10) * Mathf.Tau), 0.9f);
+        }
+        else if (parking && c % 3 == 0)
+            Put("parking_meter", W(half + 0.45f, Kerb), facing);
+        else if (c % 12 == 6 && r < 0.75)
+            Put(r < 0.45 ? "trash_can_metal" : "newspaper_box", W(half + 1.0f, Kerb), facing);
+        else if (c % 25 == 10)
+            Put("fire_hydrant", W(half + 0.5f, Kerb), facing);
+        else if (c % 20 == 15 && walk >= 3 && r < 0.6)
+            Put("bench_slats", W(half + walk * 0.45f, Kerb), facing);
+        else if (c % 30 == 21 && r < 0.5)
+            Put(r < 0.25 ? "bike_rack" : "planter_flowers", W(half + 1.1f, Kerb), facing);
+        else if (!parking && c % 20 == 2 && Has("parking_sign"))
+            Put("parking_sign", W(half + 0.4f, Kerb), facing);
+        // a taco truck parked at the kerb now and then on the avenues, its hatch to the sidewalk, a queue at it
+        if (parking && road.Kind is RoadKind.Avenue or RoadKind.Boulevard && cell % 90 == (side > 0 ? 45 : 0) && Has("truck_tacos"))
+        {
+            var along = new Vector3(off.Y, 0, -off.X);   // (the way the traffic goes on this side: its kerb on the right)
+            var truck = W(half - 1.3f, 0.02f);
+            if (!Taken(new Vector2(truck.X, truck.Z), 4.5f))
+            {
+                Put("truck_tacos", truck, new Vec2(along.X, along.Z));
+                var hatch = truck - along * 0.95f + new Vector3(off.X, 0, off.Y) * 2.3f;
+                for (var k = 0; k < 3; k++) Stands.Add((hatch + along * ((k - 1) * 0.95f) + new Vector3(off.X, 0, off.Y) * (k == 1 ? 0.5f : 0), Mathf.Atan2(off.X, off.Y)));
+            }
+        }
+        // in the road
+        // (2 cm proud of the kerb face and of the asphalt: never one surface on another)
+        if (c % 20 == 7 && Has("storm_drain")) Put("storm_drain", W(half - 0.30f, 0.02f), outward);
+        if (side > 0 && cell % 15 == 9 && Has("manhole_cover"))
+        {
+            var (lanes, inner) = RoadGraph.LanesOf(road.Kind, road.Width);
+            Put("manhole_cover", W((float)(inner + 3.5 * Math.Min(lanes - 1, (int)(r * lanes))) - 1.5f, 0.022f), facing);
+        }
+    }
+
+    /// <summary>A house street's side: a street tree in the parkway every 12 m, a cobra-head light every 36 m, a hydrant now and then, a drain.</summary>
+    private void HouseStreet(Road road, long cell, int side, long idHash, Func<float, float, Vector3> W, Vec2 facing, Vector2 off, float half, float walk)
+    {
+        var c = cell + (side > 0 ? 9 : 0);
+        var r = Rand(idHash, cell, 30 + side);
+        if (c % 6 == 3 && !UnderCanopy(W(half + walk * 0.3f, Kerb)))
+        {
+            string[] kinds = { "jacaranda", "palm_medium", "jacaranda", "palm_skinny" };
+            Put(kinds[(int)(r * kinds.Length) % kinds.Length], W(half + walk * 0.3f, Kerb), facing);
+        }
+        else if (c % 18 == 0)
+            Put(Has("streetlight_cobra") ? "streetlight_cobra" : "lamp_ornate", W(half + 0.5f, Kerb), facing);
+        else if (c % 40 == 20)
+            Put("fire_hydrant", W(half + 0.5f, Kerb), facing);
+        if (c % 25 == 12 && Has("storm_drain")) Put("storm_drain", W(half - 0.30f, 0.02f), new Vec2(off.X, off.Y));
+    }
+
     private void Furniture(CountyLayout layout, Road road, Run run, List<Vector2> pts, List<float> ys, float half, float walk)
     {
         var keepOut = layout.Def.KeepOut.Select(k => new Box2(k[0] - 8, k[1] - 8, k[2] + 8, k[3] + 8)).ToList();
         // spacings in 2 m cells: trees, lamps, parked cars (0: none)
         var (trees, treeEvery, lampEvery, carEvery) = road.Kind switch
         {
-            RoadKind.Boulevard => (new[] { "palm_medium" }, 12, 16, 0),
+            RoadKind.Boulevard => (new[] { "palm_medium", "palm_skinny" }, 12, 16, 0),
             RoadKind.Avenue => (new[] { "jacaranda", "palm_medium" }, 11, 15, 4),
             RoadKind.Street => (new[] { "jacaranda", "palm_medium" }, 13, 17, 3),
             _ => (Array.Empty<string>(), 0, 20, 0),
@@ -942,7 +1140,7 @@ public partial class CountyDetail : Node3D
                     bool Every(int n, int shift) => n > 0 && (cell + (side > 0 ? shift : 0)) % n == 0;
                     if (County.NearOtherRoad(C2(walkSpot), road, 6)) continue;
                     // a bus stop every 120 m on avenues and the boulevard, the sides taking turns
-                    if (road.Kind is RoadKind.Avenue or RoadKind.Boulevard && cell % 60 == (side > 0 ? 30 : 0) && walk >= 3.5f)
+                    if (road.Kind is RoadKind.Avenue or RoadKind.Boulevard && cell % 60 == (side > 0 ? 30 : 0) && walk >= 3.5f && !UnderCanopy(W(half + walk * 0.62f, Kerb)))
                     {
                         Put("bus_stop_shelter", W(half + walk * 0.62f, Kerb), facing);
                         BusStops.Add((W(half + walk * 0.62f, Kerb), new Vector3(-off.X, 0, -off.Y)));
@@ -964,17 +1162,9 @@ public partial class CountyDetail : Node3D
                     var atDoor = false;
                     foreach (var d in _doors) if (d.DistanceTo(new Vector2(spot.X, spot.Z)) < 7) { atDoor = true; break; }
                     if (atDoor) continue;
-                    if (trees.Length > 0 && Every(treeEvery, treeEvery / 2))
-                    {
-                        Put(trees[(int)(Rand(idHash, cell, 2 + side) * trees.Length) % trees.Length], W(walkSpot, Kerb), facing);
-                        if (Rand(idHash, cell, 9 + side) < 0.65) Stain("decal_leaves", W(walkSpot, Kerb), new Vector2(2f, 2f), (float)(Rand(idHash, cell, 10) * Mathf.Tau), 0.9f);
-                    }
-                    else if (Every(lampEvery, lampEvery / 2))
-                        Put("lamp_ornate", W(half + 0.6f, Kerb), facing);
-                    else if (Every(23, 11) && Rand(idHash, cell, 5 + side) < 0.6)
-                        Put(Rand(idHash, cell, 7) < 0.6 ? "trash_can_metal" : "newspaper_box", W(half + 1.0f, Kerb), facing);
-                    else if (road.Kind == RoadKind.Street && Every(35, 17))
-                        Put("fire_hydrant", W(half + 0.5f, Kerb), facing);
+                    var homes = County.Residential(C2(walkSpot));
+                    if (homes) HouseStreet(road, cell, side, idHash, W, facing, off, half, walk);
+                    else ShopStreet(road, cell, side, idHash, W, facing, off, half, walk, trees, carEvery > 0);
                     // parked cars along the kerb, pointing the way the traffic goes on that side
                     // (fewer on the house streets: the cars are in the drives)
                     if (carEvery > 0 && Every(carEvery, 1) && Rand(idHash, cell, 11 + side) < (County.Residential(C2(half)) ? 0.16 : 0.45) && !County.NearOtherRoad(C2(half - 1.3f), road, 9))

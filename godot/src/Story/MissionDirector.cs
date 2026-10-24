@@ -216,7 +216,8 @@ public partial class MissionDirector : Node3D
         if (county?.Layout is null || Flash.Player.Player.Instance is not { } lou) return;
         HarnessPlace(lou);
         if (!G.InPlay) { Ui.SetObjective(null, null, null); _marker.Show(null); return; }
-        if (_interact is not null && G.HasControl && !Ui.Busy && Engine.GetProcessFrames() != Ui.ClosedFrame && Input.IsActionJustPressed(global::Flash.App.Names.Of("interact")))
+        // (with the camera up, Space is the shutter)
+        if (_interact is not null && G.HasControl && !Ui.Busy && !Viewfinder.Active && Engine.GetProcessFrames() != Ui.ClosedFrame && Input.IsActionJustPressed(global::Flash.App.Names.Of("interact")))
         {
             var act = _interact; _interact = null; act();
         }
