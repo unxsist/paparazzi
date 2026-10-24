@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-10-24 (5)
+
+Up close the Meshy characters' arms and hands were crinkled and streaked, and the new fists folded like
+paper.
+- The cause was ours, not Meshy's: since v0.1.33 the conversion halved every Meshy texture and saved
+  the normal map as JPEG. On Meshy's atlases (hundreds of small pieces packed edge to edge) that
+  blended neighbouring pieces and garbled the normal map's directions, so every seam showed as a
+  streak and the low-poly facets the normal map hides came back as crinkles. The textures are kept
+  at Meshy's full size now, the unused space between the pieces is filled with each piece's edge
+  colour (no black or a far piece bleeding into a seam in the mipmaps), the normal map stays
+  lossless; Godot compresses them on import (BC7 colour, BC5 normals, with mipmaps).
+- The Meshy models are glTF files with their textures beside them (one copy each: the .glb files
+  embedded them and Godot extracted a second copy of every texture next to them).
+- Meshy's four fingers are one piece on most of these models: curling them one by one pulled the
+  fused fingers apart and showed the webbing between them, untextured. Their hands now move as a
+  mitten (the four fingers together, bending mostly at the knuckle, the thumb on its own), with wide,
+  soft blends over the joints.
+- The crowd's outfit variants are made by whichever of two ways reads clean on each model in a new
+  full-body review (the face studio's --body, --clip): the colours' thresholds, or clustering the
+  clothes' colours (for a navy tee over dark denim and the jogger's printed tank top).
+- Still visible up close: Meshy's geometry is about 10,000 triangles a character, so silhouettes and
+  grazing light show facets on arms and legs; a few crowd variants keep small blotches (the local
+  woman's coral dress, the vendor's yellow apron).
+
 ## 2026-10-24 (4)
 
 The Meshy rigs stop at the wrist, so every hand stayed open and flat: no

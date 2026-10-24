@@ -520,7 +520,7 @@ def export_glb(root, path, animations=True, morph=True, extras=False, images="AU
     select_only(objs, active=root)
     kwargs = dict(
         filepath=path,
-        export_format="GLB",
+        export_format="GLTF_SEPARATE" if path.endswith(".gltf") else "GLB",
         use_selection=True,
         export_apply=False,
         export_yup=True,
@@ -570,6 +570,9 @@ def export_glb(root, path, animations=True, morph=True, extras=False, images="AU
 
 
 def glb_json(path):
+    if path.endswith(".gltf"):
+        with open(path) as f:
+            return json.load(f)
     with open(path, "rb") as f:
         data = f.read()
     magic, version, length = struct.unpack_from("<4sII", data, 0)

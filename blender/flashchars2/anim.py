@@ -103,6 +103,8 @@ class Rig:
             self.spread_axis = getattr(self, "spread_axis", {})
             self.spread_axis[s] = palmar.normalized()
         self.grip_rel = None
+        self.curl_scale = getattr(built, "curl_scale", 1.0)
+        self.mitten = getattr(built, "mitten", False)
 
     def new_pose(self):
         return Pose(self)
@@ -241,11 +243,14 @@ class Pose:
         s = "Left" if side == "l" else "Right"
         segs = SK.FINGER_SEGS[finger]
         vals = (a1, a1 if a2 is None else a2, a1 if a3 is None else a3)
+        k = self.rig.curl_scale                      # (less for hands whose fingers cannot bend far: the Meshy ones)
         for seg, a in zip(segs, vals):
             n = s + finger + seg
-            self.axis(n, self.rig.curl_axis[n], a)
+            self.axis(n, self.rig.curl_axis[n], a * k)
 
     def spread(self, side, deg):
+        if self.rig.mitten:
+            return
         s = "Left" if side == "l" else "Right"
         ax = self.rig.spread_axis[side]
         for f, k in (("Index", 1.0), ("Middle", 0.15), ("Ring", -0.7), ("Little", -1.4)):
@@ -253,6 +258,8 @@ class Pose:
 
     def hand_shape(self, side, kind, amt=1.0):
         """relaxed | fist | grip | point | open | flat | peace | pinch"""
+        if self.rig.mitten:
+            return self._mitten_shape(side, kind, amt)
         c = lambda f, a, b=None, d=None: self.curl(side, f, a * amt, (b if b is not None else a) * amt,  # noqa: E731
                                                    (d if d is not None else a) * amt)
         if kind == "relaxed":
@@ -292,6 +299,32 @@ class Pose:
             c("Thumb", 10, 25, 20)
             for f in ("Middle", "Ring", "Little"):
                 c(f, 20, 30, 20)
+
+    # the shapes of a mitten-like hand (the Meshy characters: four fingers modelled as one piece): the
+    # four curl together, no spreading (pulling the fused fingers apart stretched the hidden webbing
+    # into view), the bend mostly at the knuckle so the hand cups instead of clawing; the thumb apart
+    MITTEN = {
+        "relaxed": ((10, 6, 2), (4, 4, 2)),
+        "fist": ((62, 34, 10), (16, 26, 20)),
+        "grip": ((44, 26, 8), (12, 20, 14)),
+        "point": ((16, 8, 2), (10, 16, 12)),
+        "open": ((-4, -4, -2), (-8, -6, -4)),
+        "flat": ((-6, -6, -3), (-4, -4, -2)),
+        "peace": ((16, 8, 2), (10, 16, 12)),
+        "pinch": ((30, 18, 6), (10, 24, 18)),
+    }
+
+    def _mitten_shape(self, side, kind, amt=1.0):
+        fingers, thumb = self.MITTEN.get(kind, self.MITTEN["relaxed"])
+        k = self.rig.curl_scale
+        s = "Left" if side == "l" else "Right"
+        for f in ("Index", "Middle", "Ring", "Little"):
+            for seg, a in zip(SK.FINGER_SEGS[f], fingers):
+                n = s + f + seg
+                self.axis(n, self.rig.curl_axis[n], a * amt * k)
+        for seg, a in zip(SK.FINGER_SEGS["Thumb"], thumb):
+            n = s + "Thumb" + seg
+            self.axis(n, self.rig.curl_axis[n], a * amt * k)
 
     # ---- props through camera_hold ---------------------------------------
     def place_hand_for_prop(self, side, prop_matrix, pole):

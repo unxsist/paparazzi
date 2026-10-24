@@ -17,6 +17,7 @@ import os
 
 import bpy
 import numpy as np
+from scipy import ndimage
 
 TORSO = ("Spine", "Chest", "UpperChest")
 ARMS = ("LeftShoulder", "RightShoulder", "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm")
@@ -24,10 +25,10 @@ HANDS = ("LeftHand", "RightHand")
 BOTTOM = ("Hips", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg")
 # the county's clothes (warm, sunny, a little faded)
 PALETTE = {
-    "coral": (0.93, 0.45, 0.38), "teal": (0.16, 0.6, 0.6), "mustard": (0.9, 0.7, 0.22), "lilac": (0.7, 0.58, 0.85),
+    "coral": (0.93, 0.45, 0.38), "teal": (0.16, 0.6, 0.6), "mustard": (0.9, 0.7, 0.22), "lilac": (0.62, 0.45, 0.86),
     "navy": (0.15, 0.2, 0.38), "white": (0.93, 0.92, 0.88), "red": (0.8, 0.18, 0.18), "sky": (0.45, 0.68, 0.9),
     "olive": (0.45, 0.48, 0.24), "pink": (0.95, 0.55, 0.7), "black": (0.12, 0.12, 0.13), "khaki": (0.72, 0.64, 0.45),
-    "denim": (0.28, 0.4, 0.62), "mint": (0.55, 0.85, 0.72), "orange": (0.95, 0.55, 0.2), "grey": (0.55, 0.55, 0.56),
+    "denim": (0.28, 0.4, 0.62), "mint": (0.38, 0.8, 0.62), "orange": (0.95, 0.55, 0.2), "grey": (0.55, 0.55, 0.56),
 }
 
 
@@ -100,7 +101,7 @@ def _garment(px, hsv, where, allowed, saturated_reach):
         # a hood is the garment's colour up on the head; red and orange cloth stays off the head (lips)
         reach = allowed if (mh < 0.1 or mh > 0.92) else saturated_reach
         # the same hue and about the same brightness (folds shade it; navy and denim are apart)
-        mask = (dh < 0.06) & (s > 0.45 * ms) & (v > 0.55 * mv) & (v < 1.3 * mv + 0.04) & reach
+        mask = (dh < 0.06) & (s > 0.4 * ms) & (v > 0.4 * mv) & (v < 1.45 * mv + 0.06) & reach
     else:
         mask = (s < 0.22) & (np.abs(v - mv) < 0.3) & allowed
     return mask, med
@@ -147,8 +148,136 @@ def _recolour(px, mask, med, target):
     px[mask] = out
 
 
-def make(obj, variants, skin, models_dir):
-    """variants: {name: (top colour, bottom colour)} (palette names, or None to keep). Writes their textures."""
+def _opponent(px):
+    """A crude opponent colour space: lightness and two colour axes (shading moves L, not a/b much)."""
+    r, g, b = px[..., 0], px[..., 1], px[..., 2]
+    L = (r + g + b) / 3.0
+    return np.stack([L * 0.45, (r - g), (r + g) * 0.5 - b], -1)
+
+
+def _kmeans(X, k, iters=25, seed=3):
+    rng = np.random.default_rng(seed)
+    C = X[rng.choice(len(X), k, replace=False)]
+    for _ in range(iters):
+        d = ((X[:, None, :] - C[None]) ** 2).sum(-1)
+        lab = d.argmin(1)
+        for j in range(k):
+            sel = lab == j
+            if sel.any():
+                C[j] = X[sel].mean(0)
+    return C
+
+
+def _segment(base, lab, cand, debug=None, name="x"):
+    """The top and the bottom garments' texel masks (and their typical colours), by clustering the
+    clothes' colours: the cluster that covers most of the torso is the top (with the clusters of the
+    same colour in other light), the one that covers most of the legs and is not the top the bottom
+    (none when the top covers the legs too: a dress, an apron). Each mask is cleaned in texture space
+    (specks out, small holes in) and grown into its seams' padding."""
+    X = _opponent(base)
+    idx = np.nonzero(cand.ravel())[0]
+    if len(idx) < 500:
+        return None, None, None, None
+    rng = np.random.default_rng(1)
+    sample = X.reshape(-1, 3)[rng.choice(idx, min(40000, len(idx)), replace=False)]
+    C = _kmeans(sample, 8)
+    full = X.reshape(-1, 3)
+    cl = np.full(full.shape[0], -1, np.int32)
+    d = ((full[idx][:, None, :] - C[None]) ** 2).sum(-1)
+    cl[idx] = d.argmin(1)
+    cl = cl.reshape(base.shape[:2])
+    torso, legs = (lab == 1), (lab == 2)
+    n_t = np.array([(torso & (cl == j)).sum() for j in range(8)])
+    n_l = np.array([(legs & (cl == j)).sum() for j in range(8)])
+
+    def same_colour(i, j):
+        return np.linalg.norm(C[i, 1:] - C[j, 1:]) < 0.07 and abs(C[i, 0] - C[j, 0]) < 0.2
+
+    t0 = int(np.argmax(n_t))
+    top_set = [j for j in range(8) if same_colour(j, t0) and n_t[j] >= 0.25 * n_l[j]]
+    if t0 not in top_set:
+        top_set.append(t0)
+    leg_total = max(1, sum(n_l))
+    rest = [j for j in range(8) if j not in top_set]
+    b0 = max(rest, key=lambda j: n_l[j]) if rest else None
+    dress = sum(n_l[j] for j in top_set) > 0.5 * leg_total
+    bot_set = []
+    if b0 is not None and not dress and n_l[b0] > 0.15 * leg_total:
+        bot_set = [j for j in rest if same_colour(j, b0) and n_l[j] >= n_t[j]]
+        if b0 not in bot_set:
+            bot_set.append(b0)
+
+    def clean(mask, region):
+        m = mask & region
+        m = ndimage.binary_opening(m, iterations=1)
+        m = ndimage.binary_closing(m, iterations=3) & cand
+        lab_, n = ndimage.label(m)
+        if n:
+            sizes = ndimage.sum(m, lab_, range(1, n + 1))
+            keep = np.zeros(n + 1, bool)
+            keep[1:] = sizes >= 30
+            m = keep[lab_]
+        return m
+
+    top = clean(np.isin(cl, top_set), np.isin(lab, (1, 2, 4)) if dress else np.isin(lab, (1, 4)) | (legs & np.isin(cl, top_set) & ~np.isin(cl, bot_set)))
+    bot = clean(np.isin(cl, bot_set), np.isin(lab, (2,))) & ~top if bot_set else None
+    top_med = np.median(base[top], 0) if top.sum() > 50 else None
+    bot_med = np.median(base[bot], 0) if bot is not None and bot.sum() > 50 else None
+
+    def grow(m):
+        out = m.copy()
+        for _ in range(3):
+            out = out | (ndimage.binary_dilation(out) & ~cand & ~np.isin(lab, (1, 2, 4, 5)))
+        return out
+
+    if debug:
+        os.makedirs(debug, exist_ok=True)
+        img = base.copy() * 0.35
+        img[top] = (1.0, 0.25, 0.25)
+        if bot is not None:
+            img[bot] = (0.25, 0.4, 1.0)
+        t = bpy.data.images.new("seg", img.shape[1], img.shape[0], alpha=False)
+        t.pixels.foreach_set(np.concatenate([img, np.ones(img.shape[:2] + (1,), np.float32)], -1).astype(np.float32).ravel())
+        t.filepath_raw = os.path.join(debug, name + "_seg.png")
+        t.file_format = "PNG"
+        t.save()
+        bpy.data.images.remove(t)
+    return (grow(top) if top_med is not None else None), top_med, (grow(bot) if bot_med is not None else None), bot_med
+
+
+def _by_threshold(base, lab, hsv, body, not_skin):
+    """The garments by their colours' thresholds: the top's main colour on the torso followed over
+    the body, the bottom's on the legs once the top is taken. Clean for most outfits; colours that
+    sit close to each other (a navy tee over dark denim, a tank top's print) need the clustering."""
+    def main_colour(sel):
+        return np.median(base[sel], 0) if sel.sum() > 50 else None
+    tc, bc = main_colour((lab == 1) & not_skin), main_colour((lab == 2) & not_skin)
+    same = tc is not None and bc is not None and np.linalg.norm(tc - bc) < 0.12
+    top_mask, top_med = _garment(base, hsv, (lab == 1) & not_skin, body & not_skin, (body | (lab == 0)) & not_skin)
+
+    def hue_sat(c):
+        h0, s0, _ = colorsys.rgb_to_hsv(*c)
+        return h0, s0
+    similar = False
+    if tc is not None and bc is not None:
+        (th_, ts_), (bh_, bs_) = hue_sat(tc), hue_sat(bc)
+        similar = ts_ > 0.2 and bs_ > 0.2 and abs(((th_ - bh_) + 0.5) % 1.0 - 0.5) < 0.08
+    if top_mask is not None and not same and similar:
+        top_mask = top_mask & ~(lab == 2)
+    elif top_mask is not None and not same and bc is not None:
+        nearer_bottom = np.linalg.norm(base - bc, axis=-1) < np.linalg.norm(base - tc, axis=-1)
+        top_mask = top_mask & ~((lab == 2) & nearer_bottom)
+    taken = top_mask if top_mask is not None else np.zeros_like(not_skin)
+    bot_mask, bot_med = (None, None) if same else _garment(base, hsv, (lab == 2) & not_skin & ~taken, body & not_skin & ~taken, body & not_skin & ~taken)
+    top_grown = _grow(top_mask, base, hsv, top_med) & not_skin if top_mask is not None else None
+    bot_grown = _grow(bot_mask, base, hsv, bot_med) & not_skin & ~(top_grown if top_grown is not None else False) if bot_mask is not None else None
+    return top_grown, top_med, bot_grown, bot_med
+
+
+def make(obj, variants, skin, models_dir, seg="threshold"):
+    """variants: {name: (top colour, bottom colour)} (palette names, or None to keep). Writes their
+    textures. seg: "threshold" (_by_threshold) or "cluster" (_segment), whichever reads clean for the
+    model in the full-body review (FaceStudio --body)."""
     mat = obj.material_slots[0].material
     bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     img = bsdf.inputs["Base Color"].links[0].from_node.image
@@ -165,41 +294,12 @@ def make(obj, variants, skin, models_dir):
     skinlike = (np.abs(((h_ - sh) + 0.5) % 1.0 - 0.5) < 0.045) & (np.abs(s_ - ss) < 0.18) & (v_ > 0.35 * sv)
     not_skin = ~skinlike
     body = np.isin(lab, (1, 2, 4))
-    # the top's colour from the torso (arms are often bare), the bottom's from the hips and legs
-    def main_colour(sel):
-        return np.median(base[sel], 0) if sel.sum() > 50 else None
-    tc, bc = main_colour((lab == 1) & not_skin), main_colour((lab == 2) & not_skin)
-    same = tc is not None and bc is not None and np.linalg.norm(tc - bc) < 0.12
-    top_mask, top_med = _garment(base, hsv, (lab == 1) & not_skin, body & not_skin, (body | (lab == 0)) & not_skin)
-    def hue_sat(c):
-        h0, s0, _ = colorsys.rgb_to_hsv(*c)
-        return h0, s0
-    similar = False
-    if tc is not None and bc is not None:
-        (th_, ts_), (bh_, bs_) = hue_sat(tc), hue_sat(bc)
-        similar = ts_ > 0.2 and bs_ > 0.2 and abs(((th_ - bh_) + 0.5) % 1.0 - 0.5) < 0.08
-    if top_mask is not None and not same and similar:
-        # a navy tee over denim: the same hue below the waist is the jeans; the top stays above it
-        top_mask = top_mask & ~(lab == 2)
-    elif top_mask is not None and not same:
-        # down past the waist only as one piece with the part on the torso and arms (a shirt's hem,
-        # a hoodie's pocket), flooded across the texture: dark denim in the jeans' own pieces is
-        # as near a navy tee's colour but not joined to it
-        upper = top_mask & ~(lab == 2)
-        joined = upper.copy()
-        for _ in range(120):
-            n = joined.copy()
-            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                n |= np.roll(np.roll(joined, dy, 0), dx, 1)
-            n &= top_mask
-            if n.sum() == joined.sum():
-                break
-            joined = n
-        top_mask = joined
-    taken = top_mask if top_mask is not None else np.zeros_like(not_skin)
-    bot_mask, bot_med = (None, None) if same else _garment(base, hsv, (lab == 2) & not_skin & ~taken, body & not_skin & ~taken, body & not_skin & ~taken)
-    top_grown = _grow(top_mask, base, hsv, top_med) & not_skin if top_mask is not None else None
-    bot_grown = _grow(bot_mask, base, hsv, bot_med) & not_skin & ~(top_grown if top_grown is not None else False) if bot_mask is not None else None
+    if seg == "cluster":
+        top_grown, top_med, bot_grown, bot_med = _segment(base, lab, body & not_skin, debug=os.path.join(models_dir, "..", "..", "..", "build", "tmp", "meshy_variants"), name=next(iter(variants), "x"))
+        top_mask, bot_mask = top_grown, bot_grown
+    else:
+        top_grown, top_med, bot_grown, bot_med = _by_threshold(base, lab, hsv, body, not_skin)
+        top_mask, bot_mask = top_grown, bot_grown
     out_dir = os.path.join(models_dir, "variants")
     os.makedirs(out_dir, exist_ok=True)
     for name, (top, bottom) in variants.items():
@@ -213,7 +313,8 @@ def make(obj, variants, skin, models_dir):
         path = os.path.join(out_dir, name + ".jpg")
         tex.filepath_raw = path
         tex.file_format = "JPEG"
-        bpy.context.scene.render.image_settings.quality = 90
-        tex.save()
+        tex.save(quality=95)
+        import meshy_out
+        meshy_out.write_import(path)
         bpy.data.images.remove(tex)
         print("  variant %s: top %s, bottom %s" % (name, top, bottom), flush=True)

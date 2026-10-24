@@ -205,9 +205,11 @@ def main():
         U.link(e)
         e.location = Vector(at)
         e.parent = root
-    path = os.path.join(out_dir, "bmx_bike.glb")
-    U.export_glb(root, path, animations=False, morph=False, extras=False, images="JPEG", quality=90)
-    log("meshy bike: %s (%d KB)" % (path, os.path.getsize(path) // 1024))
+    import meshy_out
+    path = meshy_out.path(out_dir, "bmx_bike")
+    U.export_glb(root, path, animations=False, morph=False, extras=False, images="AUTO", quality=95)
+    meshy_out.texture_imports(path)
+    log("meshy bike: %s (%d KB)" % (path, meshy_out.size_kb(path)))
 
 
 if __name__ == "__main__":

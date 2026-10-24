@@ -13,7 +13,7 @@ the shared humanoid skeleton (flashchars2/skeleton.py) with the whole procedural
      and weights (meshy_hands.py);
   4. clips.build_all writes the animations for this body (planted feet, props in the hands, the
      bike's grips and pedals), with the role's personality;
-  5. the textures shrink, the eyes and the mouth are found on them (meshy_face.py: the game draws
+  5. the textures are padded at full size (meshy_tex.py), the eyes and the mouth are found on them (meshy_face.py: the game draws
      blinks and talking over them) and it is exported to godot/assets/models/<name>.glb.
 
   blender --background --python blender/meshy_import.py -- <name> <rigged.glb> [--role <cast name>] [--tex 1024] [--out <dir>]
@@ -43,6 +43,8 @@ from flashchars2 import util as U  # noqa: E402
 import meshy_face  # noqa: E402
 import meshy_variants  # noqa: E402
 import meshy_hands  # noqa: E402
+import meshy_tex  # noqa: E402
+import meshy_out  # noqa: E402
 
 # Meshy's bones -> ours (several of Meshy's head bones fold into Head)
 MAP = {"Hips": "Hips", "Spine02": "Spine", "Spine01": "Chest", "Spine": "UpperChest", "neck": "Neck",
@@ -69,7 +71,7 @@ def parse():
         top, bottom = (c if c != "-" else None for c in cols.split("/"))
         variants[vname] = (top, bottom)
     return dict(name=a[0], glb=a[1], role=opt("--role", a[0]), tex=int(opt("--tex", "1024")), blink="--no-blink" not in a, variants=variants,
-                hands_only="--hands-only" in a,
+                hands_only="--hands-only" in a, variants_only="--variants-only" in a, seg=opt("--seg", "threshold"),
                 out=opt("--out", os.path.join(ROOT, "godot", "assets", "models")))
 
 
@@ -376,45 +378,23 @@ def skinned(built, me, W, names, name, found=None):
     return arm, obj
 
 
-def shrink_textures(obj, name, size):
-    """The model's material named for the game (Surfaces: meshy_*), its colour and normal maps made
-    smaller, the metallic-roughness map dropped (the toon look wants an even, soft roughness)."""
-    out = os.path.join(ROOT, "build", "tmp", "meshy_tex", name)
-    os.makedirs(out, exist_ok=True)
-    for slot in obj.material_slots:
-        mat = slot.material
-        if mat is None:
-            continue
-        mat.name = "meshy_" + name
-        nt = mat.node_tree
-        bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-        for sock in ("Metallic", "Roughness"):
-            for link in list(bsdf.inputs[sock].links):
-                nt.links.remove(link)
-        bsdf.inputs["Metallic"].default_value = 0.0
-        bsdf.inputs["Roughness"].default_value = 0.7
-        for node in [n for n in nt.nodes if n.type == "SEPARATE_COLOR"]:
-            nt.nodes.remove(node)
-        for node in [n for n in nt.nodes if n.type == "TEX_IMAGE" and not n.outputs["Color"].links]:
-            nt.nodes.remove(node)
-        for node in nt.nodes:
-            if node.type != "TEX_IMAGE" or node.image is None:
-                continue
-            img = node.image
-            _ = img.pixels[0]           # a packed image reports 0 x 0 until its pixels are read
-            kind = "base" if img.colorspace_settings.name == "sRGB" else "normal"
-            target = size if kind == "base" else min(size, 1024)
-            if img.size[0] > target:
-                img.scale(target, target)
-            # a fresh image from the scaled pixels (saving or packing the imported one wrote back its
-            # original 2048 px file)
-            fresh = bpy.data.images.new("%s_%s" % (name, kind), img.size[0], img.size[1], alpha=False)
-            fresh.colorspace_settings.name = img.colorspace_settings.name
-            fresh.pixels.foreach_set(np.array(img.pixels[:], np.float32))
-            fresh.filepath_raw = os.path.join(out, "%s_%s.png" % (name, kind))
-            fresh.file_format = "PNG"
-            fresh.save()
-            node.image = fresh
+def shrink_textures(obj, name, size=None):
+    """The model's material named for the game (Surfaces: meshy_*), the metallic-roughness map dropped
+    (the toon look wants an even, soft roughness), the colour and normal maps kept at full size and
+    padded (meshy_tex.py: halving them and saving the normal map as JPEG streaked every seam)."""
+    mat = obj.material_slots[0].material
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    for sock in ("Metallic", "Roughness"):
+        for link in list(bsdf.inputs[sock].links):
+            nt.links.remove(link)
+    bsdf.inputs["Metallic"].default_value = 0.0
+    bsdf.inputs["Roughness"].default_value = 0.7
+    for node in [n for n in nt.nodes if n.type == "SEPARATE_COLOR"]:
+        nt.nodes.remove(node)
+    for node in [n for n in nt.nodes if n.type == "TEX_IMAGE" and not n.outputs["Color"].links]:
+        nt.nodes.remove(node)
+    meshy_tex.prepare(obj, name, os.path.join(ROOT, "build", "tmp", "meshy_tex", name), "meshy_" + name)
 
 
 def ensure_lossless_import(png):
@@ -468,11 +448,17 @@ def main():
     obj["meshy_face"] = face
     log("  face: %s" % ("eyes and mouth" if face.get("eyes") else "mouth only (no eyes to blink)"))
     if o["variants"]:
-        meshy_variants.make(obj, o["variants"], face["skin"], o["out"])
+        meshy_variants.make(obj, o["variants"], face["skin"], o["out"], seg=o["seg"])
+    if o["variants_only"]:
+        return
+    # Meshy's four fingers are one low-poly piece: they move together, as a mitten (anim.Pose._mitten_shape)
+    built.mitten = True
+    built.curl_scale = 1.0
     clips.build_all(built, log=log)
-    path = os.path.join(o["out"], name + ".glb")
-    U.export_glb(arm, path, animations=True, morph=False, extras=True, images="JPEG", quality=90)
-    log("meshy %s: %s (%d tris, %d KB)" % (name, path, sum(len(p.vertices) - 2 for p in obj.data.polygons), os.path.getsize(path) // 1024))
+    path = meshy_out.path(o["out"], name)
+    U.export_glb(arm, path, animations=True, morph=False, extras=True, images="AUTO", quality=95)
+    meshy_out.texture_imports(path)
+    log("meshy %s: %s (%d tris, %d KB)" % (name, path, sum(len(p.vertices) - 2 for p in obj.data.polygons), meshy_out.size_kb(path)))
 
 
 if __name__ == "__main__":

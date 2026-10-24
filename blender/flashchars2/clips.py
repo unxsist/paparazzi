@@ -827,7 +827,8 @@ def bike_geometry():
         return BIKE
     import os
     from . import util as U
-    path = os.path.join(os.path.dirname(__file__), "..", "..", "godot", "assets", "models", "bmx_bike.glb")
+    base = os.path.join(os.path.dirname(__file__), "..", "..", "godot", "assets", "models", "bmx_bike")
+    path = base + ".gltf" if os.path.exists(base + ".gltf") else base + ".glb"
     js = U.glb_json(path)
     pts = {}
     for n in js["nodes"]:

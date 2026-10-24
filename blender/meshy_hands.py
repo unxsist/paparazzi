@@ -322,11 +322,13 @@ def detect(me, P, W, names, wrist, elbow, side, debug=None):
                 mine = allh & (lat < 0.18 * hand_len) & (t > 0) & (t < 1.2) & (v > 0.25 * v[core].max())
             else:
                 mine = allh & in_thumb
-            w_on = ramp(t, -0.05, 0.25)                  # the thumb's root moves with the hand
+            w_on = ramp(t, -0.1, 0.35)                   # the thumb's root moves with the hand
         else:
-            mine = allh & ~in_thumb & (member[:, k] > 0) & (t > -0.2)
-            w_on = ramp(t, -0.2, 0.08) * member[:, k]    # the knuckle's blend into the hand, shared at the gaps
-        bw = 0.06
+            mine = allh & ~in_thumb & (member[:, k] > 0) & (t > -0.3)
+            w_on = ramp(t, -0.3, 0.15) * member[:, k]    # the knuckle's blend into the hand, shared at the gaps
+        # wide blends over the joints: Meshy's low-poly, mostly fused fingers fold like paper when a
+        # joint bends at a line; spread over a stretch of the finger they curve
+        bw = 0.16
         b1 = ramp(t, t1 - bw, t1 + bw)
         b2 = ramp(t, t2 - bw, t2 + bw)
         segs = ("Metacarpal", "Proximal", "Distal") if name == "Thumb" else ("Proximal", "Intermediate", "Distal")

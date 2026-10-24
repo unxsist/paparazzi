@@ -39,7 +39,16 @@ public static class Kit
     /// <summary>Meta on an instanced kit model's root: the asset's name.</summary>
     public const string AssetMeta = "kit_asset";
 
-    public static bool Exists(string name) => ResourceLoader.Exists($"res://assets/models/{name}.glb") || Variant(name) is not null;
+    public static bool Exists(string name) => ScenePath(name) is not null || Variant(name) is not null;
+
+    /// <summary>The model's file: a .glb (the Blender kit) or a .gltf with its textures beside it (the Meshy models).</summary>
+    public static string? ScenePath(string name)
+    {
+        var glb = $"res://assets/models/{name}.glb";
+        if (ResourceLoader.Exists(glb)) return glb;
+        var gltf = $"res://assets/models/{name}.gltf";
+        return ResourceLoader.Exists(gltf) ? gltf : null;
+    }
 
     /// <summary>
     /// A crowd variant: a name with no model of its own but a texture in assets/models/variants (the
@@ -49,9 +58,9 @@ public static class Kit
     public static (string Base, string Albedo)? Variant(string name)
     {
         var tex = $"res://assets/models/variants/{name}.jpg";
-        if (name.Length < 3 || name[^2] != '_' || !ResourceLoader.Exists(tex) || ResourceLoader.Exists($"res://assets/models/{name}.glb")) return null;
+        if (name.Length < 3 || name[^2] != '_' || !ResourceLoader.Exists(tex) || ScenePath(name) is not null) return null;
         var baseName = name[..^1] + "a";
-        return ResourceLoader.Exists($"res://assets/models/{baseName}.glb") ? (baseName, tex) : null;
+        return ScenePath(baseName) is not null ? (baseName, tex) : null;
     }
 
     private static readonly Dictionary<(Material, string), Material> Retextured = new();
@@ -105,7 +114,7 @@ public static class Kit
         }
         if (!Cache.TryGetValue(name, out var scene))
         {
-            scene = Exists(name) ? GD.Load<PackedScene>($"res://assets/models/{name}.glb") : null;
+            scene = ScenePath(name) is { } file ? GD.Load<PackedScene>(file) : null;
             Cache[name] = scene;
         }
         if (scene is not null)

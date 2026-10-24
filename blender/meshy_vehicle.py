@@ -12,8 +12,8 @@ A Meshy model (one mesh, one baked material) becomes a kit vehicle like the ones
      where it touches the ground; a tyre's radius comes from the curve of its lower edge (for a
      point dy from the contact at height z on a circle: r = (dy^2 + z^2) / 2z), whatever colour the
      tyres are; every face inside the circle and outboard of the tyre's inner sidewall goes with it;
-  4. the baked colour, normal and roughness/metal maps made smaller, the material named
-     meshyvehicle_* (Surfaces.cs: the roughness map read, a light clearcoat);
+  4. the baked colour, normal and roughness/metal maps at full size and padded (meshy_tex.py), the
+     material named meshyvehicle_* (Surfaces.cs: the roughness map read, a light clearcoat);
   5. exported to godot/assets/models/<name>.glb.
 
   blender --background --python blender/meshy_vehicle.py -- <name> <meshy.glb> --length 4.7 --height 1.5
@@ -240,29 +240,11 @@ def stretch(body, parts, k):
         w.location.y *= k
 
 
-def shrink_textures(obj, name, size):
-    """Colour and normal maps at `size`, the roughness/metal map at half; the material named meshyvehicle_<name>."""
-    out = os.path.join(ROOT, "build", "tmp", "meshy_tex", name)
-    os.makedirs(out, exist_ok=True)
-    mat = obj.material_slots[0].material
-    mat.name = "meshyvehicle_" + name
-    for node in mat.node_tree.nodes:
-        if node.type != "TEX_IMAGE" or node.image is None:
-            continue
-        img = node.image
-        _ = img.pixels[0]
-        links = [l.to_node.type for l in node.outputs["Color"].links]
-        kind = "base" if img.colorspace_settings.name == "sRGB" else "normal" if "NORMAL_MAP" in links else "orm"
-        target = size if kind != "orm" else max(256, size // 2)
-        if img.size[0] > target:
-            img.scale(target, target)
-        fresh = bpy.data.images.new("%s_%s" % (name, kind), img.size[0], img.size[1], alpha=False)
-        fresh.colorspace_settings.name = img.colorspace_settings.name
-        fresh.pixels.foreach_set(np.array(img.pixels[:], np.float32))
-        fresh.filepath_raw = os.path.join(out, "%s_%s.png" % (name, kind))
-        fresh.file_format = "PNG"
-        fresh.save()
-        node.image = fresh
+def shrink_textures(obj, name, size=None):
+    """The material named meshyvehicle_<name>; colour, normal and roughness-metal maps at full size,
+    padded (meshy_tex.py)."""
+    import meshy_tex
+    meshy_tex.prepare(obj, name, os.path.join(ROOT, "build", "tmp", "meshy_tex", name), "meshyvehicle_" + name)
 
 
 def main():
@@ -279,10 +261,12 @@ def main():
     body.data.name = name
     for w in parts:
         w.parent = body
-    path = os.path.join(o["out"], name + ".glb")
-    U.export_glb(body, path, animations=False, morph=False, extras=False, images="JPEG", quality=90)
+    import meshy_out
+    path = meshy_out.path(o["out"], name)
+    U.export_glb(body, path, animations=False, morph=False, extras=False, images="AUTO", quality=95)
+    meshy_out.texture_imports(path)
     tris = sum(len(p.vertices) - 2 for ob in [body] + parts for p in ob.data.polygons)
-    log("meshy vehicle %s: %s (%d tris, %d wheels, %d KB)" % (name, path, tris, len(parts), os.path.getsize(path) // 1024))
+    log("meshy vehicle %s: %s (%d tris, %d wheels, %d KB)" % (name, path, tris, len(parts), meshy_out.size_kb(path)))
 
 
 if __name__ == "__main__":

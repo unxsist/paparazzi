@@ -49,6 +49,8 @@ public partial class Main : Node3D
     private Vector2? _walk;
     private bool _sprint, _trace, _quit;
     private FaceStudio? _studio;
+    private bool _studioBody;
+    private string? _studioClip;
     private string[]? _studioExprs;
     private float _studioHold = 1.6f;
     private string? _studioSheet;
@@ -93,6 +95,8 @@ public partial class Main : Node3D
                 case "--quit": _quit = true; break;
                 case "--faces" when i + 1 < args.Length: _studio = new FaceStudio { Name = "FaceStudio", Models = args[++i].Split(',') }; break;
                 case "--exprs" when i + 1 < args.Length: _studioExprs = args[++i].Split(','); break;
+                case "--body": _studioBody = true; break;
+                case "--clip" when i + 1 < args.Length: _studioClip = args[++i]; break;
                 case "--hold" when i + 1 < args.Length: _studioHold = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--sheet" when i + 1 < args.Length: _studioSheet = args[++i]; break;
                 case "--yaw" when i + 1 < args.Length: _yaw = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
@@ -174,8 +178,10 @@ public partial class Main : Node3D
             // the face studio: nobody else on this stretch of sidewalk
             if (_studioExprs is not null) _studio.Expressions = _studioExprs;
             _studio.Hold = _studioHold;
+            _studio.Body = _studioBody;
+            if (_studioClip is not null) _studio.Clip = _studioClip;
             _studio.SheetDir = _studioSheet;
-            _studio.Position = _street.PlayerStart + new Vector3(4, 0, 0);
+            _studio.Position = _street.PlayerStart + new Vector3(4, 0, _studioBody ? 6.5f : 0);   // (full bodies out on the road, clear of the kerb's furniture)
             _player.Visible = false;
             AddChild(_studio);
             return;
