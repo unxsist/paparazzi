@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# CI, after a green build on main: tag this run v<VERSION>.<run number> and publish a GitHub
-# release with the builds from dist/ and notes from the changelog and the commits since the last tag.
+# CI, by hand: publish a GitHub release TAG with the builds from dist/ and notes from the changelog and the
+# commits since the last tag.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-TAG="v$(tr -d '[:space:]' < VERSION).${GITHUB_RUN_NUMBER:?}"
+TAG="${TAG:?}"
 if gh release view "$TAG" >/dev/null 2>&1; then echo "release $TAG exists"; exit 0; fi
 PREV="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
 {

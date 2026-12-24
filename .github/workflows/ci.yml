@@ -1,5 +1,6 @@
-# Every push to main: the checks, Linux, Windows and macOS builds, then a tag v<VERSION>.<run number> and a
-# GitHub release with the builds. Pull requests get the checks and the builds, without a release.
+# Every push and pull request: the checks. By hand (Actions, "Run workflow"): also the Linux, Windows and macOS
+# builds, and with a tag filled in a GitHub release with them. The recorded sounds are not in this repository, so
+# these builds have only the sounds the game computes itself.
 name: CI
 
 on:
@@ -7,6 +8,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example v0.1.37 (empty: build only)"
+        default: ""
 
 permissions:
   contents: write
@@ -33,6 +38,7 @@ jobs:
         run: DOTNET=dotnet scripts/check.sh
 
   build:
+    if: github.event_name == 'workflow_dispatch'
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -63,13 +69,16 @@ jobs:
           key: import-${{ env.GODOT_VERSION }}-${{ hashFiles('godot/assets/**', 'godot/project.godot') }}
           restore-keys: import-${{ env.GODOT_VERSION }}-
       - name: Export Linux, Windows and macOS
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           export GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64/Godot_v${GODOT_VERSION}-stable_mono_linux.x86_64
           export RCODESIGN=~/godot/bin/rcodesign
-          export VERSION_TAG="v$(tr -d '[:space:]' < VERSION).${{ github.run_number }}"
+          export VERSION_TAG="${TAG:-v$(tr -d '[:space:]' < VERSION)-dev}"
           scripts/export.sh linux windows macos
       - name: Tag and release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: inputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
         run: scripts/ci/release.sh
